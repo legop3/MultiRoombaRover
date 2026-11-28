@@ -48,14 +48,20 @@ function ensurePublisher(roverId) {
   monitor(publisher, roverId, 'RTSP publisher');
   const worker = { publisher, speech: null };
   active.set(roverId, worker);
-  // Keep feeding silence during synthesis startup so the rover stays connected.
+  // Catch up after late callbacks. Cap catch-up so a long stall cannot queue
+  // seconds of audio into the RTSP publisher.
+  let nextFrameAt = performance.now();
   const timer = setInterval(() => {
-    if (publisher.stdin.destroyed || publisher.stdin.writableNeedDrain) return;
-    const speech = worker.speech;
-    let frame = speech?.decoder.stdout.read(FRAME_BYTES);
-    if (speech && speech.decoder.stdout.readableEnded) worker.speech = null;
-    if (frame && frame.length < FRAME_BYTES) frame = Buffer.concat([frame, silence], FRAME_BYTES);
-    publisher.stdin.write(frame || silence);
+    const now = performance.now();
+    nextFrameAt = Math.max(nextFrameAt, now - 90);
+    while (nextFrameAt <= now && !publisher.stdin.destroyed && !publisher.stdin.writableNeedDrain) {
+      const speech = worker.speech;
+      let frame = speech?.decoder.stdout.read(FRAME_BYTES);
+      if (speech && speech.decoder.stdout.readableEnded) worker.speech = null;
+      if (frame && frame.length < FRAME_BYTES) frame = Buffer.concat([frame, silence], FRAME_BYTES);
+      publisher.stdin.write(frame || silence);
+      nextFrameAt += 10;
+    }
   }, 10);
   publisher.on('close', () => {
     clearInterval(timer);

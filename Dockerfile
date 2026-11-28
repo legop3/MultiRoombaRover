@@ -73,8 +73,6 @@ ARG MEDIAMTX_VERSION=1.15.3
 ARG MEDIAMTX_SHA256=cddc98d17f23689848d5a935151264e117cfb27cee2db87b5079b19572e4b48d
 ARG NEOLINK_VERSION=0.6.2
 ARG NEOLINK_SHA256=0cb963b44dca7ccc5333154092186e1536c687aef0e1ad119b7f310a7471dbbb
-ARG GOOGLE_TTS_VERSION=26.5
-ARG GOOGLE_TTS_SHA256=6a9eae6726871788da52e767dad964a1c83e7feb7e7dbac508a2574a2345ac24
 RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-packaged-tools,target=/var/cache/libdnf5,sharing=locked \
     dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True curl findutils tar unzip xz
 WORKDIR /build/tools
@@ -109,8 +107,6 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 FROM fedora:${FEDORA_VERSION} AS runtime
 ARG FEDORA_VERSION
 ARG TARGETARCH
-ARG GOOGLE_TTS_VERSION=26.5
-ARG GOOGLE_TTS_SHA256=6a9eae6726871788da52e767dad964a1c83e7feb7e7dbac508a2574a2345ac24
 RUN test "${TARGETARCH}" = "amd64" || (echo "MultiRover server images support only linux/amd64." >&2; exit 1)
 # Fedora's restricted ffmpeg-free build omits the libx264 encoder used by every
 # replay output path. Enable RPM Fusion Free before installing runtime packages
@@ -134,8 +130,6 @@ RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-runtime,target=/var/cache/libdnf
       gstreamer1-plugins-base \
       gstreamer1-plugins-good \
       gstreamer1-rtsp-server \
-      libcxx \
-      libcxxabi \
       libcap \
       libfreenect \
       libusb1 \
@@ -155,8 +149,7 @@ COPY --from=native-workers /build/balance-board/balance_board_worker ./src/servi
 COPY --from=packaged-tools /output/ /
 COPY --from=learning-dependencies /opt/rover-learning /opt/rover-learning
 COPY server/src/services/ttsService/providers /tmp/tts-providers
-RUN GOOGLE_TTS_VERSION="$GOOGLE_TTS_VERSION" GOOGLE_TTS_SHA256="$GOOGLE_TTS_SHA256" \
-    bash -c 'for installer in /tmp/tts-providers/*/install.sh; do bash "$installer"; done' \
+RUN bash -ec 'for installer in /tmp/tts-providers/*/install.sh; do bash "$installer"; done' \
     && rm -rf /tmp/tts-providers
 COPY --chmod=0755 server/mediamtx/rover-snapshot-writer.sh /usr/local/bin/rover-snapshot-writer.sh
 
@@ -165,15 +158,7 @@ COPY --chmod=0755 server/mediamtx/rover-snapshot-writer.sh /usr/local/bin/rover-
 # ambient capabilities; Compose must also allow these capabilities when the
 # optional Balance Board feature is used.
 RUN setcap cap_net_admin,cap_net_bind_service+ep \
-      ./src/services/balanceBoardService/native/balance_board_worker \
-    && /usr/local/lib/roverd/tts/chromegtts/chromegtts-wav \
-      --text "test" \
-      --voice tpf \
-      --pitch 1 \
-      --speed 1 \
-      --output /tmp/chromegtts-smoke.wav \
-    && test -s /tmp/chromegtts-smoke.wav \
-    && rm /tmp/chromegtts-smoke.wav
+      ./src/services/balanceBoardService/native/balance_board_worker
 
 # Frequently edited application files come after dependencies and tool checks,
 # so server changes do not invalidate the large runtime dependency layers.

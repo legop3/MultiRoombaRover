@@ -1,5 +1,5 @@
 # Flite provider
 
-This provider uses the host Flite executable. Its voice catalog and provider
-options are defined in `index.js`; the Fedora installer provides the `flite`
-executable.
+The Fedora installer builds `stream.c` against libflite. The helper writes
+WAV samples to stdout from Flite's synthesis callback. The voice catalog and
+provider options are defined in `index.js`.
