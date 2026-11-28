@@ -8,6 +8,8 @@ Scope: This script only renders one utterance to a file; device playback and
 camera delivery stay owned by Node services.
 """
 import argparse
+import base64
+import json
 import ctypes
 import os
 import struct
@@ -117,7 +119,7 @@ class ChromeTTS:
             raise RuntimeError("invalid Google TTS audio buffer size")
         self.buffer = (ctypes.c_float * self.frames)()
 
-    def render_wav(self, text, output_path, voice, pitch=DEFAULT_PITCH, speed=DEFAULT_SPEED):
+    def prepare(self, text, voice, pitch=DEFAULT_PITCH, speed=DEFAULT_SPEED):
         voice = voice if voice in VOICES else DEFAULT_VOICE
         pitch = clamp_float(pitch, MIN_PITCH, MAX_PITCH, DEFAULT_PITCH)
         speed = clamp_float(speed, MIN_SPEED, MAX_SPEED, DEFAULT_SPEED)
@@ -131,16 +133,21 @@ class ChromeTTS:
         if not self.lib.GoogleTtsInitBuffered(utterance, speaker, len(utterance), len(speaker)):
             raise RuntimeError("GoogleTtsInitBuffered failed")
 
+    def stream_wav(self):
+        yield struct.pack(
+            "<4sI4s4sIHHIIHH4sI",
+            b"RIFF", 0xffffffff, b"WAVE", b"fmt ", 16, 1, 1,
+            SAMPLE_RATE, SAMPLE_RATE * 2, 2, 16, b"data", 0xffffffff,
+        )
+        yield from self.pcm_chunks()
+
+    def render_wav(self, text, output_path, voice, pitch=DEFAULT_PITCH, speed=DEFAULT_SPEED):
+        self.prepare(text, voice, pitch, speed)
         if output_path == "-":
             # A pipe cannot seek back to finalize chunk sizes. FFmpeg reads
             # this streaming WAV header through EOF.
             output = sys.stdout.buffer
-            output.write(struct.pack(
-                "<4sI4s4sIHHIIHH4sI",
-                b"RIFF", 0xffffffff, b"WAVE", b"fmt ", 16, 1, 1,
-                SAMPLE_RATE, SAMPLE_RATE * 2, 2, 16, b"data", 0xffffffff,
-            ))
-            for chunk in self.pcm_chunks():
+            for chunk in self.stream_wav():
                 output.write(chunk)
                 output.flush()
             return
@@ -166,16 +173,29 @@ class ChromeTTS:
 
 def main():
     parser = argparse.ArgumentParser(description="Render Chrome Google TTS to a WAV file.")
-    parser.add_argument("--text", required=True)
+    parser.add_argument("--worker", action="store_true")
+    parser.add_argument("--text")
     parser.add_argument("--voice", default=DEFAULT_VOICE)
     parser.add_argument("--pitch", type=float, default=DEFAULT_PITCH)
     parser.add_argument("--speed", type=float, default=DEFAULT_SPEED)
     parser.add_argument("--output", default="-")
     args = parser.parse_args()
+    if not args.worker and args.text is None:
+        parser.error("--text is required unless running as a worker")
 
     tts = ChromeTTS()
     try:
-        tts.render_wav(args.text, args.output, args.voice, args.pitch, args.speed)
+        if args.worker:
+            for line in sys.stdin:
+                try:
+                    tts.prepare(**json.loads(line))
+                    for chunk in tts.stream_wav():
+                        print(json.dumps({"audio": base64.b64encode(chunk).decode("ascii")}), flush=True)
+                    print('{"done":true}', flush=True)
+                except Exception as exc:
+                    print(json.dumps({"error": str(exc)}), flush=True)
+        else:
+            tts.render_wav(args.text, args.output, args.voice, args.pitch, args.speed)
     finally:
         tts.shutdown()
     return 0

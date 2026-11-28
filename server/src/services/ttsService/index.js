@@ -2,7 +2,7 @@
 // Purpose: Owns provider registration, capability metadata, and audio transport.
 // Scope: Providers only synthesize; this service decides how their streams are used.
 const { spawn } = require('child_process');
-const { PassThrough } = require('stream');
+const { createPcmDecoder } = require('./pcm');
 const logger = require('../../globals/logger').child('ttsService');
 const roverManager = require('../roverManager');
 const { managerEvents } = roverManager;
@@ -67,10 +67,11 @@ function ensurePublisher(roverId) {
             speech.started = true;
             speech.bytes += frame.length;
           }
-          if (output.readableEnded) {
+          if (output.readableEnded || output.destroyed) {
             logger.info('TTS speech forwarded', {
-              roverId, provider: speech.provider, firstAudioMs: speech.firstAudioMs,
-              audioMs: Math.round(speech.bytes / 32), decoderExit: speech.exitCode,
+              roverId, provider: speech.provider, providerFirstMs: speech.providerFirstMs,
+              decoderFirstMs: speech.decoderFirstMs, firstAudioMs: speech.firstAudioMs,
+              audioMs: Math.round(speech.bytes / 32),
             });
             worker.speech = null;
           }
@@ -116,30 +117,29 @@ function getCapabilities() {
 }
 
 function createSpeechStream(payload, targetId) {
+  const requestedAt = performance.now();
   const provider = getProvider(payload.engine);
-  const source = provider.createStream(payload);
-  const decoder = spawn('ffmpeg', [
-    '-nostdin', '-hide_banner', '-loglevel', 'warning', '-f', 'wav',
-    '-ignore_length', '1', '-probesize', '32', '-analyzeduration', '1', '-i', 'pipe:0',
-    '-ac', '1', '-ar', '16000', '-flush_packets', '1', '-f', 's16le', 'pipe:1',
-  ], { stdio: ['pipe', 'pipe', 'pipe'] });
-  monitor(source, targetId, provider.id);
-  monitor(decoder, targetId, 'speech decoder');
-  // Node resumes child stdout on exit. Keep the paced reader on a separate
-  // stream so the remaining samples cannot be discarded as the decoder exits.
-  const output = new PassThrough({ highWaterMark: 8192 });
-  decoder.stdout.pipe(output);
-  const speech = { source, decoder, output, provider: provider.id, requestedAt: performance.now(), bytes: 0 };
-  source.stdout.pipe(decoder.stdin);
-  decoder.on('exit', (code) => {
+  const source = provider.createStream?.(payload);
+  const input = source?.stdout ?? provider.openAudio(payload);
+  if (source) monitor(source, targetId, provider.id);
+  // Keep decoded PCM on a separate stream. Child stdout can resume
+  // automatically when the provider exits, even during paced playback.
+  const output = createPcmDecoder(() => {
+    speech.decoderFirstMs ??= Math.round(performance.now() - requestedAt);
+  });
+  const speech = { output, provider: provider.id, requestedAt, bytes: 0 };
+  input.once('data', () => { speech.providerFirstMs = Math.round(performance.now() - requestedAt); });
+  input.on('error', (err) => output.destroy(err));
+  output.on('error', (err) => {
+    logger.warn('TTS decode failed', { targetId, provider: provider.id, error: err.message });
     speech.finished = true;
-    speech.exitCode = code;
-    if (source.exitCode === null) source.kill();
   });
+  output.on('finish', () => { speech.finished = true; });
   output.on('close', () => {
-    source.kill();
-    decoder.kill();
+    input.destroy();
+    source?.kill();
   });
+  input.pipe(output);
   speech.stop = () => output.destroy();
   return speech;
 }
@@ -157,4 +157,8 @@ function speakToRover(roverId, rawPayload) {
   issueCommand(roverId, { type: 'tts', tts: { ...payload, serverGenerated: true, speak: true } });
 }
 
-module.exports = { getCapabilities, speakToRover, createSpeechStream };
+function warmProviders() {
+  for (const provider of providerDefinitions) provider.warm?.();
+}
+
+module.exports = { getCapabilities, speakToRover, createSpeechStream, warmProviders };
