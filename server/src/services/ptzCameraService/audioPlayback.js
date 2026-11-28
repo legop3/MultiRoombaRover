@@ -1,7 +1,7 @@
 // PTZ Camera Audio Playback
-// Purpose: Generates server-side TTS files and sends them to the Reolink TrackMix speaker through neolink.
-// Scope: Owns file/cache/process details for PTZ speech only; PTZ ownership, chat identity, and camera motion stay in index.js.
-const crypto = require('crypto');
+// Purpose: Streams server-generated speech to the Reolink TrackMix speaker through Neolink.
+// Scope: Owns PTZ talkback delivery. The TTS service owns synthesis and decoding.
+const { pipeline } = require('stream/promises');
 const fsp = require('fs/promises');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -26,14 +26,6 @@ function normalizeText(text) {
   return String(text || '').replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT_CHARS);
 }
 
-function normalizeEngine(engine) {
-  const value = String(engine || '').trim().toLowerCase();
-  if (value === 'espeak' || value === 'e') return 'espeak';
-  if (value === 'flite' || value === 'f') return 'flite';
-  if (['chromegtts', 'googletts', 'gtts', 'google'].includes(value)) return 'chromegtts';
-  return 'chromegtts';
-}
-
 function tomlString(value) {
   /*
     The generated neolink config is intentionally tiny, so JSON string escaping
@@ -41,14 +33,6 @@ function tomlString(value) {
     persist four operator-configured values.
   */
   return JSON.stringify(String(value || ''));
-}
-
-function cacheKeyFor(text, ttsOptions) {
-  return crypto
-    .createHash('sha256')
-    .update(JSON.stringify({ text, ttsOptions }))
-    .digest('hex')
-    .slice(0, 32);
 }
 
 function createPtzAudioPlayback(deps) {
@@ -62,7 +46,6 @@ function createPtzAudioPlayback(deps) {
   const audioConfig = cameraConfig.audio || {};
   const audioEnabled = audioConfig.enabled === undefined ? Boolean(enabled) : Boolean(audioConfig.enabled);
   const dataRoot = path.join(resolveDataDir(), 'ptz-camera-audio');
-  const cacheDir = path.join(dataRoot, 'tts-cache');
   const configPath = path.join(dataRoot, 'neolink-trackmix.toml');
   const cameraName = String(audioConfig.neolinkCameraName || DEFAULT_CAMERA_NAME).trim() || DEFAULT_CAMERA_NAME;
   const mediaPort = Number(audioConfig.mediaPort) || DEFAULT_MEDIA_PORT;
@@ -117,82 +100,6 @@ function createPtzAudioPlayback(deps) {
     return configPath;
   }
 
-  function spawnChecked(label, command, args, options = {}) {
-    return new Promise((resolve, reject) => {
-      const proc = spawn(command, args, {
-        stdio: ['ignore', 'ignore', 'pipe'],
-        ...options,
-      });
-      let stderr = '';
-      const timer = setTimeout(() => {
-        try {
-          proc.kill('SIGKILL');
-        } catch {
-          // noop
-        }
-      }, options.timeoutMs || PLAYBACK_TIMEOUT_MS);
-      proc.stderr?.on('data', (chunk) => {
-        stderr = `${stderr}${String(chunk || '')}`.slice(-4000);
-      });
-      proc.on('error', (err) => {
-        clearTimeout(timer);
-        reject(new Error(`${label} failed to start: ${err.message}`));
-      });
-      proc.on('exit', (code, signal) => {
-        clearTimeout(timer);
-        if (code === 0) {
-          resolve();
-          return;
-        }
-        reject(new Error(`${label} exited code=${code} signal=${signal || 'none'} ${stderr.trim()}`.trim()));
-      });
-    });
-  }
-
-  async function renderEspeak(text, ttsOptions, filePath) {
-    await serverTts.renderToFile({ text, engine: 'espeak', options: ttsOptions.options || {} }, filePath);
-  }
-
-  async function renderFlite(text, ttsOptions, filePath) {
-    await serverTts.renderToFile({ text, engine: 'flite', options: ttsOptions.options || {} }, filePath);
-  }
-
-  async function renderChromeGoogleTts(text, ttsOptions, filePath) {
-    await serverTts.renderToFile({ text, engine: 'chromegtts', options: ttsOptions.options || {} }, filePath);
-  }
-
-  async function ensureTtsFile(text, rawOptions = {}) {
-    const cleanText = normalizeText(text);
-    if (!cleanText) throw new Error('PTZ TTS text required');
-    const engine = normalizeEngine(rawOptions.engine);
-    const ttsOptions = {
-      engine,
-      options: rawOptions.options || {},
-    };
-    await fsp.mkdir(cacheDir, { recursive: true });
-    const filePath = path.join(cacheDir, `${cacheKeyFor(cleanText, ttsOptions)}.wav`);
-    try {
-      const stat = await fsp.stat(filePath);
-      if (stat.isFile() && stat.size > 44) return { filePath, engine, cached: true };
-    } catch (err) {
-      if (err.code !== 'ENOENT') throw err;
-    }
-
-    const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp.wav`;
-    /*
-      Every renderer writes a normal WAV file. Neolink/GStreamer handles the
-      final ADPCM talkback encoding that the Reolink camera expects, so the TTS
-      renderer stays concerned only with faithfully matching the selected rover
-      TTS engine's voice options.
-    */
-    if (engine === 'espeak') await renderEspeak(cleanText, ttsOptions, tmpPath);
-    else if (engine === 'flite') await renderFlite(cleanText, ttsOptions, tmpPath);
-    else await renderChromeGoogleTts(cleanText, ttsOptions, tmpPath);
-
-    await fsp.rename(tmpPath, filePath);
-    return { filePath, engine, cached: false };
-  }
-
   function stopActivePlayback(reason = 'replace') {
     if (!playbackProc) return;
     const proc = playbackProc;
@@ -214,18 +121,18 @@ function createPtzAudioPlayback(deps) {
     }, 1200);
   }
 
-  async function playFile(filePath, context = {}, authorize = () => {}) {
+  async function speakText(text, ttsOptions = {}, context = {}, authorize = () => {}) {
+    const cleanText = normalizeText(text);
+    if (!cleanText) throw new Error('PTZ TTS text required');
     if (disposed || !audioEnabled) throw new Error('PTZ audio unavailable');
     authorize();
     const neolinkConfigPath = await ensureNeolinkConfig();
-    const stat = await fsp.stat(filePath);
-    if (!stat.isFile()) throw new Error(`PTZ TTS file is not a regular file: ${filePath}`);
-
-    // Rendering and config IO may outlive a turn or camera configuration.
+    // Config IO can outlive the caller's turn.
     if (disposed) throw new Error('PTZ audio configuration changed');
     authorize();
     stopActivePlayback('new-playback');
     const seq = ++playbackSeq;
+    const speech = serverTts.createSpeechStream({ ...ttsOptions, text: cleanText }, cameraName);
     const args = [
       'talk',
       cameraName,
@@ -233,11 +140,18 @@ function createPtzAudioPlayback(deps) {
       neolinkConfigPath,
       '--volume',
       String(volume),
-      '--file-path',
-      filePath,
+      '--microphone',
+      '--input-src',
+      // Neolink adds decoding, resampling, and camera-specific ADPCM encoding.
+      'fdsrc fd=0 ! rawaudioparse format=pcm pcm-format=s16le sample-rate=16000 num-channels=1',
     ];
-    const proc = spawn(neolinkBin, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    const proc = spawn(neolinkBin, args, { stdio: ['pipe', 'ignore', 'pipe'] });
     playbackProc = proc;
+    pipeline(speech.output, proc.stdin).catch((err) => {
+      if (playbackProc !== proc) return;
+      logger.warn('PTZ TTS input failed', { error: err.message, context });
+      stopActivePlayback('stream-error');
+    });
     let stderr = '';
     const timer = setTimeout(() => {
       if (playbackProc === proc) stopActivePlayback('timeout');
@@ -247,11 +161,13 @@ function createPtzAudioPlayback(deps) {
       stderr = `${stderr}${String(chunk || '')}`.slice(-4000);
     });
     proc.on('error', (err) => {
+      speech.stop();
       clearTimeout(timer);
       if (playbackProc === proc) playbackProc = null;
       logger.warn('PTZ TTS neolink spawn failed', { error: err.message, context });
     });
     proc.on('exit', (code, signal) => {
+      speech.stop();
       clearTimeout(timer);
       if (playbackProc === proc) playbackProc = null;
       if (code === 0 || signal === 'SIGTERM') {
@@ -268,22 +184,11 @@ function createPtzAudioPlayback(deps) {
 
     logger.info('PTZ TTS playback started', {
       pid: proc.pid || null,
-      filePath,
-      engine: context.engine || null,
+      engine: speech.provider,
       actor: context.socketId ? getSocketLabel(context.socketId) : null,
       seq,
     });
     return { pid: proc.pid || null, seq };
-  }
-
-  async function speakText(text, ttsOptions = {}, context = {}, authorize = () => {}) {
-    const rendered = await ensureTtsFile(text, ttsOptions);
-    await playFile(rendered.filePath, {
-      ...context,
-      engine: rendered.engine,
-      cached: rendered.cached,
-    }, authorize);
-    return rendered;
   }
 
   return {

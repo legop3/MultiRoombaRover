@@ -123,12 +123,12 @@ function createRosterLifecycle(deps) {
   }
 
   function sendPrivateToggleTTS(roverId, open, reason) {
-    const { issueCommand } = require('../commandService');
+    const { speakToRover } = require('../ttsService');
     let text = open ? 'Private rover is now open.' : 'Private rover is now closed.';
     if (!open && reason === 'auto_idle') text = 'Private rover closed due to inactivity.';
     else if (reason === 'button_hold') text = open ? 'Private rover opened locally.' : 'Private rover closed locally.';
     try {
-      issueCommand(roverId, { type: 'tts', tts: { text, speak: true } });
+      speakToRover(roverId, { text });
     } catch (err) {
       logger.warn('Private toggle TTS failed', { roverId, reason, error: err.message });
     }

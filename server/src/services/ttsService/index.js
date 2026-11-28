@@ -2,7 +2,7 @@
 // Purpose: Owns provider registration, capability metadata, and audio transport.
 // Scope: Providers only synthesize; this service decides how their streams are used.
 const { spawn } = require('child_process');
-const { pipeline } = require('stream/promises');
+const { PassThrough } = require('stream');
 const logger = require('../../globals/logger').child('ttsService');
 const roverManager = require('../roverManager');
 const { managerEvents } = roverManager;
@@ -28,8 +28,7 @@ function stopSpeech(worker) {
   const speech = worker.speech;
   worker.speech = null;
   if (!speech) return;
-  speech.source.kill();
-  speech.decoder.kill();
+  speech.stop();
 }
 
 function ensurePublisher(roverId) {
@@ -56,8 +55,27 @@ function ensurePublisher(roverId) {
     nextFrameAt = Math.max(nextFrameAt, now - 90);
     while (nextFrameAt <= now && !publisher.stdin.destroyed && !publisher.stdin.writableNeedDrain) {
       const speech = worker.speech;
-      let frame = speech?.decoder.stdout.read(FRAME_BYTES);
-      if (speech && speech.decoder.stdout.readableEnded) worker.speech = null;
+      let frame;
+      if (speech) {
+        const output = speech.output;
+        // Build a small lead before playback so decoder bursts do not become
+        // gaps within a word. Short utterances can start once decoding exits.
+        if (speech.started || speech.finished || output.readableLength >= FRAME_BYTES * 8) {
+          frame = output.read(FRAME_BYTES);
+          if (frame) {
+            if (!speech.started) speech.firstAudioMs = Math.round(now - speech.requestedAt);
+            speech.started = true;
+            speech.bytes += frame.length;
+          }
+          if (output.readableEnded) {
+            logger.info('TTS speech forwarded', {
+              roverId, provider: speech.provider, firstAudioMs: speech.firstAudioMs,
+              audioMs: Math.round(speech.bytes / 32), decoderExit: speech.exitCode,
+            });
+            worker.speech = null;
+          }
+        }
+      }
       if (frame && frame.length < FRAME_BYTES) frame = Buffer.concat([frame, silence], FRAME_BYTES);
       publisher.stdin.write(frame || silence);
       nextFrameAt += 10;
@@ -97,47 +115,40 @@ function getCapabilities() {
   return providerDefinitions.map(({ id, label, options }) => ({ id, label, options }));
 }
 
-function streamToRover(roverId, payload) {
-  const worker = ensurePublisher(roverId);
-  if (!worker) throw new Error('Rover TTS stream unavailable');
-  stopSpeech(worker);
+function createSpeechStream(payload, targetId) {
   const provider = getProvider(payload.engine);
   const source = provider.createStream(payload);
   const decoder = spawn('ffmpeg', [
     '-nostdin', '-hide_banner', '-loglevel', 'warning', '-f', 'wav',
-    '-probesize', '32', '-analyzeduration', '1', '-i', 'pipe:0',
-    '-ac', '1', '-ar', '16000', '-f', 's16le', 'pipe:1',
+    '-ignore_length', '1', '-probesize', '32', '-analyzeduration', '1', '-i', 'pipe:0',
+    '-ac', '1', '-ar', '16000', '-flush_packets', '1', '-f', 's16le', 'pipe:1',
   ], { stdio: ['pipe', 'pipe', 'pipe'] });
-  monitor(source, roverId, provider.id);
-  monitor(decoder, roverId, 'speech decoder');
-  worker.speech = { source, decoder };
+  monitor(source, targetId, provider.id);
+  monitor(decoder, targetId, 'speech decoder');
+  // Node resumes child stdout on exit. Keep the paced reader on a separate
+  // stream so the remaining samples cannot be discarded as the decoder exits.
+  const output = new PassThrough({ highWaterMark: 8192 });
+  decoder.stdout.pipe(output);
+  const speech = { source, decoder, output, provider: provider.id, requestedAt: performance.now(), bytes: 0 };
   source.stdout.pipe(decoder.stdin);
-  decoder.on('exit', () => {
+  decoder.on('exit', (code) => {
+    speech.finished = true;
+    speech.exitCode = code;
     if (source.exitCode === null) source.kill();
   });
+  output.on('close', () => {
+    source.kill();
+    decoder.kill();
+  });
+  speech.stop = () => output.destroy();
+  return speech;
 }
 
-async function renderToFile(payload, filePath) {
-  const source = getProvider(payload.engine).createStream(payload);
-  // PTZ plays a regular WAV file, so finalize the size fields on disk.
-  const muxer = spawn('ffmpeg', [
-    '-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
-    '-f', 'wav', '-i', 'pipe:0', '-c:a', 'pcm_s16le', '-f', 'wav', filePath,
-  ], { stdio: ['pipe', 'ignore', 'pipe'] });
-  function completion(proc) {
-    return new Promise((resolve, reject) => {
-      let error = '';
-      proc.stderr.on('data', (data) => { error = (error + data).slice(-4000); });
-      proc.on('error', reject);
-      proc.on('close', (code) => code === 0 ? resolve() : reject(new Error(error.trim() || `TTS process exited ${code}`)));
-    });
-  }
-  try {
-    await Promise.all([completion(source), completion(muxer), pipeline(source.stdout, muxer.stdin)]);
-  } finally {
-    source.kill();
-    muxer.kill();
-  }
+function streamToRover(roverId, payload) {
+  const worker = ensurePublisher(roverId);
+  if (!worker) throw new Error('Rover TTS stream unavailable');
+  stopSpeech(worker);
+  worker.speech = createSpeechStream(payload, roverId);
 }
 
 function speakToRover(roverId, rawPayload) {
@@ -146,4 +157,4 @@ function speakToRover(roverId, rawPayload) {
   issueCommand(roverId, { type: 'tts', tts: { ...payload, serverGenerated: true, speak: true } });
 }
 
-module.exports = { getCapabilities, speakToRover, renderToFile };
+module.exports = { getCapabilities, speakToRover, createSpeechStream };
