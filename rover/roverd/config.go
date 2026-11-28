@@ -60,10 +60,6 @@ type AudioConfig struct {
 	MixerCard        string `json:"mixerCard" jsonschema:"minLength=1"`
 	OutputSampleRate int    `json:"outputSampleRate" jsonschema:"minimum=8000,maximum=192000"`
 	OutputChannels   int    `json:"outputChannels" jsonschema:"minimum=1,maximum=8"`
-	TTSEnabled       bool   `json:"ttsEnabled"`
-	DefaultEngine    string `json:"defaultEngine"`
-	DefaultVoice     string `json:"defaultVoice"`
-	DefaultPitch     int    `json:"defaultPitch"`
 }
 
 type HornConfig struct {
@@ -84,6 +80,13 @@ type MediaConfig struct {
 	Video         VideoMediaConfig    `json:"video"`
 	AudioCapture  AudioCaptureConfig  `json:"audioCapture"`
 	AudioPlayback AudioPlaybackConfig `json:"audioPlayback"`
+	TTS           TTSAudioConfig      `json:"tts"`
+}
+
+type TTSAudioConfig struct {
+	Profile   string `json:"profile" jsonschema:"minLength=1"`
+	Enabled   bool   `json:"enabled"`
+	StreamURL string `json:"-"`
 }
 
 type VideoMediaConfig struct {
@@ -250,13 +253,10 @@ func DefaultConfig() Config {
 			Video:         VideoMediaConfig{Profile: "v4l2", Enabled: true},
 			AudioCapture:  AudioCaptureConfig{Profile: "alsa", Enabled: true},
 			AudioPlayback: AudioPlaybackConfig{Profile: "alsa", Enabled: true},
+			TTS:           TTSAudioConfig{Profile: "alsa", Enabled: true},
 		},
 		Audio: AudioConfig{
 			InputDevice: "hw:0,0", OutputDevice: "hw:0,0", MixerCard: "0", OutputSampleRate: 48000, OutputChannels: 2,
-			TTSEnabled:    true,
-			DefaultEngine: "google",
-			DefaultVoice:  "rms",
-			DefaultPitch:  50,
 		},
 		Horn: HornConfig{
 			Enabled:     true,
@@ -427,17 +427,7 @@ func clampFloat(value, min, max float64) float64 {
 	return value
 }
 
-func validateAudioConfig(cfg *AudioConfig) {
-	if cfg.DefaultEngine == "" {
-		cfg.DefaultEngine = "google"
-	}
-	if cfg.DefaultVoice == "" {
-		cfg.DefaultVoice = "rms"
-	}
-	if cfg.DefaultPitch <= 0 {
-		cfg.DefaultPitch = 50
-	}
-}
+func validateAudioConfig(cfg *AudioConfig) {}
 
 func validateMediaConfig(cfg *MediaConfig, serverURL string, roverName string) error {
 	// Normalize shared settings before they become profile command variables.
@@ -453,6 +443,14 @@ func validateMediaConfig(cfg *MediaConfig, serverURL string, roverName string) e
 	if err := validateAudioPlaybackConfig(&cfg.AudioPlayback, serverURL, roverName, cfg.RTSPPort); err != nil {
 		return fmt.Errorf("audioPlayback: %w", err)
 	}
+	if cfg.TTS.Profile == "" {
+		cfg.TTS.Profile = "alsa"
+	}
+	derived, err := derivePublishURL(serverURL, roverName+"-tts", cfg.RTSPPort)
+	if err != nil {
+		return fmt.Errorf("tts: %w", err)
+	}
+	cfg.TTS.StreamURL = derived
 	return nil
 }
 
@@ -581,5 +579,6 @@ func (cfg *Config) MediaMetadata() map[string]any {
 	media["video"].(map[string]any)["publishUrl"] = cfg.Media.Video.PublishURL
 	media["audioCapture"].(map[string]any)["publishUrl"] = cfg.Media.AudioCapture.PublishURL
 	media["audioPlayback"].(map[string]any)["forwardUrl"] = cfg.Media.AudioPlayback.ForwardURL
+	media["tts"].(map[string]any)["streamUrl"] = cfg.Media.TTS.StreamURL
 	return media
 }

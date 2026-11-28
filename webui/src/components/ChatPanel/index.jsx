@@ -12,40 +12,14 @@ import ChatMessageRow from '../ChatMessageRow/index.jsx';
 import CardFrame from '../CardFrame/index.jsx';
 import NicknameForm from '../NicknameForm/index.jsx';
 
-const FLITE_VOICES = ['kal', 'rms', 'slt', 'ksp', 'bdl'];
-const CHROME_TTS_VOICES = ['sfg', 'iob', 'iog', 'iol', 'iom', 'tpc', 'tpd', 'tpf'];
-const ESPEAK_PITCHES = Array.from({ length: 10 }, (_, idx) => idx * 10);
-const GOOGLE_TTS_VALUES = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
-const DEFAULT_GOOGLE_TTS_VALUE = 1.0;
-const DEFAULT_GOOGLE_TTS_VOICE = 'tpf';
-
 const TTS_SETTINGS_DEFAULTS = {
   engine: 'chromegtts',
-  voice: DEFAULT_GOOGLE_TTS_VOICE,
-  pitch: 50,
-  googlePitch: DEFAULT_GOOGLE_TTS_VALUE,
-  googleSpeed: DEFAULT_GOOGLE_TTS_VALUE,
 };
-
-function formatGoogleSpeedLabel(engineSpeed) {
-  // Chrome's local Google TTS model treats this parameter like a duration
-  // multiplier, so larger raw values sound slower. Keep the raw saved value and
-  // rover payload unchanged, but show the reciprocal so the dropdown reads like
-  // a normal user-facing speed control where larger means faster.
-  return (1 / engineSpeed).toFixed(2);
-}
 
 function resolveTtsSettings(settings) {
   return {
     engine: settings?.engine || TTS_SETTINGS_DEFAULTS.engine,
-    voice: settings?.voice || TTS_SETTINGS_DEFAULTS.voice,
-    pitch: Number.isFinite(settings?.pitch) ? settings.pitch : TTS_SETTINGS_DEFAULTS.pitch,
-    googlePitch: Number.isFinite(settings?.googlePitch)
-      ? settings.googlePitch
-      : TTS_SETTINGS_DEFAULTS.googlePitch,
-    googleSpeed: Number.isFinite(settings?.googleSpeed)
-      ? settings.googleSpeed
-      : TTS_SETTINGS_DEFAULTS.googleSpeed,
+    options: settings?.options || {},
   };
 }
 
@@ -55,6 +29,7 @@ function useChatComposerSessionState(allowSpectatorInput) {
   const currentRoverId = useSessionSelector((state) => state.session?.assignment?.roverId || null);
   const roster = useSessionSelector((state) => state.session?.roster ?? []);
   const ptz = useSessionSelector((state) => state.session?.ptzCamera || null);
+  const ttsCapabilities = useSessionSelector((state) => state.session?.ttsCapabilities || []);
 
   const rover = useMemo(
     () => roster.find((entry) => String(entry.id) === String(currentRoverId)) || null,
@@ -68,7 +43,8 @@ function useChatComposerSessionState(allowSpectatorInput) {
 
   return {
     canChat: role !== 'spectator' || allowSpectatorInput,
-    ttsSupported: Boolean(rover?.audio?.ttsEnabled || ptzTtsSupported),
+    ttsSupported: Boolean(rover?.media?.tts?.enabled || ptzTtsSupported),
+    ttsCapabilities,
   };
 }
 
@@ -109,13 +85,16 @@ function TtsControls({
   speak,
   onSpeakChange,
   engine,
-  voice,
-  pitch,
-  googlePitch,
-  googleSpeed,
+  capabilities,
+  settings,
   saveTtsSettings,
 }) {
   if (!ttsSupported) return null;
+  const provider = capabilities.find((entry) => entry.id === engine) || capabilities[0] || { options: [] };
+  const options = provider.options || [];
+  const values = (option) => option.type === 'select'
+    ? option.values
+    : Array.from({ length: Math.floor((option.max - option.min) / option.step) + 1 }, (_, index) => Number((option.min + index * option.step).toFixed(2)));
 
   // Native selects include generous built-in padding and try to preserve the
   // width of their longest option. Removing horizontal padding and forcing
@@ -137,85 +116,21 @@ function TtsControls({
         value={engine}
         onChange={(event) => {
           const next = event.target.value;
-          const nextVoice =
-            next === 'chromegtts' && !CHROME_TTS_VOICES.includes(voice)
-              ? DEFAULT_GOOGLE_TTS_VOICE
-              : next === 'flite' && !FLITE_VOICES.includes(voice)
-                ? 'rms'
-                : voice;
-          saveTtsSettings((current) => ({ ...(current || {}), engine: next, voice: nextVoice }));
+          const nextProvider = capabilities.find((entry) => entry.id === next);
+          const nextOptions = Object.fromEntries((nextProvider?.options || []).map((option) => [option.id, option.default]));
+          saveTtsSettings((current) => ({ ...(current || {}), engine: next, options: nextOptions }));
         }}
         className={`${compactSelectClass} w-22 shrink`}
       >
-        <option value="flite">flite</option>
-        <option value="espeak">espeak</option>
-        <option value="chromegtts">Google speech</option>
+        {capabilities.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
       </select>
-      {engine === 'flite' || engine === 'chromegtts' ? (
-        <>
-          <select
-            value={voice}
-            onChange={(event) => {
-              const next = event.target.value;
-              saveTtsSettings((current) => ({ ...(current || {}), voice: next }));
-            }}
-            className={`${compactSelectClass} w-13 shrink`}
-          >
-            {(engine === 'chromegtts' ? CHROME_TTS_VOICES : FLITE_VOICES).map((v) => (
-              <option key={v} value={v}>
-                {v}
-              </option>
-            ))}
-          </select>
-          {engine === 'chromegtts' && (
-            <>
-              <select
-                value={googlePitch}
-                onChange={(event) => {
-                  const next = Number(event.target.value);
-                  saveTtsSettings((current) => ({ ...(current || {}), googlePitch: next }));
-                }}
-                className={`${compactSelectClass} w-20 shrink`}
-              >
-                {GOOGLE_TTS_VALUES.map((value) => (
-                  <option key={`pitch-${value}`} value={value}>
-                    pitch {value.toFixed(2)}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={googleSpeed}
-                onChange={(event) => {
-                  const next = Number(event.target.value);
-                  saveTtsSettings((current) => ({ ...(current || {}), googleSpeed: next }));
-                }}
-                className={`${compactSelectClass} w-20 shrink`}
-              >
-                {GOOGLE_TTS_VALUES.map((value) => (
-                  <option key={`speed-${value}`} value={value}>
-                    speed {formatGoogleSpeedLabel(value)}
-                  </option>
-                ))}
-              </select>
-            </>
-          )}
-        </>
-      ) : (
-        <select
-          value={pitch}
-          onChange={(event) => {
-            const next = Number(event.target.value);
-            saveTtsSettings((current) => ({ ...(current || {}), pitch: next }));
-          }}
-          className={`${compactSelectClass} w-18 shrink`}
-        >
-          {ESPEAK_PITCHES.map((p) => (
-            <option key={p} value={p}>
-              pitch {p}
-            </option>
-          ))}
+      {options.map((option) => (
+      <select key={option.id} value={settings?.options?.[option.id] ?? option.default}
+          onChange={(event) => saveTtsSettings((current) => ({ ...(current || {}), options: { ...(current?.options || {}), [option.id]: option.type === 'number' ? Number(event.target.value) : event.target.value } }))}
+          className={`${compactSelectClass} w-20 shrink`}>
+          {values(option).map((value) => <option key={String(value)} value={value}>{option.label} {value}</option>)}
         </select>
-      )}
+      ))}
     </div>
   );
 }
@@ -233,17 +148,14 @@ function ChatComposer({
     blurChat,
     setTypingActive,
   } = useChatActions();
-  const { canChat, ttsSupported } = useChatComposerSessionState(allowSpectatorInput);
+  const { canChat, ttsSupported, ttsCapabilities } = useChatComposerSessionState(allowSpectatorInput);
   const {
     value: ttsSettings,
     save: saveTtsSettings,
   } = useSettingsNamespace('tts', TTS_SETTINGS_DEFAULTS);
   const {
     engine,
-    voice,
-    pitch,
-    googlePitch,
-    googleSpeed,
+    options,
   } = resolveTtsSettings(ttsSettings);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
@@ -256,14 +168,8 @@ function ChatComposer({
     // The payload is derived during render from the current settings instead of
     // mirrored into local state. That removes an effect-driven state sync path and
     // keeps the composer render count tied to real user/settings changes.
-    if (engine === 'espeak') {
-      return { speak: true, engine, pitch };
-    }
-    if (engine === 'chromegtts') {
-      return { speak: true, engine, voice, pitch: googlePitch, speed: googleSpeed };
-    }
-    return { speak: true, engine, voice };
-  }, [effectiveSpeak, engine, googlePitch, googleSpeed, pitch, voice]);
+    return { speak: true, engine, options };
+  }, [effectiveSpeak, engine, options]);
 
   async function handleSend(event) {
     event.preventDefault();
@@ -350,10 +256,8 @@ function ChatComposer({
         speak={effectiveSpeak}
         onSpeakChange={setSpeak}
         engine={engine}
-        voice={voice}
-        pitch={pitch}
-        googlePitch={googlePitch}
-        googleSpeed={googleSpeed}
+        capabilities={ttsCapabilities}
+        settings={ttsSettings}
         saveTtsSettings={saveTtsSettings}
       />
     </form>

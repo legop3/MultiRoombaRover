@@ -58,6 +58,7 @@ require('./src/services/neatoService');
 require('./src/services/liftService');
 require('./src/services/audioLevelsService');
 require('./src/services/audioForwardService');
+require('./src/services/ttsService');
 require('./src/services/buttonBoxService');
 require('./src/services/barcodeScannerService');
 require('./src/services/barcodeGameService');

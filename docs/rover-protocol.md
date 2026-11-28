@@ -55,9 +55,9 @@ The following tables describe the nested objects carried by official roverd. Con
 | `battery` | Integer `full`, `warn`, `urgent`, in mAh. Calibration only. |
 | `cameraServo` | Boolean `enabled`, `allowRawPulse`, `invert`; numeric `minAngle`, `maxAngle`, `homeAngle`, `nudgeDegrees` in degrees; integer `minPulseUs`, `maxPulseUs` in microseconds; integer hardware parameters `pin`, `freqHz`, `cycleLen`. The browser uses enabled/angle limits; hardware timing is executed locally. |
 | `headlight`, `laser` | Boolean `enabled`, `initialOn`, `activeLow`; integer `gpioPin`; string `gpioChip`. Current state comes from roverState, not initialOn. |
-| `audio` | Boolean `ttsEnabled`; strings `inputDevice`, `outputDevice`, `mixerCard`, `defaultEngine`, `defaultVoice`; integer `defaultPitch`, `outputSampleRate` (8000–192000 Hz), `outputChannels` (1–8). Linux device names are local configuration, not sensor values. |
+| `audio` | Strings `inputDevice`, `outputDevice`, `mixerCard`; integer `outputSampleRate` (8000–192000 Hz), `outputChannels` (1–8). Linux device names are local configuration, not sensor values. Speech synthesis is server-side. |
 | `horn` | Boolean `enabled`; numeric `volume`, `sineGain`, `sawGain`; integer `sampleRate` in Hz and `channels`; `maxDuration` as a Go duration string, e.g. `"2s"`. |
-| `media` | Integer `rtspPort` (1–65535); `video`, `audioCapture`, `audioPlayback` objects, each with boolean `enabled` and string `profile`. Control hello also includes derived string `video.publishUrl`, `audioCapture.publishUrl`, and `audioPlayback.forwardUrl`; these URLs are not editable config fields. |
+| `media` | Integer `rtspPort` (1–65535); `video`, `audioCapture`, `audioPlayback`, and `tts` objects, each with boolean `enabled` and string `profile`. Control hello also includes derived string `video.publishUrl`, `audioCapture.publishUrl`, `audioPlayback.forwardUrl`, and `tts.streamUrl`; these URLs are not editable config fields. |
 | `private` | Boolean `enabled` and `safety` object below. |
 | `peripherals` | Ordered array described in [Accessories](#accessories). |
 
@@ -259,7 +259,7 @@ On rejection: `{"type":"ack","id":"command-id","status":"error","error":"reason"
 | `cancelDocking` | Stop docking assistance; ignored during an active undock. |
 | `servo` | `servo: {angle}` or `{nudge}` in degrees, or `{pulseUs}` for supported hardware. |
 | `headlight`, `laser` | Matching object with `action`: on/off/toggle. |
-| `tts` | `tts: {text, engine?, voice?, pitch?, speed?, speak?}`. |
+| `tts` | `tts: {text, engine?, options?, speak?, serverGenerated?}`. `options` is provider-defined. `serverGenerated` indicates that the server is producing audio on the dedicated TTS media stream; the command remains available for rover speech state and acknowledgement. |
 | `horn` | `horn: {action, waveform?, freqs?}`. Existing start/stop and synthesizer settings. |
 | `audioLevels` | `audioLevels: {hornGain?, ttsGain?, forwardGain?}`. |
 | `peripheral` | `peripheral: {id, control, value}`; accessory-addressed value. |
@@ -277,7 +277,7 @@ Send one command payload per message. Most ordinary handlers dispatch by the pop
 - **Servo:** numeric angle is an absolute angle, nudge a signed relative change, pulseUs an integer raw pulse duration. Send exactly one. If more are supplied, handling prefers angle, then nudge, then pulseUs. The selected controller applies configured limits; raw pulses require allowRawPulse.
 - **Headlight/laser:** action is `on`, `off`, or `toggle`. Disabled roles return an error. State updates follow successful changes.
 - **Motors:** integer main and side clamp to -127…127, vacuum to 0…127. These are PWM settings, not RPM or percentages.
-- **TTS:** send `speak:true`; omitted/false speak does not speak. Text is trimmed and truncated to 512 Unicode code points. Engine defaults to configured defaultEngine. Accepted engines: `espeak`/`e`, `flite`/`f`, `google`/`chromegtts`/`googletts`/`gtts`. Voice defaults to configured defaultVoice. eSpeak pitch uses 0…99 after defaulting/clamping; Google pitch/speed are multipliers clamped to 0.5…2.0 by its speech backend (normal value 1.0); flite uses voice but not pitch/speed. TTS is queued, so ack does not confirm audible completion.
+- **TTS:** send `speak:true`; omitted/false speak does not speak. With `serverGenerated:true`, the server publishes the synthesized audio to the rover's dedicated `media.tts.streamUrl`; roverd does not invoke a local speech engine, but retains the text command for acknowledgement/protocol visibility. The TTS media listener stays connected while idle and plays through `rover_tts`, including the `TTSMaster`/`ttsGain` route. TTS is queued, so ack does not confirm audible completion.
 - **Horn:** action start/on/honk starts sound; stop/off stops. waveform is sine or saw, with saw used for other/omitted values. freqs is an array in Hz; roverd keeps up to four positive entries. No usable frequencies stops the horn. Configured maxDuration bounds playback.
 - **Audio levels:** optional numeric hornGain, ttsGain, forwardGain are linear multipliers clamped to 0…4; 0 mutes and 1 is unity gain. Omitted fields retain their current values.
 - **Song:** 1…16 notes required. roverd accepts slot 0…4 (default 0), clamps note to 31…127 and duration to 1…255 units of 1/64 second. Although loop is present in the payload struct, the current handler does not implement looping. OI note values outside its audible range represent rests.
@@ -566,7 +566,7 @@ Management carries these host stats, daemon notices, profile/config changes, log
 
 ## Media
 
-Official roverd derives RTSP addresses from the configured server host, RTSP port (default 8554), and rover name. Video publishes at `/<name>`, microphone at `/<name>-audio`, and forwarded audio is consumed at `/<name>-fwd`. Refer to the actual derived URLs in management config/media metadata when selecting a custom publisher. See `rover-media-profiles.md` for command environment variables and profile editing.
+Official roverd derives RTSP addresses from the configured server host, RTSP port (default 8554), and rover name. Video publishes at `/<name>`, microphone at `/<name>-audio`, forwarded audio is consumed at `/<name>-fwd`, and server-generated TTS is consumed at `/<name>-tts`. TTS is a separate always-on listener and is routed through `rover_tts`/`TTSMaster`; forwarded audio remains routed through `rover_forward`/`ForwardMaster`. Refer to the actual derived URLs in management config/media metadata when selecting a custom publisher. See `rover-media-profiles.md` for command environment variables and profile editing.
 
 ## Minimal custom-client sequence
 

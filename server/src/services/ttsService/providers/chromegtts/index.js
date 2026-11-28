@@ -1,0 +1,11 @@
+const { spawn } = require('child_process');
+
+module.exports = {
+  id: 'chromegtts', label: 'Google speech', aliases: ['chromegtts', 'googletts', 'gtts', 'google'],
+  options: [
+    { id: 'voice', label: 'Voice', type: 'select', values: ['sfg', 'iob', 'iog', 'iol', 'iom', 'tpc', 'tpd', 'tpf'], default: 'tpf' },
+    { id: 'pitch', label: 'Pitch', type: 'number', min: 0.5, max: 2, step: 0.25, default: 1 },
+    { id: 'speed', label: 'Speed', type: 'number', min: 0.5, max: 2, step: 0.25, default: 1 },
+  ],
+  createStream: ({ text, options = {} }) => spawn('/usr/local/lib/roverd/tts/chromegtts/chromegtts-wav', ['--text', text, '--voice', options.voice || 'tpf', '--pitch', String(options.pitch ?? 1), '--speed', String(options.speed ?? 1), '--output', '-'], { stdio: ['ignore', 'pipe', 'pipe'] }),
+};

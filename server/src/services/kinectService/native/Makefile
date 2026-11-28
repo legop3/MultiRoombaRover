@@ -8,7 +8,7 @@ CPPFLAGS += $(shell $(PKG_CONFIG) --cflags libfreenect 2>/dev/null)
 LDLIBS += $(shell $(PKG_CONFIG) --libs libfreenect 2>/dev/null) -pthread
 
 # Fedora installations do not always provide libfreenect.pc, so keep explicit
-# fallback paths for the package layout installed by install_server.sh.
+# fallback paths for the Fedora/Docker runtime package layout.
 ifeq ($(strip $(CPPFLAGS)),)
 CPPFLAGS += -I/usr/include/libfreenect -I/usr/include/libusb-1.0
 endif

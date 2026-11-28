@@ -95,16 +95,6 @@ RUN curl --fail --location --retry 3 \
     && neolink_binary="$(find neolink -type f -name neolink -print -quit)" \
     && test -n "${neolink_binary}" \
     && install -D -m 0755 "${neolink_binary}" /output/usr/local/bin/neolink
-RUN curl --fail --location --retry 3 \
-      "https://storage.googleapis.com/chromeos-localmirror/distfiles/googletts-${GOOGLE_TTS_VERSION}.tar.xz" \
-      --output googletts.tar.xz \
-    && echo "${GOOGLE_TTS_SHA256}  googletts.tar.xz" | sha256sum --check --strict \
-    && tar -xf googletts.tar.xz en-us-x-multi.zvoice libchrometts_x86_64.so \
-    && install -D -m 0644 libchrometts_x86_64.so /output/opt/roverd/googletts/libchrometts.so \
-    && mkdir -p /output/opt/roverd/googletts/en-us-x-multi-r30 \
-    && unzip -q en-us-x-multi.zvoice -d /output/opt/roverd/googletts/en-us-x-multi-r30 \
-    && find /output/opt/roverd/googletts -type d -exec chmod 0755 {} + \
-    && find /output/opt/roverd/googletts -type f -exec chmod 0644 {} +
 
 FROM architecture-check AS learning-dependencies
 # CPU-only learning dependencies are built once. Disabled installations never
@@ -119,6 +109,8 @@ RUN --mount=type=cache,target=/root/.cache/pip \
 FROM fedora:${FEDORA_VERSION} AS runtime
 ARG FEDORA_VERSION
 ARG TARGETARCH
+ARG GOOGLE_TTS_VERSION=26.5
+ARG GOOGLE_TTS_SHA256=6a9eae6726871788da52e767dad964a1c83e7feb7e7dbac508a2574a2345ac24
 RUN test "${TARGETARCH}" = "amd64" || (echo "MultiRover server images support only linux/amd64." >&2; exit 1)
 # Fedora's restricted ffmpeg-free build omits the libx264 encoder used by every
 # replay output path. Enable RPM Fusion Free before installing runtime packages
@@ -136,9 +128,7 @@ RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-runtime,target=/var/cache/libdnf
     dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True \
       bluez \
       bluez-libs \
-      espeak \
       ffmpeg \
-      flite \
       gstreamer1 \
       gstreamer1-plugins-bad-free \
       gstreamer1-plugins-base \
@@ -164,7 +154,10 @@ COPY --from=native-workers /build/kinect/kinect_worker ./src/services/kinectServ
 COPY --from=native-workers /build/balance-board/balance_board_worker ./src/services/balanceBoardService/native/balance_board_worker
 COPY --from=packaged-tools /output/ /
 COPY --from=learning-dependencies /opt/rover-learning /opt/rover-learning
-COPY --chmod=0755 server/bin/chromegtts-wav.py /usr/local/bin/chromegtts-wav
+COPY server/src/services/ttsService/providers /tmp/tts-providers
+RUN GOOGLE_TTS_VERSION="$GOOGLE_TTS_VERSION" GOOGLE_TTS_SHA256="$GOOGLE_TTS_SHA256" \
+    bash -c 'for installer in /tmp/tts-providers/*/install.sh; do bash "$installer"; done' \
+    && rm -rf /tmp/tts-providers
 COPY --chmod=0755 server/mediamtx/rover-snapshot-writer.sh /usr/local/bin/rover-snapshot-writer.sh
 
 # Only the audited Balance Board bridge receives its two required socket
@@ -173,7 +166,7 @@ COPY --chmod=0755 server/mediamtx/rover-snapshot-writer.sh /usr/local/bin/rover-
 # optional Balance Board feature is used.
 RUN setcap cap_net_admin,cap_net_bind_service+ep \
       ./src/services/balanceBoardService/native/balance_board_worker \
-    && /usr/local/bin/chromegtts-wav \
+    && /usr/local/lib/roverd/tts/chromegtts/chromegtts-wav \
       --text "test" \
       --voice tpf \
       --pitch 1 \

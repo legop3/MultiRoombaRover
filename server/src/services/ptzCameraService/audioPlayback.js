@@ -5,15 +5,13 @@ const crypto = require('crypto');
 const fsp = require('fs/promises');
 const path = require('path');
 const { spawn } = require('child_process');
+const serverTts = require('../ttsService');
 
 const { resolveDataDir } = require('../../helpers/dataPaths');
 
 const DEFAULT_CAMERA_NAME = 'trackmix';
 const DEFAULT_MEDIA_PORT = 9000;
 const DEFAULT_NEOLINK_BIN = '/usr/local/bin/neolink';
-const DEFAULT_CHROMEGTTS_WAV_BIN = '/usr/local/bin/chromegtts-wav';
-const DEFAULT_ESPEAK_BIN = 'espeak';
-const DEFAULT_FLITE_BIN = 'flite';
 const DEFAULT_VOLUME = 0.7;
 const MAX_TEXT_CHARS = 512;
 const PLAYBACK_TIMEOUT_MS = 45000;
@@ -69,13 +67,7 @@ function createPtzAudioPlayback(deps) {
   const cameraName = String(audioConfig.neolinkCameraName || DEFAULT_CAMERA_NAME).trim() || DEFAULT_CAMERA_NAME;
   const mediaPort = Number(audioConfig.mediaPort) || DEFAULT_MEDIA_PORT;
   const neolinkBin = String(audioConfig.neolinkBin || process.env.NEOLINK_BIN || DEFAULT_NEOLINK_BIN).trim();
-  const chromegttsWavBin = String(
-    audioConfig.chromegttsWavBin || process.env.CHROMEGTTS_WAV_BIN || DEFAULT_CHROMEGTTS_WAV_BIN,
-  ).trim();
-  const espeakBin = String(audioConfig.espeakBin || process.env.ESPEAK_BIN || DEFAULT_ESPEAK_BIN).trim();
-  const fliteBin = String(audioConfig.fliteBin || process.env.FLITE_BIN || DEFAULT_FLITE_BIN).trim();
   const volume = clampNumber(audioConfig.volume, DEFAULT_VOLUME, 0, 4);
-  const fliteDefaultVoice = String(audioConfig.fliteDefaultVoice || 'kal').trim();
 
   let disposed = false;
   let playbackProc = null;
@@ -158,35 +150,15 @@ function createPtzAudioPlayback(deps) {
   }
 
   async function renderEspeak(text, ttsOptions, filePath) {
-    const args = ['-w', filePath];
-    const pitch = clampNumber(ttsOptions.pitch, 50, 0, 99);
-    if (pitch > 0) args.push('-p', String(Math.round(pitch)));
-    args.push(text);
-    await spawnChecked('espeak', espeakBin, args, { timeoutMs: 20000 });
+    await serverTts.renderToFile({ text, engine: 'espeak', options: ttsOptions.options || {} }, filePath);
   }
 
   async function renderFlite(text, ttsOptions, filePath) {
-    const args = ['-o', filePath];
-    const voice = String(ttsOptions.voice || fliteDefaultVoice || '').trim();
-    if (voice) args.push('-voice', voice);
-    args.push('-t', text);
-    await spawnChecked('flite', fliteBin, args, { timeoutMs: 20000 });
+    await serverTts.renderToFile({ text, engine: 'flite', options: ttsOptions.options || {} }, filePath);
   }
 
   async function renderChromeGoogleTts(text, ttsOptions, filePath) {
-    const args = [
-      '--text',
-      text,
-      '--voice',
-      String(ttsOptions.voice || 'tpf'),
-      '--pitch',
-      String(clampNumber(ttsOptions.pitch, 1, 0.5, 2)),
-      '--speed',
-      String(clampNumber(ttsOptions.speed, 1, 0.5, 2)),
-      '--output',
-      filePath,
-    ];
-    await spawnChecked('chromegtts-wav', chromegttsWavBin, args, { timeoutMs: 30000 });
+    await serverTts.renderToFile({ text, engine: 'chromegtts', options: ttsOptions.options || {} }, filePath);
   }
 
   async function ensureTtsFile(text, rawOptions = {}) {
@@ -195,9 +167,7 @@ function createPtzAudioPlayback(deps) {
     const engine = normalizeEngine(rawOptions.engine);
     const ttsOptions = {
       engine,
-      voice: typeof rawOptions.voice === 'string' ? rawOptions.voice.trim() : '',
-      pitch: Number.isFinite(rawOptions.pitch) ? rawOptions.pitch : undefined,
-      speed: Number.isFinite(rawOptions.speed) ? rawOptions.speed : undefined,
+      options: rawOptions.options || {},
     };
     await fsp.mkdir(cacheDir, { recursive: true });
     const filePath = path.join(cacheDir, `${cacheKeyFor(cleanText, ttsOptions)}.wav`);

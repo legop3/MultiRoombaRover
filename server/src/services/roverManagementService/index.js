@@ -106,7 +106,7 @@ managementWSS.on('connection', (ws) => {
         if (msg.event === 'media.status') record.mediaStatus[msg.data.category] = msg.data.message;
         if (msg.event === 'media.output') {
           const category = msg.data?.category;
-          if (['video', 'audioCapture', 'audioPlayback'].includes(category)) {
+          if (['video', 'audioCapture', 'audioPlayback', 'tts'].includes(category)) {
             // Keep raw chunks per command so other streamers/notices cannot evict them.
             record.mediaOutput[category] = ((record.mediaOutput[category] || '') + (msg.data.message || '')).slice(-65536);
           }

@@ -57,7 +57,7 @@ function HudChatInput({ compact = false, variant = 'legacy', open = true, onOpen
       ptz?.audio?.enabled &&
       (ptz?.turn?.ownsControl || ptz?.turn?.turnsAhead > 0),
   );
-  const ttsSupported = Boolean(rover?.audio?.ttsEnabled || ptzTtsSupported);
+  const ttsSupported = Boolean(rover?.media?.tts?.enabled || ptzTtsSupported);
   const ttsPayload = useMemo(() => {
     if (!ttsSupported) return null;
     const engine =

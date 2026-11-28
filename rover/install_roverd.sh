@@ -43,8 +43,6 @@ install -m 0644 rover/systemd/roverd.service /etc/systemd/system/roverd.service
 # Use this checkout directly for catalogs and command resources.
 install -d /etc/systemd/system/roverd.service.d
 printf '[Service]\nExecStart=\nExecStart=/usr/local/bin/roverd -config /etc/roverd.json -repo "%s"\n' "$REPO_ROOT" > /etc/systemd/system/roverd.service.d/repository.conf
-install -m 0755 rover/bin/chromegtts-daemon.py /usr/local/bin/chromegtts-daemon
-bash rover/bin/setup-tts.sh
 printf -v quoted_repo_root '%q' "$REPO_ROOT"
 printf 'ROVERD_REPO_DIR=%s\n' "$quoted_repo_root" > /etc/roverd-update.env
 chmod 0600 /etc/roverd-update.env

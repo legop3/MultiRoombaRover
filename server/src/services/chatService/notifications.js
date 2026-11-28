@@ -6,6 +6,7 @@ const { getMode, MODES } = require('../modeManager');
 const { getRole } = require('../roleService');
 const roverManager = require('../roverManager');
 const { issueCommand } = require('../commandService');
+const ttsService = require('../ttsService');
 const { getAdminReason } = require('../adminReasonService');
 const ptzCameraService = require('../ptzCameraService');
 const {
@@ -36,26 +37,7 @@ function normalizeTtsOptions(raw = {}) {
   if (!raw || typeof raw !== 'object') return null;
   const speak = raw.speak !== false;
   if (!speak) return null;
-  const rawEngine = typeof raw.engine === 'string' ? raw.engine.toLowerCase() : '';
-  // Chat payloads come from browsers and bridged command paths, so this is the
-  // chat-specific copy of the server TTS default. Unknown or missing engines
-  // become Google speech here instead of falling through to flite before the
-  // shared command service gets a chance to apply its own default.
-  const engine = rawEngine === 'espeak' ? 'espeak' : rawEngine === 'flite' ? 'flite' : 'chromegtts';
-  const voice = typeof raw.voice === 'string' ? raw.voice.trim() : undefined;
-  let pitch = Number.isFinite(raw.pitch) ? raw.pitch : undefined;
-  let speed = Number.isFinite(raw.speed) ? raw.speed : undefined;
-  if (engine === 'espeak') {
-    if (typeof pitch === 'number') pitch = Math.max(0, Math.min(99, Math.round(pitch)));
-    speed = undefined;
-  } else if (engine === 'chromegtts') {
-    if (typeof pitch === 'number') pitch = Math.max(0.5, Math.min(2, pitch));
-    if (typeof speed === 'number') speed = Math.max(0.5, Math.min(2, speed));
-  } else {
-    pitch = undefined;
-    speed = undefined;
-  }
-  return { speak, engine, voice, pitch, speed };
+  return { speak, engine: raw.engine, options: raw.options || {} };
 }
 
 function buildAccessNoticeText(mode, reasonText) {
@@ -102,21 +84,16 @@ function maybeSpeak(socket, message, ttsOptions) {
   }
   if (!message.roverId) return;
   const record = roverManager.rovers.get(message.roverId);
-  const ttsEnabled = Boolean(record?.meta?.audio?.ttsEnabled);
+  const ttsEnabled = Boolean(record?.meta?.media?.tts?.enabled);
   if (!ttsEnabled) return;
   const { isQueuedDriver } = require('../turnService');
   if (!roverManager.canDrive(message.roverId, socket) && !isQueuedDriver(message.roverId, socket?.id)) return;
   try {
-    issueCommand(message.roverId, {
-      type: 'tts',
-      tts: {
+    ttsService.speakToRover(message.roverId, {
         text: message.text.replace(/\b(?:https?:\/\/|www\.)\S{25,}[^\s.,!?;:"'()\[\]{}]/g, ' [link] '),
         engine: ttsOptions.engine,
-        voice: ttsOptions.voice,
-        pitch: ttsOptions.pitch,
-        speed: ttsOptions.speed,
+        options: ttsOptions.options || {},
         speak: true,
-      },
     });
     logger.info('TTS sent', { roverId: message.roverId, engine: ttsOptions.engine, socket: socket.id });
   } catch (err) {

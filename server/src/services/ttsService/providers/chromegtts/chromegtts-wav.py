@@ -131,8 +131,10 @@ class ChromeTTS:
         if not self.lib.GoogleTtsInitBuffered(utterance, speaker, len(utterance), len(speaker)):
             raise RuntimeError("GoogleTtsInitBuffered failed")
 
-        os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
-        with wave.open(output_path, "wb") as wav:
+        output = sys.stdout.buffer if output_path == "-" else output_path
+        if output_path != "-":
+            os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+        with wave.open(output, "wb") as wav:
             wav.setnchannels(1)
             wav.setsampwidth(2)
             wav.setframerate(SAMPLE_RATE)
@@ -152,7 +154,7 @@ def main():
     parser.add_argument("--voice", default=DEFAULT_VOICE)
     parser.add_argument("--pitch", type=float, default=DEFAULT_PITCH)
     parser.add_argument("--speed", type=float, default=DEFAULT_SPEED)
-    parser.add_argument("--output", required=True)
+    parser.add_argument("--output", default="-")
     args = parser.parse_args()
 
     tts = ChromeTTS()
@@ -169,3 +171,4 @@ if __name__ == "__main__":
     except Exception as exc:
         sys.stderr.write(f"chromegtts-wav failed: {exc}\n")
         raise SystemExit(1)
+

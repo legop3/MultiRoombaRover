@@ -42,8 +42,6 @@ type WSClient struct {
 	watchdogMu   sync.Mutex
 	watchdogOpen bool
 	watchdogOK   bool
-	ttsQueue     chan *ttsPayload
-	chromeTTS    *chromeTTSDaemon
 	lastAux      motorPWMPayload
 	autoSideOn   bool
 	connMu       sync.Mutex
@@ -57,14 +55,6 @@ type WSClient struct {
 }
 
 func NewWSClient(cfg *Config, adapter *SerialAdapter, frames <-chan []byte, events chan RoverEvent, media *MediaSupervisor, servo CameraServoController, headlight ToggleController, laser ToggleController, peripherals *PeripheralManager, logger *log.Logger, console *ConsoleNotifier) *WSClient {
-	var ttsQueue chan *ttsPayload
-	if cfg.Audio.TTSEnabled {
-		ttsQueue = make(chan *ttsPayload, 2)
-	}
-	var chromeTTS *chromeTTSDaemon
-	if cfg.Audio.TTSEnabled {
-		chromeTTS = NewChromeTTSDaemon(logger)
-	}
 	var horn *HornSynth
 	if cfg.Horn.Enabled {
 		horn = NewHornSynth(cfg.Horn, logger)
@@ -84,8 +74,6 @@ func NewWSClient(cfg *Config, adapter *SerialAdapter, frames <-chan []byte, even
 		peripherals:  peripherals,
 		log:          logger,
 		console:      console,
-		ttsQueue:     ttsQueue,
-		chromeTTS:    chromeTTS,
 		audioLevels: AudioLevels{
 			HornGain:    1.0,
 			TTSGain:     1.0,
@@ -113,9 +101,6 @@ func (c *WSClient) Run(ctx context.Context) error {
 	c.markConnected()
 	defer conn.Close(websocket.StatusInternalError, "closed")
 	defer c.markDisconnected()
-	if c.chromeTTS != nil {
-		defer c.chromeTTS.Shutdown()
-	}
 
 	c.refreshState()
 	if err := c.sendHello(ctx, conn); err != nil {
@@ -126,8 +111,6 @@ func (c *WSClient) Run(ctx context.Context) error {
 	}
 
 	errCh := make(chan error, 2)
-	c.startTTSWorker(ctx)
-	c.warmChromeTTS(ctx)
 	go func() {
 		errCh <- c.readLoop(ctx, conn)
 	}()
@@ -306,7 +289,10 @@ func (c *WSClient) dispatch(ctx context.Context, msg *inboundMessage) error {
 		}
 		return c.handleServoCommand(msg.Servo)
 	case msg.TTS != nil:
-		return c.enqueueTTS(msg.TTS)
+		// Speech is synthesized by the server and consumed by the always-on
+		// TTS media profile. Keep the command for rover-side acknowledgement and
+		// protocol visibility, but never synthesize it locally.
+		return nil
 	case msg.Horn != nil:
 		if c.horn == nil {
 			return fmt.Errorf("horn disabled")
@@ -399,51 +385,6 @@ func (c *WSClient) applyAutoSideBrush(left, right int) {
 		return
 	}
 	c.autoSideOn = true
-}
-
-func (c *WSClient) enqueueTTS(payload *ttsPayload) error {
-	if c.ttsQueue == nil {
-		return fmt.Errorf("tts disabled")
-	}
-	select {
-	case c.ttsQueue <- payload:
-		return nil
-	default:
-		return fmt.Errorf("tts busy")
-	}
-}
-
-func (c *WSClient) startTTSWorker(ctx context.Context) {
-	if c.ttsQueue == nil {
-		return
-	}
-	go func() {
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case payload := <-c.ttsQueue:
-				if payload == nil {
-					continue
-				}
-				if err := c.handleTTSPayload(ctx, payload); err != nil {
-					c.log.Printf("tts failed: %v", err)
-					c.emitEvent("tts.error", map[string]any{"error": err.Error()})
-				}
-			}
-		}
-	}()
-}
-
-func (c *WSClient) warmChromeTTS(ctx context.Context) {
-	if c.chromeTTS == nil {
-		return
-	}
-	go func() {
-		if err := c.chromeTTS.Start(ctx); err != nil {
-			c.log.Printf("chromegtts warmup failed: %v", err)
-		}
-	}()
 }
 
 func (c *WSClient) handleServoCommand(payload *servoPayload) error {

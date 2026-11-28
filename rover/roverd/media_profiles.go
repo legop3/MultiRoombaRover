@@ -9,7 +9,7 @@ import (
 	"regexp"
 )
 
-var mediaCategories = []string{"video", "audioCapture", "audioPlayback"}
+var mediaCategories = []string{"video", "audioCapture", "audioPlayback", "tts"}
 var profileID = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 
 type MediaProfile struct {

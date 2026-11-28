@@ -86,6 +86,8 @@ func (m *MediaSupervisor) selection(category string) (bool, string) {
 		return m.cfg.Media.Video.Enabled, m.cfg.Media.Video.Profile
 	case "audioCapture":
 		return m.cfg.Media.AudioCapture.Enabled, m.cfg.Media.AudioCapture.Profile
+	case "tts":
+		return m.cfg.Media.TTS.Enabled, m.cfg.Media.TTS.Profile
 	default:
 		return m.cfg.Media.AudioPlayback.Enabled, m.cfg.Media.AudioPlayback.Profile
 	}
@@ -177,6 +179,7 @@ func (m *MediaSupervisor) environment(dir string) []string {
 		"ROVER_NAME": cfg.Name, "ROVER_SERVER_HOST": host.Hostname(), "ROVER_PROFILE_DIR": dir, "ROVER_REPO_DIR": m.repo,
 		"ROVER_VIDEO_PUBLISH_URL": cfg.Media.Video.PublishURL, "ROVER_AUDIO_PUBLISH_URL": cfg.Media.AudioCapture.PublishURL,
 		"ROVER_AUDIO_PLAYBACK_URL": cfg.Media.AudioPlayback.ForwardURL, "ROVER_AUDIO_INPUT_DEVICE": "rover_capture", "ROVER_AUDIO_OUTPUT_DEVICE": "rover_forward",
+		"ROVER_AUDIO_TTS_URL": cfg.Media.TTS.StreamURL,
 	}
 	env := os.Environ()
 	for key, value := range values {
