@@ -7,7 +7,12 @@ const logger = require('../../globals/logger').child('ttsService');
 const roverManager = require('../roverManager');
 const { managerEvents } = roverManager;
 const { issueCommand } = require('../commandService');
-const providerDefinitions = [require('./providers/chromegtts'), require('./providers/espeak'), require('./providers/flite')];
+const providerDefinitions = [
+  require('./providers/chromegtts'),
+  require('./providers/espeak'),
+  require('./providers/flite'),
+  require('./providers/opentv'),
+];
 const providers = new Map(providerDefinitions.map((provider) => [provider.id, provider]));
 const active = new Map();
 
