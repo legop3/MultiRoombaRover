@@ -12,6 +12,7 @@ const providers = new Map(providerDefinitions.map((provider) => [provider.id, pr
 const active = new Map();
 
 const FRAME_BYTES = 320; // 10 ms of signed 16-bit mono PCM at 16 kHz.
+const SPEECH_LEAD_BYTES = FRAME_BYTES * 4;
 const silence = Buffer.alloc(FRAME_BYTES);
 
 function monitor(proc, roverId, stage) {
@@ -60,7 +61,7 @@ function ensurePublisher(roverId) {
         const output = speech.output;
         // Build a small lead before playback so decoder bursts do not become
         // gaps within a word. Short utterances can start once decoding exits.
-        if (speech.started || speech.finished || output.readableLength >= FRAME_BYTES * 8) {
+        if (speech.started || speech.finished || output.readableLength >= SPEECH_LEAD_BYTES) {
           frame = output.read(FRAME_BYTES);
           if (frame) {
             if (!speech.started) speech.firstAudioMs = Math.round(now - speech.requestedAt);
