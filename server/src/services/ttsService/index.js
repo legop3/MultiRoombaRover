@@ -5,10 +5,34 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const logger = require('../../globals/logger').child('ttsService');
 const roverManager = require('../roverManager');
+const { managerEvents } = roverManager;
 const { issueCommand } = require('../commandService');
 const providerDefinitions = [require('./providers/chromegtts'), require('./providers/espeak'), require('./providers/flite')];
 const providers = new Map(providerDefinitions.map((provider) => [provider.id, provider]));
 const active = new Map();
+
+function streamUrlFor(roverId) {
+  return roverManager.rovers.get(roverId)?.meta?.media?.tts?.streamUrl;
+}
+
+function publishSilence(roverId) {
+  const url = streamUrlFor(roverId);
+  if (!url || active.has(roverId)) return;
+  const publisher = spawn('ffmpeg', ['-nostdin', '-hide_banner', '-loglevel', 'error', '-re', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-c:a', 'pcm_s16le', '-f', 'rtsp', '-rtsp_transport', 'tcp', url], { stdio: ['ignore', 'ignore', 'pipe'] });
+  active.set(roverId, publisher);
+  publisher.stderr.on('data', (data) => logger.warn('TTS silence publisher error', { roverId, error: String(data).trim() }));
+  publisher.on('close', () => {
+    if (active.get(roverId) !== publisher) return;
+    active.delete(roverId);
+    if (roverManager.rovers.has(roverId)) publishSilence(roverId);
+  });
+}
+
+managerEvents.on('rover', ({ roverId, action }) => {
+  if (action === 'upsert') publishSilence(roverId);
+  if (action === 'removed') active.get(roverId)?.kill('SIGTERM');
+});
+roverManager.rovers.forEach((_record, roverId) => publishSilence(roverId));
 
 function getProvider(engine) {
   const value = String(engine || '').toLowerCase();
@@ -20,8 +44,7 @@ function getCapabilities() {
 }
 
 function streamToRover(roverId, payload) {
-  const record = roverManager.rovers.get(roverId);
-  const url = record?.meta?.media?.tts?.streamUrl;
+  const url = streamUrlFor(roverId);
   if (!url) throw new Error('rover TTS stream unavailable');
   active.get(roverId)?.kill('SIGTERM');
   const provider = getProvider(payload.engine);
@@ -29,8 +52,13 @@ function streamToRover(roverId, payload) {
   const publisher = spawn('ffmpeg', ['-nostdin', '-hide_banner', '-loglevel', 'error', '-f', 'wav', '-i', 'pipe:0', '-ar', '24000', '-ac', '1', '-c:a', 'pcm_s16le', '-f', 'rtsp', '-rtsp_transport', 'tcp', url], { stdio: ['pipe', 'ignore', 'pipe'] });
   active.set(roverId, publisher);
   source.stdout.pipe(publisher.stdin);
-  const cleanup = () => { if (active.get(roverId) === publisher) active.delete(roverId); };
-  source.on('error', cleanup); source.on('close', cleanup); publisher.on('close', cleanup);
+  const cleanup = () => {
+    if (active.get(roverId) !== publisher) return;
+    active.delete(roverId);
+    if (roverManager.rovers.has(roverId)) publishSilence(roverId);
+  };
+  source.on('error', () => publisher.kill('SIGTERM'));
+  publisher.on('close', cleanup);
   source.stderr.on('data', (data) => logger.warn('TTS provider error', { roverId, provider: provider.id, error: String(data).trim() }));
 }
 
