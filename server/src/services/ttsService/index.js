@@ -18,7 +18,7 @@ function streamUrlFor(roverId) {
 function publishSilence(roverId) {
   const url = streamUrlFor(roverId);
   if (!url || active.has(roverId)) return;
-  const publisher = spawn('ffmpeg', ['-nostdin', '-hide_banner', '-loglevel', 'error', '-re', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-c:a', 'pcm_s16le', '-f', 'rtsp', '-rtsp_transport', 'tcp', url], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const publisher = spawn('ffmpeg', ['-nostdin', '-hide_banner', '-loglevel', 'warning', '-re', '-f', 'lavfi', '-i', 'anullsrc=channel_layout=mono:sample_rate=16000', '-c:a', 'libopus', '-b:a', '24000', '-ar:a', '16000', '-ac:a', '1', '-application', 'lowdelay', '-frame_duration', '10', '-compression_level', '0', '-fflags', 'nobuffer', '-flush_packets', '1', '-muxdelay', '0', '-muxpreload', '0', '-f', 'rtsp', '-rtsp_transport', 'tcp', url], { stdio: ['ignore', 'ignore', 'pipe'] });
   active.set(roverId, publisher);
   publisher.stderr.on('data', (data) => logger.warn('TTS silence publisher error', { roverId, error: String(data).trim() }));
   publisher.on('close', () => {
@@ -49,7 +49,7 @@ function streamToRover(roverId, payload) {
   active.get(roverId)?.kill('SIGTERM');
   const provider = getProvider(payload.engine);
   const source = provider.createStream(payload);
-  const publisher = spawn('ffmpeg', ['-nostdin', '-hide_banner', '-loglevel', 'error', '-f', 'wav', '-i', 'pipe:0', '-ar', '24000', '-ac', '1', '-c:a', 'pcm_s16le', '-f', 'rtsp', '-rtsp_transport', 'tcp', url], { stdio: ['pipe', 'ignore', 'pipe'] });
+  const publisher = spawn('ffmpeg', ['-nostdin', '-hide_banner', '-loglevel', 'warning', '-f', 'wav', '-i', 'pipe:0', '-c:a', 'libopus', '-b:a', '24000', '-ar:a', '16000', '-ac:a', '1', '-application', 'lowdelay', '-frame_duration', '10', '-compression_level', '0', '-fflags', 'nobuffer', '-flush_packets', '1', '-muxdelay', '0', '-muxpreload', '0', '-f', 'rtsp', '-rtsp_transport', 'tcp', url], { stdio: ['pipe', 'ignore', 'pipe'] });
   active.set(roverId, publisher);
   source.stdout.pipe(publisher.stdin);
   const cleanup = () => {
