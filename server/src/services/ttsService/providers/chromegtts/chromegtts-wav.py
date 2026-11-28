@@ -131,18 +131,34 @@ class ChromeTTS:
         if not self.lib.GoogleTtsInitBuffered(utterance, speaker, len(utterance), len(speaker)):
             raise RuntimeError("GoogleTtsInitBuffered failed")
 
-        output = sys.stdout.buffer if output_path == "-" else output_path
-        if output_path != "-":
-            os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
-        with wave.open(output, "wb") as wav:
+        if output_path == "-":
+            # A pipe cannot seek back to finalize chunk sizes. FFmpeg reads
+            # this streaming WAV header through EOF.
+            output = sys.stdout.buffer
+            output.write(struct.pack(
+                "<4sI4s4sIHHIIHH4sI",
+                b"RIFF", 0xffffffff, b"WAVE", b"fmt ", 16, 1, 1,
+                SAMPLE_RATE, SAMPLE_RATE * 2, 2, 16, b"data", 0xffffffff,
+            ))
+            for chunk in self.pcm_chunks():
+                output.write(chunk)
+                output.flush()
+            return
+
+        os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+        with wave.open(output_path, "wb") as wav:
             wav.setnchannels(1)
             wav.setsampwidth(2)
             wav.setframerate(SAMPLE_RATE)
-            frames_written = ctypes.c_size_t(0)
-            while self.lib.GoogleTtsReadBuffered(self.buffer, ctypes.byref(frames_written)) > 0:
-                count = int(frames_written.value)
-                if count > 0:
-                    wav.writeframes(float_to_s16le(self.buffer[:count]))
+            for chunk in self.pcm_chunks():
+                wav.writeframesraw(chunk)
+
+    def pcm_chunks(self):
+        frames_written = ctypes.c_size_t(0)
+        while self.lib.GoogleTtsReadBuffered(self.buffer, ctypes.byref(frames_written)) > 0:
+            count = int(frames_written.value)
+            if count > 0:
+                yield float_to_s16le(self.buffer[:count])
 
     def shutdown(self):
         self.lib.GoogleTtsShutdown()

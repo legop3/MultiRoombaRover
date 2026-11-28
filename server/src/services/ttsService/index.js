@@ -2,7 +2,7 @@
 // Purpose: Owns provider registration, capability metadata, and audio transport.
 // Scope: Providers only synthesize; this service decides how their streams are used.
 const { spawn } = require('child_process');
-const fs = require('fs');
+const { pipeline } = require('stream/promises');
 const logger = require('../../globals/logger').child('ttsService');
 const roverManager = require('../roverManager');
 const { managerEvents } = roverManager;
@@ -11,28 +11,76 @@ const providerDefinitions = [require('./providers/chromegtts'), require('./provi
 const providers = new Map(providerDefinitions.map((provider) => [provider.id, provider]));
 const active = new Map();
 
-function streamUrlFor(roverId) {
-  return roverManager.rovers.get(roverId)?.meta?.media?.tts?.streamUrl;
-}
+const FRAME_BYTES = 320; // 10 ms of signed 16-bit mono PCM at 16 kHz.
+const silence = Buffer.alloc(FRAME_BYTES);
 
-function publishSilence(roverId) {
-  const url = streamUrlFor(roverId);
-  if (!url || active.has(roverId)) return;
-  const publisher = spawn('ffmpeg', ['-nostdin', '-hide_banner', '-loglevel', 'warning', '-re', '-f', 'lavfi', '-i', 'anullsrc=channel_layout=mono:sample_rate=16000', '-c:a', 'libopus', '-b:a', '24000', '-ar:a', '16000', '-ac:a', '1', '-application', 'lowdelay', '-frame_duration', '10', '-compression_level', '0', '-fflags', 'nobuffer', '-flush_packets', '1', '-muxdelay', '0', '-muxpreload', '0', '-f', 'rtsp', '-rtsp_transport', 'tcp', url], { stdio: ['ignore', 'ignore', 'pipe'] });
-  active.set(roverId, publisher);
-  publisher.stderr.on('data', (data) => logger.warn('TTS silence publisher error', { roverId, error: String(data).trim() }));
-  publisher.on('close', () => {
-    if (active.get(roverId) !== publisher) return;
-    active.delete(roverId);
-    if (roverManager.rovers.has(roverId)) publishSilence(roverId);
+function monitor(proc, roverId, stage) {
+  const report = (message) => logger.warn('TTS process error', { roverId, stage, message });
+  proc.on('error', (err) => report(err.message));
+  proc.stdin?.on('error', (err) => report(err.message));
+  proc.stderr.on('data', (data) => report(String(data).trim()));
+  proc.on('close', (code) => {
+    if (code) report(`Exited with code ${code}`);
   });
 }
 
+function stopSpeech(worker) {
+  const speech = worker.speech;
+  worker.speech = null;
+  if (!speech) return;
+  speech.source.kill();
+  speech.decoder.kill();
+}
+
+function ensurePublisher(roverId) {
+  const media = roverManager.rovers.get(roverId)?.meta?.media?.tts;
+  if (!media?.enabled || !media.streamUrl) return null;
+  if (active.has(roverId)) return active.get(roverId);
+  // MediaMTX runs beside Node. The advertised address belongs to the rover reader.
+  const url = `rtsp://127.0.0.1:8554${new URL(media.streamUrl).pathname}`;
+  const publisher = spawn('ffmpeg', [
+    '-nostdin', '-hide_banner', '-loglevel', 'warning',
+    '-f', 's16le', '-ar', '16000', '-ac', '1', '-probesize', '32', '-analyzeduration', '1',
+    '-i', 'pipe:0', '-c:a', 'libopus', '-b:a', '24000', '-application', 'lowdelay',
+    '-frame_duration', '10', '-compression_level', '0', '-flush_packets', '1',
+    '-muxdelay', '0', '-f', 'rtsp', '-rtsp_transport', 'tcp', url,
+  ], { stdio: ['pipe', 'ignore', 'pipe'] });
+  monitor(publisher, roverId, 'RTSP publisher');
+  const worker = { publisher, speech: null };
+  active.set(roverId, worker);
+  // Keep feeding silence during synthesis startup so the rover stays connected.
+  const timer = setInterval(() => {
+    if (publisher.stdin.destroyed || publisher.stdin.writableNeedDrain) return;
+    const speech = worker.speech;
+    let frame = speech?.decoder.stdout.read(FRAME_BYTES);
+    if (speech && speech.decoder.stdout.readableEnded) worker.speech = null;
+    if (frame && frame.length < FRAME_BYTES) frame = Buffer.concat([frame, silence], FRAME_BYTES);
+    publisher.stdin.write(frame || silence);
+  }, 10);
+  publisher.on('close', () => {
+    clearInterval(timer);
+    stopSpeech(worker);
+    if (active.get(roverId) !== worker) return;
+    active.delete(roverId);
+    setTimeout(() => {
+      try { ensurePublisher(roverId); }
+      catch (err) { logger.warn('TTS publisher setup failed', { roverId, error: err.message }); }
+    }, 1000).unref();
+  });
+  return worker;
+}
+
 managerEvents.on('rover', ({ roverId, action }) => {
-  if (action === 'upsert') publishSilence(roverId);
-  if (action === 'removed') active.get(roverId)?.kill('SIGTERM');
+  if (action === 'upsert') {
+    try { ensurePublisher(roverId); }
+    catch (err) { logger.warn('TTS publisher setup failed', { roverId, error: err.message }); }
+  }
+  if (action === 'removed') {
+    const worker = active.get(roverId);
+    active.delete(roverId);
+    worker?.publisher.kill();
+  }
 });
-roverManager.rovers.forEach((_record, roverId) => publishSilence(roverId));
 
 function getProvider(engine) {
   const value = String(engine || '').toLowerCase();
@@ -44,34 +92,46 @@ function getCapabilities() {
 }
 
 function streamToRover(roverId, payload) {
-  const url = streamUrlFor(roverId);
-  if (!url) throw new Error('rover TTS stream unavailable');
-  active.get(roverId)?.kill('SIGTERM');
+  const worker = ensurePublisher(roverId);
+  if (!worker) throw new Error('Rover TTS stream unavailable');
+  stopSpeech(worker);
   const provider = getProvider(payload.engine);
   const source = provider.createStream(payload);
-  const publisher = spawn('ffmpeg', ['-nostdin', '-hide_banner', '-loglevel', 'warning', '-f', 'wav', '-i', 'pipe:0', '-c:a', 'libopus', '-b:a', '24000', '-ar:a', '16000', '-ac:a', '1', '-application', 'lowdelay', '-frame_duration', '10', '-compression_level', '0', '-fflags', 'nobuffer', '-flush_packets', '1', '-muxdelay', '0', '-muxpreload', '0', '-f', 'rtsp', '-rtsp_transport', 'tcp', url], { stdio: ['pipe', 'ignore', 'pipe'] });
-  active.set(roverId, publisher);
-  source.stdout.pipe(publisher.stdin);
-  const cleanup = () => {
-    if (active.get(roverId) !== publisher) return;
-    active.delete(roverId);
-    if (roverManager.rovers.has(roverId)) publishSilence(roverId);
-  };
-  source.on('error', () => publisher.kill('SIGTERM'));
-  publisher.on('close', cleanup);
-  source.stderr.on('data', (data) => logger.warn('TTS provider error', { roverId, provider: provider.id, error: String(data).trim() }));
+  const decoder = spawn('ffmpeg', [
+    '-nostdin', '-hide_banner', '-loglevel', 'warning', '-f', 'wav',
+    '-probesize', '32', '-analyzeduration', '1', '-i', 'pipe:0',
+    '-ac', '1', '-ar', '16000', '-f', 's16le', 'pipe:1',
+  ], { stdio: ['pipe', 'pipe', 'pipe'] });
+  monitor(source, roverId, provider.id);
+  monitor(decoder, roverId, 'speech decoder');
+  worker.speech = { source, decoder };
+  source.stdout.pipe(decoder.stdin);
+  decoder.on('exit', () => {
+    if (source.exitCode === null) source.kill();
+  });
 }
 
-function renderToFile(payload, filePath) {
-  return new Promise((resolve, reject) => {
-    const source = getProvider(payload.engine).createStream(payload);
-    const output = fs.createWriteStream(filePath);
-    let error = '';
-    source.stderr.on('data', (data) => { error += String(data); });
-    source.stdout.pipe(output);
-    source.on('error', reject);
-    source.on('close', (code) => code === 0 ? resolve() : reject(new Error(`TTS provider exited ${code}: ${error.trim()}`)));
-  });
+async function renderToFile(payload, filePath) {
+  const source = getProvider(payload.engine).createStream(payload);
+  // PTZ plays a regular WAV file, so finalize the size fields on disk.
+  const muxer = spawn('ffmpeg', [
+    '-nostdin', '-hide_banner', '-loglevel', 'error', '-y',
+    '-f', 'wav', '-i', 'pipe:0', '-c:a', 'pcm_s16le', '-f', 'wav', filePath,
+  ], { stdio: ['pipe', 'ignore', 'pipe'] });
+  function completion(proc) {
+    return new Promise((resolve, reject) => {
+      let error = '';
+      proc.stderr.on('data', (data) => { error = (error + data).slice(-4000); });
+      proc.on('error', reject);
+      proc.on('close', (code) => code === 0 ? resolve() : reject(new Error(error.trim() || `TTS process exited ${code}`)));
+    });
+  }
+  try {
+    await Promise.all([completion(source), completion(muxer), pipeline(source.stdout, muxer.stdin)]);
+  } finally {
+    source.kill();
+    muxer.kill();
+  }
 }
 
 function speakToRover(roverId, rawPayload) {
