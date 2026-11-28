@@ -29,6 +29,9 @@ function extractStreamInfo(path) {
     if (rawId.endsWith('-fwd')) {
       return { type: 'rover', id: rawId, baseId: rawId.slice(0, -4) };
     }
+    if (rawId.endsWith('-tts')) {
+      return { type: 'rover', id: rawId, baseId: rawId.slice(0, -4) };
+    }
     const baseId = rawId.endsWith('-audio') ? rawId.slice(0, -6) : rawId;
     return { type: 'rover', id: rawId, baseId };
   }
