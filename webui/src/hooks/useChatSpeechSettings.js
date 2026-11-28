@@ -1,0 +1,40 @@
+import { useSessionSelector } from '../context/SessionContext.jsx';
+import { useSettingsNamespace } from '../settings/index.js';
+
+const defaults = { engine: 'chromegtts' };
+const emptyCatalog = [];
+
+export default function useChatSpeechSettings() {
+  const catalog = useSessionSelector((state) => state.session?.ttsCapabilities ?? emptyCatalog);
+  const { value, save } = useSettingsNamespace('tts', defaults);
+  const provider = catalog.find((entry) => entry.id === value?.engine)
+    ?? catalog.find((entry) => entry.id === defaults.engine)
+    ?? catalog[0];
+  const saved = provider && (value?.byProvider?.[provider.id]
+    ?? (provider.id === value?.engine ? value?.options : undefined));
+  const options = Object.fromEntries((provider?.options ?? []).map((field) => [
+    field.id, saved?.[field.id] ?? field.default,
+  ]));
+
+  function selectProvider(engine) {
+    save((current) => ({
+      engine,
+      byProvider: { ...current?.byProvider, [provider.id]: options },
+    }));
+  }
+
+  function setOption(id, nextValue) {
+    save((current) => ({
+      engine: provider.id,
+      byProvider: {
+        ...current?.byProvider,
+        [provider.id]: { ...options, ...current?.byProvider?.[provider.id], [id]: nextValue },
+      },
+    }));
+  }
+
+  return {
+    catalog, provider, options, selectProvider, setOption,
+    payload: provider ? { speak: true, engine: provider.id, options } : null,
+  };
+}

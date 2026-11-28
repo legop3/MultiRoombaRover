@@ -55,12 +55,9 @@ function createHandlers({ sendSystemMessage }) {
     }
 
     if (isPrivateClosedRoverId(message.roverId)) {
-      // Private-closed chat does not broadcast the text, so TTS is the only
-      // delivery path. Use the same Google speech default as normal chat when
-      // the sender did not provide explicit TTS settings.
-      const forcedTts = ttsOptions || { speak: true, engine: 'chromegtts' };
+      // Private-closed chat is not broadcast; TTS still respects the sender's opt-out.
       if (!deterred) {
-        maybeSpeak(socket, message, forcedTts);
+        maybeSpeak(socket, message, ttsOptions);
       }
       cb({ success: true, privateOnly: true });
       return;

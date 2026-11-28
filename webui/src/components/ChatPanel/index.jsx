@@ -6,22 +6,11 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import './styles.css';
 import { useChatActions, useChatTimeline } from '../../context/ChatContext.jsx';
 import { useSessionSelector } from '../../context/SessionContext.jsx';
-import { useSettingsNamespace } from '../../settings/index.js';
+import useChatSpeechSettings from '../../hooks/useChatSpeechSettings.js';
 import useChatMessageHistoryNavigation from '../../hooks/useChatMessageHistoryNavigation.js';
 import ChatMessageRow from '../ChatMessageRow/index.jsx';
 import CardFrame from '../CardFrame/index.jsx';
 import NicknameForm from '../NicknameForm/index.jsx';
-
-const TTS_SETTINGS_DEFAULTS = {
-  engine: 'chromegtts',
-};
-
-function resolveTtsSettings(settings) {
-  return {
-    engine: settings?.engine || TTS_SETTINGS_DEFAULTS.engine,
-    options: settings?.options || {},
-  };
-}
 
 function useChatComposerSessionState(allowSpectatorInput) {
   const role = useSessionSelector((state) => state.session?.role || null);
@@ -29,7 +18,6 @@ function useChatComposerSessionState(allowSpectatorInput) {
   const currentRoverId = useSessionSelector((state) => state.session?.assignment?.roverId || null);
   const roster = useSessionSelector((state) => state.session?.roster ?? []);
   const ptz = useSessionSelector((state) => state.session?.ptzCamera || null);
-  const ttsCapabilities = useSessionSelector((state) => state.session?.ttsCapabilities || []);
 
   const rover = useMemo(
     () => roster.find((entry) => String(entry.id) === String(currentRoverId)) || null,
@@ -44,7 +32,6 @@ function useChatComposerSessionState(allowSpectatorInput) {
   return {
     canChat: role !== 'spectator' || allowSpectatorInput,
     ttsSupported: Boolean(rover?.media?.tts?.enabled || ptzTtsSupported),
-    ttsCapabilities,
   };
 }
 
@@ -56,7 +43,7 @@ function ChatMessageList({ fillHeight = false }) {
   const listClass = fillHeight ? 'flex-1 min-h-0 overflow-y-auto' : 'h-48 overflow-y-auto';
 
   useEffect(() => {
-    if (!listRef.current) return;
+    if (!listRef.current || listRef.current.closest('[inert]')) return;
 
     // Keep the transcript pinned to the newest activity. This effect intentionally
     // lives with the timeline subscriber, because scrolling the message list is the
@@ -80,63 +67,38 @@ function ChatMessageList({ fillHeight = false }) {
 
 const MemoizedNicknameForm = memo(NicknameForm);
 
-function TtsControls({
-  ttsSupported,
-  speak,
-  onSpeakChange,
-  engine,
-  capabilities,
-  settings,
-  saveTtsSettings,
-}) {
-  if (!ttsSupported) return null;
-  const provider = capabilities.find((entry) => entry.id === engine) || capabilities[0] || { options: [] };
-  const options = provider.options || [];
-  const values = (option) => option.type === 'select'
-    ? option.values
-    : Array.from({ length: Math.floor((option.max - option.min) / option.step) + 1 }, (_, index) => Number((option.min + index * option.step).toFixed(2)));
-
-  // Native selects include generous built-in padding and try to preserve the
-  // width of their longest option. Removing horizontal padding and forcing
-  // min-w-0 lets the row stay intact while keeping labels readable.
-  const compactSelectClass = 'field-input min-w-0 max-w-full px-0 text-xs';
-
+function SpeechSettings({ catalog, provider, options, selectProvider, setOption }) {
   return (
-    <div className="chat-composer-tts">
-      <label className="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-xs text-slate-300">
-        <input
-          type="checkbox"
-          checked={speak}
-          onChange={(event) => onSpeakChange(event.target.checked)}
-          className="accent-cyan-500"
-        />
-        <span>Speak</span>
-      </label>
-      <select
-        value={engine}
-        onChange={(event) => {
-          const next = event.target.value;
-          const nextProvider = capabilities.find((entry) => entry.id === next);
-          const nextOptions = Object.fromEntries((nextProvider?.options || []).map((option) => [option.id, option.default]));
-          saveTtsSettings((current) => ({ ...(current || {}), engine: next, options: nextOptions }));
-        }}
-        className={`${compactSelectClass} w-22 shrink`}
-      >
-        {capabilities.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
-      </select>
-      {options.map((option) => (
-      <select key={option.id} value={settings?.options?.[option.id] ?? option.default}
-          onChange={(event) => saveTtsSettings((current) => ({ ...(current || {}), options: { ...(current?.options || {}), [option.id]: option.type === 'number' ? Number(event.target.value) : event.target.value } }))}
-          className={`${compactSelectClass} w-20 shrink`}>
-          {values(option).map((value) => <option key={String(value)} value={value}>{option.label} {value}</option>)}
+    <div className="chat-speech-settings">
+      <label>
+        Engine
+        <select className="field-input" value={provider.id} onChange={(event) => selectProvider(event.target.value)}>
+          {catalog.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
         </select>
-      ))}
+      </label>
+      {provider.options?.map((field) => {
+        const values = field.type === 'number'
+          ? Array.from({ length: Math.floor((field.max - field.min) / field.step) + 1 },
+            (_, index) => Number((field.min + index * field.step).toFixed(2)))
+          : field.values;
+        return (
+          <label key={field.id}>
+            {field.label}
+            <select className="field-input" value={options[field.id]}
+              onChange={(event) => setOption(field.id, field.type === 'number' ? Number(event.target.value) : event.target.value)}>
+              {values?.map((value) => <option key={value} value={value}>{value}</option>)}
+            </select>
+          </label>
+        );
+      })}
     </div>
   );
 }
 
 function ChatComposer({
-  allowSpectatorInput = false,
+  canChat,
+  speechPayload,
+  onOpenSpeechSettings,
   hideSpectatorNotice = false,
   inputTarget = 'panel',
 }) {
@@ -148,28 +110,11 @@ function ChatComposer({
     blurChat,
     setTypingActive,
   } = useChatActions();
-  const { canChat, ttsSupported, ttsCapabilities } = useChatComposerSessionState(allowSpectatorInput);
-  const {
-    value: ttsSettings,
-    save: saveTtsSettings,
-  } = useSettingsNamespace('tts', TTS_SETTINGS_DEFAULTS);
-  const {
-    engine,
-    options,
-  } = resolveTtsSettings(ttsSettings);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [speak, setSpeak] = useState(true);
   const { navigateHistory, resetHistoryNavigation } = useChatMessageHistoryNavigation();
-  const effectiveSpeak = ttsSupported && speak;
-  const ttsPayload = useMemo(() => {
-    if (!effectiveSpeak) return null;
-
-    // The payload is derived during render from the current settings instead of
-    // mirrored into local state. That removes an effect-driven state sync path and
-    // keeps the composer render count tied to real user/settings changes.
-    return { speak: true, engine, options };
-  }, [effectiveSpeak, engine, options]);
+  const ttsPayload = speak ? speechPayload : null;
 
   async function handleSend(event) {
     event.preventDefault();
@@ -251,15 +196,17 @@ function ChatComposer({
       >
         {sending ? '...' : 'Send'}
       </button>
-      <TtsControls
-        ttsSupported={ttsSupported}
-        speak={effectiveSpeak}
-        onSpeakChange={setSpeak}
-        engine={engine}
-        capabilities={ttsCapabilities}
-        settings={ttsSettings}
-        saveTtsSettings={saveTtsSettings}
-      />
+      {speechPayload && (
+        <div className="chat-composer-tts">
+          <label className="flex items-center gap-1 text-xs text-slate-300">
+            <input type="checkbox" checked={speak} onChange={(event) => setSpeak(event.target.checked)} />
+            Speak
+          </label>
+          <button type="button" className="button-dark text-xs" onClick={onOpenSpeechSettings}>
+            Speech settings
+          </button>
+        </div>
+      )}
     </form>
   );
 }
@@ -276,23 +223,47 @@ export default function ChatPanel({
   minimal = false,
   inputTarget = 'panel',
 }) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { canChat, ttsSupported } = useChatComposerSessionState(allowSpectatorInput);
+  const speech = useChatSpeechSettings();
   const effectiveHideInput = minimal || hideInput;
+  const showSettings = settingsOpen && !effectiveHideInput && ttsSupported && Boolean(speech.payload);
   const effectiveTitle = minimal ? '' : title;
 
   return (
+    // The chat panel's own CardFrame is left untouched; speech settings render as a nested card inside it.
     <CardFrame
       title={effectiveTitle}
       hideHeader={minimal || !effectiveTitle}
       fillHeight={fillHeight}
-      bodyClassName="space-y-0.5 text-base"
+      bodyClassName="relative text-base"
     >
-      <MemoizedChatMessageList fillHeight={fillHeight} />
-      {!effectiveHideInput && (
-        <MemoizedChatComposer
-          allowSpectatorInput={allowSpectatorInput}
-          hideSpectatorNotice={hideSpectatorNotice}
-          inputTarget={inputTarget}
-        />
+      <div
+        className={`space-y-0.5 ${fillHeight ? 'flex min-h-0 flex-1 flex-col' : ''}`}
+      >
+        <MemoizedChatMessageList fillHeight={fillHeight} />
+        {!effectiveHideInput && (
+          <MemoizedChatComposer
+            canChat={canChat}
+            hideSpectatorNotice={hideSpectatorNotice}
+            inputTarget={inputTarget}
+            speechPayload={ttsSupported ? speech.payload : null}
+            onOpenSpeechSettings={() => setSettingsOpen(true)}
+          />
+        )}
+      </div>
+      {showSettings && (
+        <CardFrame
+          title="Speech settings"
+          className="chat-speech-card"
+          actions={
+            <button type="button" className="button-dark text-xs" onClick={() => setSettingsOpen(false)}>
+              Close
+            </button>
+          }
+        >
+          <SpeechSettings {...speech} />
+        </CardFrame>
       )}
     </CardFrame>
   );
