@@ -209,7 +209,7 @@ function ChatComposer({
             Interrupt own speech
           </label>
           <button type="button" className="button-dark text-xs" onClick={onOpenSpeechSettings}>
-            Speech settings
+            TTS settings
           </button>
         </div>
       )}

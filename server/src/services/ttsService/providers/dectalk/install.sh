@@ -18,13 +18,16 @@ git -C "$work_dir" checkout -q --detach FETCH_HEAD
 
 ( cd "$work_dir/src" && ./autogen.sh >/dev/null && ./configure >/dev/null && make -j"$(nproc)" >/dev/null )
 
-install -D -m 0755 "$work_dir/dist/say" "$install_dir/say"
+install -d -m 0755 "$install_dir"
 cp -a "$work_dir/dist/lib" "$install_dir/lib"
 cp -a "$work_dir/dist/dic" "$install_dir/dic"
 install -D -m 0644 "$work_dir/dist/DECtalk.conf" "$install_dir/DECtalk.conf"
 install -D -m 0644 "$work_dir/LICENCE" "$install_dir/LICENCE"
 install -D -m 0755 "$provider_dir/say-wav.sh" "$install_dir/say-wav"
-install -D -m 0644 "$provider_dir/moonbase.js" "$install_dir/moonbase.js"
+cc -O2 -I"$work_dir/dist/include" "$provider_dir/stream.c" \
+  -L"$install_dir/lib" -Wl,-rpath,'$ORIGIN/lib' -ltts -o "$install_dir/tts-stream"
 
-"$install_dir/say-wav" p 11025hz off "DECtalk speech check." |
-  ffmpeg -nostdin -v error -f wav -ignore_length 1 -i pipe:0 -f null -
+for preset in 11025hz 8000hz moonbase_alpha; do
+  "$install_dir/say-wav" p "$preset" off "DECtalk speech check." |
+    ffmpeg -nostdin -v error -f wav -ignore_length 1 -i pipe:0 -f null -
+done
