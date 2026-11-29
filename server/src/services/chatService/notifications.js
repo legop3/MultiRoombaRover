@@ -37,7 +37,7 @@ function normalizeTtsOptions(raw = {}) {
   if (!raw || typeof raw !== 'object') return null;
   const speak = raw.speak !== false;
   if (!speak) return null;
-  return { speak, engine: raw.engine, options: raw.options || {} };
+  return { speak, engine: raw.engine, options: raw.options || {}, interruptOwn: raw.interruptOwn !== false };
 }
 
 function buildAccessNoticeText(mode, reasonText) {
@@ -93,8 +93,7 @@ function maybeSpeak(socket, message, ttsOptions) {
         text: message.text.replace(/\b(?:https?:\/\/|www\.)\S{25,}[^\s.,!?;:"'()\[\]{}]/g, ' [link] '),
         engine: ttsOptions.engine,
         options: ttsOptions.options || {},
-        speak: true,
-    });
+    }, { socketId: socket.id, interruptOwn: ttsOptions.interruptOwn });
     logger.info('TTS sent', { roverId: message.roverId, engine: ttsOptions.engine, socket: socket.id });
   } catch (err) {
     logger.warn('TTS send failed', { roverId: message.roverId, error: err.message });

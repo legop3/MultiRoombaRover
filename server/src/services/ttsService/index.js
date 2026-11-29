@@ -53,7 +53,7 @@ function ensurePublisher(roverId) {
     '-muxdelay', '0', '-f', 'rtsp', '-rtsp_transport', 'tcp', url,
   ], { stdio: ['pipe', 'ignore', 'pipe'] });
   monitor(publisher, roverId, 'RTSP publisher');
-  const worker = { publisher, speech: null };
+  const worker = { publisher, speech: null, queue: [] };
   active.set(roverId, worker);
   // Catch up after late callbacks. Cap catch-up so a long stall cannot queue
   // seconds of audio into the RTSP publisher.
@@ -62,6 +62,7 @@ function ensurePublisher(roverId) {
     const now = performance.now();
     nextFrameAt = Math.max(nextFrameAt, now - 90);
     while (nextFrameAt <= now && !publisher.stdin.destroyed && !publisher.stdin.writableNeedDrain) {
+      if (!worker.speech && worker.queue.length) startNextSpeech(roverId, worker);
       const speech = worker.speech;
       let frame;
       if (speech) {
@@ -152,17 +153,26 @@ function createSpeechStream(payload, targetId) {
   return speech;
 }
 
-function streamToRover(roverId, payload) {
-  const worker = ensurePublisher(roverId);
-  if (!worker) throw new Error('Rover TTS stream unavailable');
-  stopSpeech(worker);
-  worker.speech = createSpeechStream(payload, roverId);
+function startNextSpeech(roverId, worker) {
+  const { payload, socketId } = worker.queue.shift();
+  try {
+    worker.speech = createSpeechStream(payload, roverId);
+    worker.speech.socketId = socketId;
+    issueCommand(roverId, { type: 'tts', tts: { ...payload, serverGenerated: true, speak: true } });
+  } catch (err) {
+    stopSpeech(worker);
+    logger.warn('Rover speech could not start', { roverId, error: err.message });
+  }
 }
 
-function speakToRover(roverId, rawPayload) {
-  const payload = { ...rawPayload, engine: getProvider(rawPayload.engine).id };
-  streamToRover(roverId, payload);
-  issueCommand(roverId, { type: 'tts', tts: { ...payload, serverGenerated: true, speak: true } });
+function speakToRover(roverId, rawPayload, { socketId = null, interruptOwn = true } = {}) {
+  const worker = ensurePublisher(roverId);
+  if (!worker) throw new Error('Rover TTS stream unavailable');
+  if (worker.queue.length >= 32) throw new Error('Rover TTS queue is full');
+  const { text, engine, options } = rawPayload;
+  worker.queue.push({ payload: { text, engine: getProvider(engine).id, options }, socketId });
+  // Replacing active speech never changes the position of queued messages.
+  if (socketId && interruptOwn && worker.speech?.socketId === socketId) stopSpeech(worker);
 }
 
 function warmProviders() {

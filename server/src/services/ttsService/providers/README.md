@@ -1,0 +1,60 @@
+# Adding a TTS provider
+
+Providers run in the Fedora server image. Rover and PTZ playback both consume
+the shared speech decoder output. A provider owns its engine, voice assets,
+installation steps, and option definitions.
+
+## Register the provider
+
+Create `server/src/services/ttsService/providers/<id>/index.js` and list that
+module in `providerDefinitions` in the [TTS service](../index.js).
+Export a stable `id`, a human-readable `label`, an `aliases` array containing the
+ID, and an `options` array. The browser renders these fields from the catalog.
+
+- A choice field uses `{ id, label, type: 'select', values, default }`, where
+  `values` contains strings.
+- A numeric field uses `{ id, label, type: 'number', min, max, step, default }`.
+- An engine with no configurable fields can use `options: []`.
+
+Implement `createStream({ text, options })` to return a Node subprocess with
+piped stdout and stderr. Write audio to stdout and diagnostics to stderr. For an
+in-process adapter or warm worker, implement `openAudio({ text, options })`
+instead and return a Node readable stream. End the stream on completion and
+destroy it with an error on failure. Destroying the returned stream should also
+cancel or discard the utterance so it cannot block subsequent requests. An
+optional `warm()` method can start loading an expensive model at server startup.
+
+## Supply audio
+
+Emit mono PCM16 little-endian in a WAV stream at 8–48 kHz. The shared decoder
+converts it to 16 kHz PCM. For a pipe, the WAV data length can be unspecified
+(`0xffffffff`). End-of-stream marks the end of that utterance.
+
+Whenever the engine supports it, emit samples as they are synthesized so
+playback can begin before the whole utterance is ready. Prefer a synthesis
+callback, incremental API, or streaming stdout. If the engine requires a
+complete render, generate it first and feed the result through the same output
+interface. Keep any temporary audio private to the job and clean it up on
+completion, cancellation, or failure.
+
+## Install and check
+
+Put an `install.sh` in the provider directory. The Docker build discovers these
+scripts and invokes each with Bash. Install Fedora dependencies with DNF, pin
+upstream versions, and check downloaded assets before installing them. Build in
+a temporary directory since the installer sources are mounted read-only.
+Install provider-specific artifacts under
+`/usr/local/lib/roverd/tts/<id>/`. Make them usable by the unprivileged
+`multirover` runtime user and include applicable license notices.
+
+Check that a short request emits decodable audio. For a streaming engine, also
+check that it emits audio before synthesis finishes, and that two requests can
+run consecutively. The [OpenTV provider](./opentv)
+shows a native callback adapter, and the
+[Chrome provider](./chromegtts) shows a
+warm worker.
+
+Provider installation is a shared Docker layer. Ordinary application source or
+unrelated build artifact changes can reuse it. Changing the runtime base or
+files under `providers/` can rerun all installers. DNF uses a BuildKit cache
+mount during that step.

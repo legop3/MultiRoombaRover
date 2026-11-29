@@ -143,14 +143,14 @@ RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-runtime,target=/var/cache/libdnf
     && install -d -o multirover -g multirover -m 0755 /data /opt/multirover/server
 
 WORKDIR /opt/multirover/server
+RUN --mount=type=bind,source=server/src/services/ttsService/providers,target=/tmp/tts-providers \
+    --mount=type=cache,id=dnf-${FEDORA_VERSION}-tts,target=/var/cache/libdnf5,sharing=locked \
+    bash -ec 'for installer in /tmp/tts-providers/*/install.sh; do bash "$installer"; done'
 COPY --from=server-dependencies /build/server/node_modules ./node_modules
 COPY --from=native-workers /build/kinect/kinect_worker ./src/services/kinectService/native/kinect_worker
 COPY --from=native-workers /build/balance-board/balance_board_worker ./src/services/balanceBoardService/native/balance_board_worker
 COPY --from=packaged-tools /output/ /
 COPY --from=learning-dependencies /opt/rover-learning /opt/rover-learning
-COPY server/src/services/ttsService/providers /tmp/tts-providers
-RUN bash -ec 'for installer in /tmp/tts-providers/*/install.sh; do bash "$installer"; done' \
-    && rm -rf /tmp/tts-providers
 COPY --chmod=0755 server/mediamtx/rover-snapshot-writer.sh /usr/local/bin/rover-snapshot-writer.sh
 
 # Only the audited Balance Board bridge receives its two required socket

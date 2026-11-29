@@ -98,6 +98,8 @@ function SpeechSettings({ catalog, provider, options, selectProvider, setOption 
 function ChatComposer({
   canChat,
   speechPayload,
+  interruptOwn,
+  setInterruptOwn,
   onOpenSpeechSettings,
   hideSpectatorNotice = false,
   inputTarget = 'panel',
@@ -202,6 +204,10 @@ function ChatComposer({
             <input type="checkbox" checked={speak} onChange={(event) => setSpeak(event.target.checked)} />
             Speak
           </label>
+          <label className="flex items-center gap-1 text-xs text-slate-300">
+            <input type="checkbox" checked={interruptOwn} onChange={(event) => setInterruptOwn(event.target.checked)} />
+            Interrupt own speech
+          </label>
           <button type="button" className="button-dark text-xs" onClick={onOpenSpeechSettings}>
             Speech settings
           </button>
@@ -248,6 +254,8 @@ export default function ChatPanel({
             hideSpectatorNotice={hideSpectatorNotice}
             inputTarget={inputTarget}
             speechPayload={ttsSupported ? speech.payload : null}
+            interruptOwn={speech.interruptOwn}
+            setInterruptOwn={speech.setInterruptOwn}
             onOpenSpeechSettings={() => setSettingsOpen(true)}
           />
         )}

@@ -7,6 +7,7 @@ const emptyCatalog = [];
 export default function useChatSpeechSettings() {
   const catalog = useSessionSelector((state) => state.session?.ttsCapabilities ?? emptyCatalog);
   const { value, save } = useSettingsNamespace('tts', defaults);
+  const interruptOwn = value?.interruptOwn !== false;
   const provider = catalog.find((entry) => entry.id === value?.engine)
     ?? catalog.find((entry) => entry.id === defaults.engine)
     ?? catalog[0];
@@ -18,6 +19,7 @@ export default function useChatSpeechSettings() {
 
   function selectProvider(engine) {
     save((current) => ({
+      ...current,
       engine,
       byProvider: { ...current?.byProvider, [provider.id]: options },
     }));
@@ -25,6 +27,7 @@ export default function useChatSpeechSettings() {
 
   function setOption(id, nextValue) {
     save((current) => ({
+      ...current,
       engine: provider.id,
       byProvider: {
         ...current?.byProvider,
@@ -35,6 +38,8 @@ export default function useChatSpeechSettings() {
 
   return {
     catalog, provider, options, selectProvider, setOption,
-    payload: provider ? { speak: true, engine: provider.id, options } : null,
+    interruptOwn,
+    setInterruptOwn: (enabled) => save({ interruptOwn: enabled }),
+    payload: provider ? { speak: true, engine: provider.id, options, interruptOwn } : null,
   };
 }
