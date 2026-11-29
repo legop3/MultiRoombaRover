@@ -11,6 +11,8 @@ import {
   buildRoverStateText,
   findDriverForRover,
   formatBatteryText,
+  formatCurrent,
+  formatVoltage,
   getDisplayBatteryVisual,
 } from '../utils.js';
 
@@ -31,8 +33,6 @@ export default function DisplayRoverCell({ rover, session }) {
   const urgent = Boolean(visual?.urgentActive);
   const warn = Boolean(visual?.warnActive);
   const locked = Boolean(rover?.locked);
-  // console.log(batteryTelemetry)
-  // console.log(batteryVoltage)
 
   return (
     <article
@@ -45,7 +45,7 @@ export default function DisplayRoverCell({ rover, session }) {
     >
       <RoverHelpOverlay active={Boolean(rover?.needsHelp)} />
       <BatteryBar visual={visual} variant="background" orientation="vertical" />
-      <div className="relative z-10 grid min-w-0 gap-[0.55vh] p-[0.85vw] text-center">
+      <div className="relative z-10 grid min-h-0 min-w-0 gap-[0.55vh] p-[0.85vw] text-center">
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-[0.8vw]">
           <div className="min-w-0">
             <RoverLabel
@@ -71,41 +71,44 @@ export default function DisplayRoverCell({ rover, session }) {
             </div>
           ) : null}
         </div>
-        <div className="flex min-w-0 flex-wrap items-center justify-center gap-[1vw]">
-          <div className="min-w-0 flex-[1.45_1_12rem]">
-            <AutoFitText
-              className={classNames(
-                'font-black leading-none',
-                active ? 'text-white' : 'text-slate-400',
-              )}
-              maxSize={172}
-              minSize={38}
-            >
-              {driver?.label || 'Idle'}
-            </AutoFitText>
-          </div>
-          <div className="min-w-0 max-w-[18rem] flex-[0.85_1_9rem] bg-black/50 rounded-sm text-center">
-            <AutoFitText
-              className={classNames(
-                'font-black leading-none',
-                urgent ? 'text-red-100' : warn ? 'text-amber-100' : 'text-slate-100',
-              )}
-              maxSize={70}
-              minSize={32}
-            >
-              <div className='border-b'>{batteryText}</div>
-              <div>{batteryVoltage}v</div>
-              {/* <div className=''>{batteryCurrent}mA</div> */}
-              {(Math.abs(batteryCurrent) > 10) ? (<div className='border-t'> {batteryCurrent + 'mA'}</div>) : null}
-            </AutoFitText>
-          </div>
+        {/* Driver name owns a full-width row so it's never squeezed small or
+            overlapped; telemetry sits on its own line below. min-w-0 +
+            overflow-hidden keeps each inside its track. */}
+        <div className="min-w-0 overflow-hidden">
+          <AutoFitText
+            className={classNames(
+              'font-black leading-none',
+              active ? 'text-white' : 'text-slate-400',
+            )}
+            maxSize={172}
+            minSize={38}
+          >
+            {driver?.label || 'Idle'}
+          </AutoFitText>
+        </div>
+        <div className="mx-auto min-w-0 max-w-[18rem] w-full overflow-hidden bg-black/50 rounded-sm text-center">
+          <AutoFitText
+            className={classNames(
+              'font-black leading-none',
+              urgent ? 'text-red-100' : warn ? 'text-amber-100' : 'text-slate-100',
+            )}
+            maxSize={70}
+            minSize={22}
+          >
+            {/* Always render all three slots so a changing reading never
+                adds/removes a line or shifts cell height. */}
+            <div className='border-b'>{batteryText}</div>
+            <div className='tabular-nums'>{formatVoltage(batteryVoltage)}v</div>
+            <div className='border-t tabular-nums'>{formatCurrent(batteryCurrent)}mA</div>
+          </AutoFitText>
         </div>
         {stateText ? (
           <div className="min-w-0 text-[clamp(1.25rem,2.5vh,2.6rem)] font-black leading-none text-amber-100">
             {stateText}
           </div>
         ) : (
-          <div aria-hidden="true" />
+          // Keep an empty line slot so exceptional state never changes cell height.
+          <div aria-hidden="true">&nbsp;</div>
         )}
       </div>
     </article>

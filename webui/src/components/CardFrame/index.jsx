@@ -148,9 +148,11 @@ export default function CardFrame({
     'panel-section @container border border-neutral-500/60 bg-neutral-900',
     clipOverflow ? 'overflow-hidden' : 'overflow-visible',
     // `fillHeight` needs a flex column + `min-height:0` to let inner
-    // `flex-1 min-h-0` children scroll, but NOT `h-full`: re-resizable sets an
-    // explicit pixel `height`, which `h-full` (`height:100%`) would fight.
+    // `flex-1 min-h-0` children scroll. `h-full` (`height:100%`) restores the
+    // card's height in a sized parent ONLY when NOT `resizable`; re-resizable
+    // sets an explicit pixel `height`, which `h-full` would fight.
     fillHeight && 'flex min-h-0 flex-col',
+    fillHeight && !resizable && 'h-full',
     className,
   );
 

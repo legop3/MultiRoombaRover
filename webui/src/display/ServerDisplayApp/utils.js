@@ -30,6 +30,24 @@ export function getDisplayBatteryVisual({ rover, frame }) {
   });
 }
 
+// Stable voltage rendering: `selectBatteryTelemetry` hands back a variable-length
+// string (e.g. toPrecision(4)) or null; a fixed 2-decimal value keeps line width
+// (and therefore font fit) from jittering, and missing data gets an explicit dash.
+export function formatVoltage(value) {
+  if (value == null || value === '') return '--';
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return '--';
+  return numeric.toFixed(2);
+}
+
+// Current in whole mA keeps the reading width stable; missing/non-finite gets a dash.
+export function formatCurrent(value) {
+  if (value == null || value === '') return '--';
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) return '--';
+  return String(Math.round(numeric));
+}
+
 export function formatBatteryText(visual) {
   if (!visual?.available) return '--';
   if (visual.urgentActive) return `${visual.percentDisplay}% Low`;

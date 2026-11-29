@@ -2,7 +2,7 @@
 // Purpose: Renders the chat transcript, nickname editor, message composer, and optional TTS controls.
 // Scope: Keeps timeline updates isolated from controlled form inputs so incoming chat activity does not
 // force the composer DOM to re-commit while a user is simply watching or driving.
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './styles.css';
 import { useChatActions, useChatTimeline } from '../../context/ChatContext.jsx';
 import { useSessionSelector } from '../../context/SessionContext.jsx';
@@ -35,24 +35,58 @@ function useChatComposerSessionState(allowSpectatorInput) {
   };
 }
 
+// How close (px) to the bottom counts as "pinned"; small slack avoids
+// unpinning on rounding noise from sub-pixel/scaled layouts.
+const STICK_TO_BOTTOM_PX = 4;
+
 function ChatMessageList({ fillHeight = false }) {
   const { messages, typing } = useChatTimeline();
   const listRef = useRef(null);
+  // Whether the user is currently at/near the bottom. Scroll-position work only
+  // re-pins when stuck; a user who scrolled up reading history stays put.
+  const stickToBottomRef = useRef(true);
   const sorted = useMemo(() => messages.slice(-200), [messages]);
   const typingRows = useMemo(() => typing || [], [typing]);
   const listClass = fillHeight ? 'flex-1 min-h-0 overflow-y-auto' : 'h-48 overflow-y-auto';
 
-  useEffect(() => {
-    if (!listRef.current || listRef.current.closest('[inert]')) return;
+  const pinToBottom = useCallback(() => {
+    const el = listRef.current;
+    if (!el || el.closest('[inert]')) return;
+    el.scrollTop = el.scrollHeight;
+  }, []);
 
-    // Keep the transcript pinned to the newest activity. This effect intentionally
-    // lives with the timeline subscriber, because scrolling the message list is the
-    // only DOM work that should happen when messages or typing indicators change.
-    listRef.current.scrollTop = listRef.current.scrollHeight;
-  }, [sorted, typingRows]);
+  // Keep the transcript pinned to the newest activity. This effect intentionally
+  // lives with the timeline subscriber, because scrolling the message list is the
+  // only DOM work that should happen when messages or typing indicators change.
+  useEffect(() => {
+    pinToBottom();
+  }, [sorted, typingRows, pinToBottom]);
+
+  // Re-pin when the scrollport resizes (e.g. the page layout changes the chat
+  // region's height, or the window is resized), but only while stuck to bottom.
+  // scrollTop is not adjusted by the browser on resize, so without this the
+  // transcript drifts off the newest message and never recovers.
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => {
+      if (!stickToBottomRef.current) return;
+      pinToBottom();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [pinToBottom]);
 
   return (
-    <div className={`overflow-y-auto space-y-0.5 px-0 ${listClass}`} ref={listRef}>
+    <div
+      className={`overflow-y-auto space-y-0.5 px-0 ${listClass}`}
+      ref={listRef}
+      onScroll={(event) => {
+        const el = event.currentTarget;
+        stickToBottomRef.current =
+          el.scrollHeight - el.scrollTop - el.clientHeight <= STICK_TO_BOTTOM_PX;
+      }}
+    >
       {sorted.length === 0 && typingRows.length === 0 ? (
         <p className="text-sm text-slate-500">No messages yet.</p>
       ) : (

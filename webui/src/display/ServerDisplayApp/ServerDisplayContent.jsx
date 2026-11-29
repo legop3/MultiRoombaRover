@@ -48,7 +48,10 @@ export default function ServerDisplayContent() {
         <OnlinePeopleStrip users={session?.users || []} />
         <DisplayPtzOperatorBadge />
       </div>
-      <div className="max-h-[65%] shrink-0 overflow-y-auto">
+      {/* Compact, content-sized rovers capped so they can't eat the chat. Chat
+          stays pinned even if this strip's height changes (ChatMessageList
+          re-pins on resize). */}
+      <div className="max-h-[30%] shrink-0 overflow-y-auto">
         <DisplayRoverGrid roster={session?.roster || []} session={session} />
       </div>
       <div className="min-h-0 flex-1">
