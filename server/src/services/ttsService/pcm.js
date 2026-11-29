@@ -1,6 +1,10 @@
 const { Transform } = require('stream');
 
 const OUTPUT_RATE = 16000;
+const PEAK_LIMIT = Math.floor(32767 * 10 ** (-3 / 20));
+const LEVEL_LIMIT_SQUARED = (32767 * 10 ** (-22 / 20)) ** 2;
+const LEVEL_WEIGHT = 1 - Math.exp(-1 / (OUTPUT_RATE * 0.06));
+const RELEASE_WEIGHT = 1 - Math.exp(-1 / (OUTPUT_RATE * 0.12));
 
 // The built-in providers output mono PCM16 WAV. Consume the data chunk to
 // EOF because synthesis pipes cannot update their declared WAV lengths.
@@ -12,13 +16,20 @@ function createPcmDecoder(onAudio, onTruncated = null, gainDb = 0) {
   let sampleRate;
   let phase = 0;
   let sum = 0;
+  let levelSquared = 0;
+  let attenuation = 1;
 
   function emitAudio(callback, output) {
-    if (gain !== 1) {
-      for (let offset = 0; offset < output.length; offset += 2) {
-        const sample = Math.round(output.readInt16LE(offset) * gain);
-        output.writeInt16LE(Math.max(-32768, Math.min(32767, sample)), offset);
-      }
+    // Follow recent signal power to tame sustained tones. Use the current
+    // sample for peak protection so neither limit needs lookahead or buffering.
+    for (let offset = 0; offset < output.length; offset += 2) {
+      const sample = output.readInt16LE(offset) * gain;
+      levelSquared += (sample * sample - levelSquared) * LEVEL_WEIGHT;
+      const levelGain = levelSquared > LEVEL_LIMIT_SQUARED
+        ? Math.sqrt(LEVEL_LIMIT_SQUARED / levelSquared) : 1;
+      const peakGain = Math.abs(sample) > PEAK_LIMIT ? PEAK_LIMIT / Math.abs(sample) : 1;
+      attenuation = Math.min(levelGain, peakGain, attenuation + (1 - attenuation) * RELEASE_WEIGHT);
+      output.writeInt16LE(Math.round(sample * attenuation), offset);
     }
     if (output.length) onAudio();
     callback(null, output);
@@ -65,7 +76,7 @@ function createPcmDecoder(onAudio, onTruncated = null, gainDb = 0) {
       const aligned = pending.length & ~1;
       const samples = pending.subarray(0, aligned);
       pending = pending.subarray(aligned);
-      if (sampleRate === OUTPUT_RATE) return emitAudio(callback, gain === 1 ? samples : Buffer.from(samples));
+      if (sampleRate === OUTPUT_RATE) return emitAudio(callback, Buffer.from(samples));
 
       // Average each output interval over the input samples it overlaps.
       // Preserve the fractional interval across arbitrary pipe chunk boundaries.
