@@ -4,6 +4,8 @@
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const { randomUUID } = require('crypto');
+const { createInterface } = require('readline');
 const Docker = require('dockerode');
 
 const docker = new Docker({ socketPath: '/var/run/docker.sock' });
@@ -93,6 +95,32 @@ function writeStatus(patch) {
   return status;
 }
 
+// Keep the latest operation beside its status. A byte cursor lets a reconnecting
+// browser catch up without sending the entire Docker transcript on every poll.
+const LOG_PATH = `${STATUS_PATH}.log`;
+function logOutput(message) {
+  fs.appendFileSync(LOG_PATH, `${new Date().toISOString()}  ${message}\n`, { mode: 0o600 });
+}
+
+function logPage(url) {
+  if (!status.operationId) return {};
+  const requested = Number(url.searchParams.get('offset'));
+  const fd = fs.openSync(LOG_PATH, 'r');
+  try {
+    const size = fs.fstatSync(fd).size;
+    const offset = url.searchParams.get('id') === status.operationId &&
+      Number.isSafeInteger(requested) && requested >= 0 && requested <= size ? requested : 0;
+    const buffer = Buffer.alloc(8193);
+    const read = fs.readSync(fd, buffer, 0, buffer.length, offset);
+    let end = Math.min(read, buffer.length - 1);
+    // Resume at a whole UTF-8 character even when Docker emits non-ASCII text.
+    while (end > 0 && (buffer[end] & 0xc0) === 0x80) end--;
+    return { output: buffer.toString('utf8', 0, end), nextOffset: offset + end, more: offset + end < size };
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 function sleep(milliseconds) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
@@ -111,14 +139,27 @@ async function inspectLocalTargetImage(imageReference = selectedImage()) {
 }
 
 async function pullTargetImage(imageReference = selectedImage()) {
+  logOutput(`Pull ${imageReference}`);
   const stream = await new Promise((resolve, reject) => {
     docker.pull(imageReference, (error, pullStream) => (error ? reject(error) : resolve(pullStream)));
   });
-  await new Promise((resolve, reject) => {
-    docker.modem.followProgress(stream, (error) => (error ? reject(error) : resolve()));
-  });
+  const lines = createInterface({ input: stream, crlfDelay: Infinity });
+  try {
+    for await (const line of lines) {
+      if (!line.trim()) continue;
+      const event = JSON.parse(line);
+      const error = event.errorDetail?.message || event.error;
+      if (error) throw new Error(error);
+      logOutput([event.id, event.status, event.progress].filter(Boolean).join(' ') || line);
+    }
+    if (stream.complete === false) throw new Error('Docker pull stream closed before completion.');
+  } finally {
+    lines.close();
+    stream.destroy();
+  }
   const image = await inspectLocalTargetImage(imageReference);
   if (!image) throw new Error('Docker finished pulling but the target image is unavailable.');
+  logOutput(`Pulled ${image.Id}`);
   return image;
 }
 
@@ -188,30 +229,40 @@ async function removeContainerIfPresent() {
     const current = await container.inspect();
     if (current.State?.Running) {
       try {
+        logOutput(`Stop container ${current.Id}`);
         await container.stop({ t: 20 });
       } catch (error) {
         if (error.statusCode !== 304) throw error;
       }
     }
+    logOutput(`Remove container ${current.Id}`);
     await container.remove();
   } catch (error) {
     if (error.statusCode !== 404) throw error;
   }
 }
 
-async function replaceContainer({ template, imageReference }) {
-  const options = await buildReplacementOptions({ current: template, imageReference });
+async function replaceContainer(options) {
   await removeContainerIfPresent();
+  logOutput(`Create container ${TARGET_CONTAINER_NAME} from ${options.Image}`);
   const replacement = await docker.createContainer(options);
+  logOutput(`Start container ${replacement.id}`);
   await replacement.start();
   return replacement;
 }
 
 async function waitForHealthyContainer() {
   const deadline = Date.now() + HEALTH_TIMEOUT_MS;
+  let lastObservation;
   while (Date.now() < deadline) {
     const current = await inspectTargetContainer();
     const health = current.State?.Health?.Status;
+    const probe = current.State?.Health?.Log?.at(-1);
+    const observation = [current.State?.Status, health, probe?.End].join(' ');
+    if (observation !== lastObservation) {
+      logOutput(`Container ${current.Id} ${observation}${probe ? ` exit=${probe.ExitCode} ${probe.Output.trim()}` : ''}`);
+      lastObservation = observation;
+    }
     if (current.State?.Running && health === 'healthy') return current;
     if (health === 'unhealthy') throw new Error('The replacement container failed its health check.');
     await sleep(HEALTH_POLL_MS);
@@ -219,31 +270,33 @@ async function waitForHealthyContainer() {
   throw new Error('The replacement container did not become healthy in time.');
 }
 
-async function refreshImageStatus() {
+async function inspectImageStatus() {
   const [container, image] = await Promise.all([
     inspectTargetContainer(),
     inspectLocalTargetImage(),
   ]);
-  return writeStatus({
+  return {
     runningImage: container.Image,
     runningImageReference: container.Config?.Image || null,
     availableImage: image?.Id || null,
     updateAvailable: image ? container.Image !== image.Id : null,
-  });
+  };
 }
 
-async function runCheck() {
-  writeStatus({ message: `Pulling ${selectedImage()}…` });
-  await pullTargetImage();
-  const current = await refreshImageStatus();
-  return current.updateAvailable ? 'An application update is available.' : 'The application is current.';
+async function runCheck({ imageReference }) {
+  const image = await pullTargetImage(imageReference);
+  const current = await inspectTargetContainer();
+  logOutput(`Running container ${current.Id} uses ${current.Image}`);
+  writeStatus({ runningImage: current.Image });
+  return current.Image === image.Id ? `${imageReference} matches the running image.` : `${imageReference} differs from the running image.`;
 }
 
 async function runRestart() {
   writeStatus({ message: 'Restarting the application container…' });
+  logOutput(`Restart container ${TARGET_CONTAINER_NAME}`);
   await docker.getContainer(TARGET_CONTAINER_NAME).restart({ t: 20 });
   await waitForHealthyContainer();
-  await refreshImageStatus();
+  writeStatus(await inspectImageStatus());
   return 'The application container restarted successfully.';
 }
 
@@ -252,7 +305,9 @@ async function runUpdate({ imageReference, tag }) {
   const targetImage = await pullTargetImage(imageReference);
   const previousContainer = await inspectTargetContainer();
   const previousImage = previousContainer.Image;
-  let replacementStarted = false;
+  // Prepare both configurations while the original container and image are intact.
+  const replacement = await buildReplacementOptions({ current: previousContainer, imageReference: targetImage.Id });
+  const rollback = await buildReplacementOptions({ current: previousContainer, imageReference: previousImage });
 
   try {
     writeStatus({
@@ -261,8 +316,7 @@ async function runUpdate({ imageReference, tag }) {
       availableImage: targetImage.Id,
       updateAvailable: previousImage !== targetImage.Id,
     });
-    replacementStarted = true;
-    await replaceContainer({ template: previousContainer, imageReference: targetImage.Id });
+    await replaceContainer(replacement);
     writeStatus({ message: 'Waiting for the updated application to become healthy…' });
     const healthy = await waitForHealthyContainer();
     writeStatus({
@@ -278,10 +332,10 @@ async function runUpdate({ imageReference, tag }) {
       ? 'The current application image was restarted successfully.'
       : 'The application was updated successfully.';
   } catch (error) {
-    if (!replacementStarted) throw error;
+    logOutput(`${error.message}. Restoring ${previousImage}`);
     writeStatus({ message: 'The update failed; restoring the previous application image…' });
     try {
-      await replaceContainer({ template: previousContainer, imageReference: previousImage });
+      await replaceContainer(rollback);
       await waitForHealthyContainer();
       writeStatus({
         rollback: { status: 'succeeded', image: previousImage, completedAt: Date.now() },
@@ -298,26 +352,32 @@ async function runUpdate({ imageReference, tag }) {
   }
 }
 
-function queueOperation(operation, runner) {
+function queueOperation(operation, runner, operationTarget = TARGET_CONTAINER_NAME) {
   if (operationRunning) throw new Error('Another lifecycle operation is already running.');
-  operationRunning = true;
   writeStatus({
     state: 'running',
+    operationId: randomUUID(),
+    operationTarget,
+    rollback: null,
     operation,
     message: `Starting ${operation}…`,
     startedAt: Date.now(),
     completedAt: null,
   });
 
+  fs.writeFileSync(LOG_PATH, '', { mode: 0o600 });
+  operationRunning = true;
   // Respond to the application before replacement disconnects its Socket.IO
   // clients. The persisted status remains available when the new process asks
   // for the result after reconnecting.
   setTimeout(async () => {
     try {
       const message = await runner();
+      logOutput(message);
       writeStatus({ state: 'succeeded', message, completedAt: Date.now() });
     } catch (error) {
       writeStatus({ state: 'failed', message: error.message, completedAt: Date.now() });
+      logOutput(error.message);
     } finally {
       operationRunning = false;
     }
@@ -333,23 +393,21 @@ function sendJson(response, statusCode, value) {
 const server = http.createServer((request, response) => {
   try {
     const url = new URL(request.url, 'http://localhost');
-    if (request.method === 'GET' && request.url === '/status') {
-      refreshImageStatus()
-        .catch(() => status)
-        .then(() => sendJson(response, 200, { available: true, ...publicStatus() }));
-      return;
-    }
-    if (request.method === 'POST' && request.url === '/check') {
-      sendJson(response, 202, { available: true, ...queueOperation('check', runCheck) });
+    if (request.method === 'GET' && url.pathname === '/status') {
+      const inventory = operationRunning ? Promise.resolve() : inspectImageStatus();
+      inventory.catch(() => null).then((images) => {
+        sendJson(response, 200, { available: true, ...publicStatus(), ...images, ...logPage(url) });
+      }).catch((error) => sendJson(response, 500, { error: error.message }));
       return;
     }
     if (request.method === 'POST' && request.url === '/restart') {
       sendJson(response, 202, { available: true, ...queueOperation('restart', runRestart) });
       return;
     }
-    if (request.method === 'POST' && url.pathname === '/update') {
+    if (request.method === 'POST' && ['/update', '/check'].includes(url.pathname)) {
       const target = requestedImage(url.searchParams.get('tag'));
-      queueOperation('update', () => runUpdate(target));
+      const check = url.pathname === '/check';
+      queueOperation(check ? 'check' : 'update', () => check ? runCheck(target) : runUpdate(target), target.imageReference);
       sendJson(response, 202, { available: true, ...publicStatus() });
       return;
     }

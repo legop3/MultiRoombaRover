@@ -69,18 +69,18 @@ function requestApplicationRestart({ actor, reason = 'administrator-requested' }
 }
 
 io.on('connection', (socket) => {
-  socket.on('server:lifecycleStatus', (_payload = {}, cb = () => {}) => {
+  socket.on('server:lifecycleStatus', (payload = {}, cb = () => {}) => {
     Promise.resolve()
       .then(() => requireLockdownAdministrator(socket))
-      .then(() => lifecycleClient.getLifecycleStatus())
+      .then(() => lifecycleClient.getLifecycleStatus(payload))
       .then((lifecycle) => cb({ success: true, lifecycle }))
       .catch((error) => cb({ error: error.message, code: error.code || null }));
   });
 
-  socket.on('server:checkForUpdate', (_payload = {}, cb = () => {}) => {
+  socket.on('server:checkForUpdate', (payload = {}, cb = () => {}) => {
     Promise.resolve()
       .then(() => requireRecentPassword(socket))
-      .then(() => lifecycleClient.checkForUpdate())
+      .then(() => lifecycleClient.checkForUpdate(payload?.tag))
       .then((lifecycle) => {
         database.recordAuditEvent(actorFor(socket), 'application.update-check-requested', {});
         cb({ success: true, lifecycle });

@@ -44,9 +44,9 @@ function requestLifecycleController({ method = 'GET', path }) {
   });
 }
 
-async function getLifecycleStatus() {
+async function getLifecycleStatus({ id = '', offset = 0 } = {}) {
   try {
-    return await requestLifecycleController({ path: '/status' });
+    return await requestLifecycleController({ path: `/status?${new URLSearchParams({ id, offset })}` });
   } catch (error) {
     /*
       The legacy development/server installation deliberately has no lifecycle
@@ -64,15 +64,14 @@ async function getLifecycleStatus() {
   }
 }
 
+function requestImageOperation(path, tag) {
+  if (tag !== undefined && typeof tag !== 'string') throw new Error('Container tag must be a string.');
+  return requestLifecycleController({ method: 'POST', path: tag === undefined ? path : `${path}?tag=${encodeURIComponent(tag)}` });
+}
+
 module.exports = {
-  checkForUpdate: () => requestLifecycleController({ method: 'POST', path: '/check' }),
+  checkForUpdate: (tag) => requestImageOperation('/check', tag),
   getLifecycleStatus,
   restartApplication: () => requestLifecycleController({ method: 'POST', path: '/restart' }),
-  updateApplication: (tag) => {
-    if (tag !== undefined && typeof tag !== 'string') throw new Error('Container tag must be a string.');
-    return requestLifecycleController({
-      method: 'POST',
-      path: tag === undefined ? '/update' : `/update?tag=${encodeURIComponent(tag)}`,
-    });
-  },
+  updateApplication: (tag) => requestImageOperation('/update', tag),
 };

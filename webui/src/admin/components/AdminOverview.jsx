@@ -1,7 +1,7 @@
 // Administration Overview
 // Purpose: Summarizes configuration state, revision history, audit history, and links to existing health/report surfaces.
 // Scope: Presents persisted administration metadata without duplicating operational service implementations.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import CardFrame from '../../components/CardFrame/index.jsx';
 import {
@@ -23,30 +23,54 @@ export default function AdminOverview({ snapshot, socket, runSensitive, onSnapsh
   const [lifecycleError, setLifecycleError] = useState('');
   const [containerTag, setContainerTag] = useState(null);
 
+  const [online, setOnline] = useState(socket.connected);
+  const [output, setOutput] = useState('');
+  const consoleRef = useRef(null);
+  const followOutput = useRef(true);
+
   useEffect(() => {
-    let mounted = true;
-    async function refreshLifecycle() {
-      if (!socket.connected) return;
+    let generation = 0;
+    let timer;
+    let cursor = { id: '', offset: 0 };
+    async function refresh(token) {
+      if (!socket.connected || token !== generation) return;
+      let delay = 1000;
       try {
-        const response = await getApplicationLifecycleStatus(socket);
-        if (!mounted) return;
-        setLifecycle(response.lifecycle);
+        const { lifecycle: next } = await getApplicationLifecycleStatus(socket, cursor);
+        if (token !== generation) return;
+        setLifecycle(next);
+        if (next.available) {
+          const append = next.operationId === cursor.id;
+          if (!append) followOutput.current = true;
+          setOutput((previous) => (append ? previous : '') + (next.output || ''));
+          cursor = { id: next.operationId || '', offset: next.nextOffset || 0 };
+          if (next.more) delay = 0;
+        }
         setLifecycleError('');
       } catch (error) {
-        if (mounted) setLifecycleError(error.message);
+        if (token === generation) setLifecycleError(error.message);
       }
+      if (token === generation) timer = window.setTimeout(() => refresh(token), delay);
     }
-
-    refreshLifecycle();
-    // Update work continues while this application is being replaced. Polling
-    // the controller gives the page current progress before disconnect and the
-    // persisted final result immediately after Socket.IO reconnects.
-    const timer = window.setInterval(refreshLifecycle, 2500);
+    function connectionChanged() {
+      window.clearTimeout(timer);
+      setOnline(socket.connected);
+      refresh(++generation);
+    }
+    socket.on('connect', connectionChanged);
+    socket.on('disconnect', connectionChanged);
+    connectionChanged();
     return () => {
-      mounted = false;
-      window.clearInterval(timer);
+      generation++;
+      window.clearTimeout(timer);
+      socket.off('connect', connectionChanged);
+      socket.off('disconnect', connectionChanged);
     };
   }, [socket]);
+
+  useEffect(() => {
+    if (followOutput.current && consoleRef.current) consoleRef.current.scrollTop = consoleRef.current.scrollHeight;
+  }, [output]);
 
   useEffect(() => {
     if (!restartRequested) return undefined;
@@ -83,7 +107,7 @@ export default function AdminOverview({ snapshot, socket, runSensitive, onSnapsh
 
   async function checkForUpdate() {
     try {
-      const response = await runSensitive(() => checkForApplicationUpdate(socket));
+      const response = await runSensitive(() => checkForApplicationUpdate(socket, containerTag?.trim()));
       setLifecycle(response.lifecycle);
     } catch (error) {
       setLifecycleError(error.message);
@@ -97,7 +121,7 @@ export default function AdminOverview({ snapshot, socket, runSensitive, onSnapsh
     try {
       const response = await runSensitive(() => updateApplication(socket, tag));
       setLifecycle(response.lifecycle);
-      setContainerTag(null);
+
     } catch (error) {
       setLifecycleError(error.message);
     }
@@ -105,11 +129,9 @@ export default function AdminOverview({ snapshot, socket, runSensitive, onSnapsh
 
   const lifecycleBusy = lifecycle?.state === 'running';
   const lifecycleAvailable = Boolean(lifecycle?.available);
-  const updateSummary = lifecycle?.updateAvailable === true
-    ? 'An update is available.'
-    : lifecycle?.updateAvailable === false
-      ? 'The running application matches the latest checked image.'
-      : 'Check for updates to compare the running container with the configured image.';
+  const target = containerTag === null ? lifecycle?.targetImage : `${lifecycle?.repository}:${containerTag.trim()}`;
+  const invalidTag = containerTag !== null && !/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$/.test(containerTag.trim());
+  const disableImageAction = !online || !lifecycleAvailable || lifecycleBusy || invalidTag;
 
   return (
     <div className="space-y-0.5">
@@ -124,7 +146,7 @@ export default function AdminOverview({ snapshot, socket, runSensitive, onSnapsh
       </CardFrame>
       <CardFrame title="Application container" meta={lifecycleAvailable ? lifecycle?.state : 'controller unavailable'} bodyClassName="space-y-1 p-1 text-sm">
         <div className="surface max-w-4xl space-y-0.5 p-1 text-slate-300">
-          <p>{lifecycleAvailable ? updateSummary : 'Container updates are unavailable until the lifecycle service is running.'}</p>
+          {!online && <p className="text-amber-300">Waiting for application to reconnect…</p>}
           {lifecycleAvailable ? (
             <div className="space-y-0.5 break-all">
               <p>Repository: {lifecycle.repository}</p>
@@ -145,22 +167,31 @@ export default function AdminOverview({ snapshot, socket, runSensitive, onSnapsh
             value={containerTag ?? lifecycle?.selectedTag ?? ''}
             placeholder="Enter a tag"
             maxLength={128}
-            disabled={!lifecycleAvailable || lifecycleBusy}
+            disabled={!online || !lifecycleAvailable || lifecycleBusy}
             onChange={(event) => setContainerTag(event.target.value)}
           />
-          <span className="text-xs text-slate-400">Update and restart applies this tag. Update checks use the saved selected image.</span>
+          <span className="text-xs text-slate-400">Target image: {target}</span>
         </label>
         <div className="flex flex-wrap gap-0.5">
-          <button type="button" className="button-dark" disabled={!lifecycleAvailable || lifecycleBusy} onClick={checkForUpdate}>
+          <button type="button" className="button-dark" disabled={disableImageAction} onClick={checkForUpdate}>
             {lifecycle?.operation === 'check' && lifecycleBusy ? 'Checking for update…' : 'Check for update'}
           </button>
-          <button type="button" className="button-danger" disabled={!lifecycleAvailable || lifecycleBusy || (containerTag !== null && !/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$/.test(containerTag.trim()))} onClick={update}>
+          <button type="button" className="button-danger" disabled={disableImageAction} onClick={update}>
             {lifecycle?.operation === 'update' && lifecycleBusy ? 'Updating application…' : 'Update and restart'}
           </button>
-          <button type="button" className="button-danger" disabled={restartRequested || lifecycleBusy} onClick={restart}>
+          <button type="button" className="button-danger" disabled={!online || restartRequested || lifecycleBusy} onClick={restart}>
             {restartRequested ? 'Waiting for application…' : 'Restart application'}
           </button>
         </div>
+        {lifecycle?.operationId && (
+          <div>
+            <p className="mb-0.5 break-all font-mono text-xs">{lifecycle.operation} · {lifecycle.operationTarget} · {lifecycle.operationId}</p>
+            <pre ref={consoleRef} onScroll={(event) => {
+              const panel = event.currentTarget;
+              followOutput.current = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 24;
+            }} aria-label="Container operation output" tabIndex={0} className="max-h-96 overflow-auto whitespace-pre-wrap break-all bg-neutral-950 p-1 font-mono text-xs text-slate-200">{output || 'Waiting for controller output…'}</pre>
+          </div>
+        )}
       </CardFrame>
       <CardFrame title="Configuration revisions" meta={snapshot.revisions.length} bodyClassName="max-h-64 overflow-y-auto p-0.5 text-xs">
         {snapshot.revisions.map((revision) => (
