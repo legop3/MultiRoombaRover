@@ -6,7 +6,7 @@ import './styles.css';
 import '../../MobileControls/mobileControls.css';
 import { useChatActions } from '../../../context/ChatContext.jsx';
 import { useSessionSelector } from '../../../context/SessionContext.jsx';
-import { useSettingsNamespace } from '../../../settings/index.js';
+import useChatSpeechSettings from '../../../hooks/useChatSpeechSettings.js';
 import useChatMessageHistoryNavigation from '../../../hooks/useChatMessageHistoryNavigation.js';
 
 function detectSafari() {
@@ -32,16 +32,7 @@ function HudChatInput({ compact = false, variant = 'legacy', open = true, onOpen
   const roverRoster = useSessionSelector((state) => state.session?.roster || []);
   const ptz = useSessionSelector((state) => state.session?.ptzCamera || null);
   const { sendMessage, onInputFocus, onInputBlur, blurChat, registerInputRef, setTypingActive } = useChatActions();
-  const { value: ttsSettings } = useSettingsNamespace('tts', {
-    // HUD chat shares the normal browser TTS defaults, but it has no visible
-    // controls of its own. Keeping the fallback here on Google speech prevents
-    // the compact HUD path from silently reverting to flite for fresh users.
-    engine: 'chromegtts',
-    voice: 'tpf',
-    pitch: 50,
-    googlePitch: 1,
-    googleSpeed: 1,
-  });
+  const { payload: speechPayload } = useChatSpeechSettings();
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const formRef = useRef(null);
@@ -57,33 +48,8 @@ function HudChatInput({ compact = false, variant = 'legacy', open = true, onOpen
       ptz?.audio?.enabled &&
       (ptz?.turn?.ownsControl || ptz?.turn?.turnsAhead > 0),
   );
-  const ttsSupported = Boolean(rover?.audio?.ttsEnabled || ptzTtsSupported);
-  const ttsPayload = useMemo(() => {
-    if (!ttsSupported) return null;
-    const engine =
-      ttsSettings?.engine === 'espeak' ? 'espeak' : ttsSettings?.engine === 'flite' ? 'flite' : 'chromegtts';
-    if (engine === 'espeak') {
-      let pitch = Number.isFinite(ttsSettings?.pitch) ? Math.round(ttsSettings.pitch) : undefined;
-      if (typeof pitch === 'number') {
-        pitch = Math.max(0, Math.min(99, pitch));
-      }
-      return { speak: true, engine, pitch };
-    }
-    const voice = typeof ttsSettings?.voice === 'string' ? ttsSettings.voice : undefined;
-    if (engine === 'chromegtts') {
-      const pitch = Number.isFinite(ttsSettings?.googlePitch) ? ttsSettings.googlePitch : 1;
-      const speed = Number.isFinite(ttsSettings?.googleSpeed) ? ttsSettings.googleSpeed : 1;
-      return { speak: true, engine, voice, pitch, speed };
-    }
-    return { speak: true, engine, voice };
-  }, [
-    ttsSettings?.engine,
-    ttsSettings?.googlePitch,
-    ttsSettings?.googleSpeed,
-    ttsSettings?.pitch,
-    ttsSettings?.voice,
-    ttsSupported,
-  ]);
+  const ttsSupported = Boolean(rover?.media?.tts?.enabled || ptzTtsSupported);
+  const ttsPayload = ttsSupported ? speechPayload : null;
   const newDrivePresentation = variant === 'newdrive';
   const containerClass = newDrivePresentation
     ? `absolute left-1/2 top-1/2 z-70 flex w-[min(36rem,82%)] -translate-x-1/2 -translate-y-1/2 items-stretch gap-1 rounded-md border border-neutral-700 bg-neutral-900 p-1 transition-opacity duration-100 ${open ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'}`

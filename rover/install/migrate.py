@@ -42,21 +42,21 @@ def convert(old, defaults, alsa, laptop, is_pi):
         raise ValueError(f'Custom publisher {publisher!r}: create a YAML profile before migrating')
     if 'profile' not in video:
         result['media']['video']['profile'] = {'pi-libcamera': 'rpicam', 'debian-laptop-v4l2': 'v4l2'}.get(publisher, 'rpicam' if is_pi and not laptop else 'v4l2')
-    for category, known in [('video', ('video-publisher.service', 'debian-laptop-video-publisher.service')), ('audioCapture', ('audio-only-publisher.service',)), ('audioPlayback', ('audio-forward-listener.service',))]:
+    for category, known in [('video', ('video-publisher.service', 'debian-laptop-video-publisher.service')), ('audioCapture', ('audio-only-publisher.service',)), ('audioPlayback', ('audio-forward-listener.service',)), ('tts', ())]:
         service = media.get(category, {}).get('service')
         if service and service not in known:
             raise ValueError(f'Custom service {service!r}: convert its command to a profile first')
     aiy = 'googlevoicehat' in alsa
-    for category in ('audioCapture', 'audioPlayback'):
+    for category in ('audioCapture', 'audioPlayback', 'tts'):
         if 'profile' not in media.get(category, {}):
             result['media'][category]['profile'] = 'aiy' if aiy else 'alsa'
     # Old URLs were overridden by the old daemon too; endpoints now derive from
     # name/serverUrl. Preserve a nonstandard RTSP port when it is unambiguous.
     ports = set()
-    for category, field in [('video', 'publishUrl'), ('audioCapture', 'publishUrl'), ('audioPlayback', 'forwardUrl')]:
+    for category, field in [('video', 'publishUrl'), ('audioCapture', 'publishUrl'), ('audioPlayback', 'forwardUrl'), ('tts', 'streamUrl')]:
         parsed = urlparse(media.get(category, {}).get(field, ''))
         if parsed.scheme == 'rtsp':
-            suffix = {'video': '', 'audioCapture': '-audio', 'audioPlayback': '-fwd'}[category]
+            suffix = {'video': '', 'audioCapture': '-audio', 'audioPlayback': '-fwd', 'tts': '-tts'}[category]
             expected_host = urlparse(result['serverUrl']).hostname
             if parsed.hostname != expected_host or parsed.path != '/' + result['name'] + suffix or parsed.query or parsed.username:
                 raise ValueError(f'Custom {category} RTSP URL requires a custom profile')
@@ -182,7 +182,7 @@ def main():
                 run('systemctl', 'stop', unit + '.service')
                 if unit != 'roverd':
                     run('systemctl', 'disable', unit + '.service')
-        for path in legacy + [Path('/etc/systemd/system/roverd.service.d'), Path('/opt/roverd/googletts')]:
+        for path in legacy + [Path('/etc/systemd/system/roverd.service.d')]:
             if path.is_dir() and not path.is_symlink():
                 shutil.rmtree(path)
             else:

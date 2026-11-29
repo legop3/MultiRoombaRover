@@ -46,6 +46,7 @@ const {
 const { getReplayState, replayEvents, getReplaySources } = require('../replayEngineV2');
 const { getHealthSnapshot } = require('../healthService');
 const { getGlobalObjective } = require('../globalObjectiveService');
+const { getCapabilities: getTtsCapabilities } = require('../ttsService');
 const { getAdminReason } = require('../adminReasonService');
 const { subscribe } = require('../eventBus');
 const { getSocketIp, isLocalNetwork } = require('../../helpers/ipResolver');
@@ -197,6 +198,7 @@ function buildSession(socket) {
       of navigation and layout without maintaining another feature registry.
     */
     features,
+    ttsCapabilities: getTtsCapabilities(),
     roster: roster.map((rover) => ({
       ...rover,
       permissions: { canControl: getRole(socket) !== 'spectator' && canDrive(rover.id, socket) },

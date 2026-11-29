@@ -73,8 +73,6 @@ ARG MEDIAMTX_VERSION=1.15.3
 ARG MEDIAMTX_SHA256=cddc98d17f23689848d5a935151264e117cfb27cee2db87b5079b19572e4b48d
 ARG NEOLINK_VERSION=0.6.2
 ARG NEOLINK_SHA256=0cb963b44dca7ccc5333154092186e1536c687aef0e1ad119b7f310a7471dbbb
-ARG GOOGLE_TTS_VERSION=26.5
-ARG GOOGLE_TTS_SHA256=6a9eae6726871788da52e767dad964a1c83e7feb7e7dbac508a2574a2345ac24
 RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-packaged-tools,target=/var/cache/libdnf5,sharing=locked \
     dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True curl findutils tar unzip xz
 WORKDIR /build/tools
@@ -95,16 +93,6 @@ RUN curl --fail --location --retry 3 \
     && neolink_binary="$(find neolink -type f -name neolink -print -quit)" \
     && test -n "${neolink_binary}" \
     && install -D -m 0755 "${neolink_binary}" /output/usr/local/bin/neolink
-RUN curl --fail --location --retry 3 \
-      "https://storage.googleapis.com/chromeos-localmirror/distfiles/googletts-${GOOGLE_TTS_VERSION}.tar.xz" \
-      --output googletts.tar.xz \
-    && echo "${GOOGLE_TTS_SHA256}  googletts.tar.xz" | sha256sum --check --strict \
-    && tar -xf googletts.tar.xz en-us-x-multi.zvoice libchrometts_x86_64.so \
-    && install -D -m 0644 libchrometts_x86_64.so /output/opt/roverd/googletts/libchrometts.so \
-    && mkdir -p /output/opt/roverd/googletts/en-us-x-multi-r30 \
-    && unzip -q en-us-x-multi.zvoice -d /output/opt/roverd/googletts/en-us-x-multi-r30 \
-    && find /output/opt/roverd/googletts -type d -exec chmod 0755 {} + \
-    && find /output/opt/roverd/googletts -type f -exec chmod 0644 {} +
 
 FROM architecture-check AS learning-dependencies
 # CPU-only learning dependencies are built once. Disabled installations never
@@ -136,16 +124,12 @@ RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-runtime,target=/var/cache/libdnf
     dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True \
       bluez \
       bluez-libs \
-      espeak \
       ffmpeg \
-      flite \
       gstreamer1 \
       gstreamer1-plugins-bad-free \
       gstreamer1-plugins-base \
       gstreamer1-plugins-good \
       gstreamer1-rtsp-server \
-      libcxx \
-      libcxxabi \
       libcap \
       libfreenect \
       libusb1 \
@@ -159,12 +143,14 @@ RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-runtime,target=/var/cache/libdnf
     && install -d -o multirover -g multirover -m 0755 /data /opt/multirover/server
 
 WORKDIR /opt/multirover/server
+RUN --mount=type=bind,source=server/src/services/ttsService/providers,target=/tmp/tts-providers \
+    --mount=type=cache,id=dnf-${FEDORA_VERSION}-tts,target=/var/cache/libdnf5,sharing=locked \
+    bash -ec 'for installer in /tmp/tts-providers/*/install.sh; do bash "$installer"; done'
 COPY --from=server-dependencies /build/server/node_modules ./node_modules
 COPY --from=native-workers /build/kinect/kinect_worker ./src/services/kinectService/native/kinect_worker
 COPY --from=native-workers /build/balance-board/balance_board_worker ./src/services/balanceBoardService/native/balance_board_worker
 COPY --from=packaged-tools /output/ /
 COPY --from=learning-dependencies /opt/rover-learning /opt/rover-learning
-COPY --chmod=0755 server/bin/chromegtts-wav.py /usr/local/bin/chromegtts-wav
 COPY --chmod=0755 server/mediamtx/rover-snapshot-writer.sh /usr/local/bin/rover-snapshot-writer.sh
 
 # Only the audited Balance Board bridge receives its two required socket
@@ -172,15 +158,7 @@ COPY --chmod=0755 server/mediamtx/rover-snapshot-writer.sh /usr/local/bin/rover-
 # ambient capabilities; Compose must also allow these capabilities when the
 # optional Balance Board feature is used.
 RUN setcap cap_net_admin,cap_net_bind_service+ep \
-      ./src/services/balanceBoardService/native/balance_board_worker \
-    && /usr/local/bin/chromegtts-wav \
-      --text "test" \
-      --voice tpf \
-      --pitch 1 \
-      --speed 1 \
-      --output /tmp/chromegtts-smoke.wav \
-    && test -s /tmp/chromegtts-smoke.wav \
-    && rm /tmp/chromegtts-smoke.wav
+      ./src/services/balanceBoardService/native/balance_board_worker
 
 # Frequently edited application files come after dependencies and tool checks,
 # so server changes do not invalidate the large runtime dependency layers.

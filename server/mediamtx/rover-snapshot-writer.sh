@@ -18,7 +18,7 @@ SNAP_DIR="${SERVER_DATA_DIR}/rover-snapshots"
 
 # Ignore non-rover-video paths.
 case "$PATH_NAME" in
-  ""|*-audio|*-fwd|room/*)
+  ""|*-audio|*-fwd|*-tts|room/*)
     exit 0
     ;;
 esac

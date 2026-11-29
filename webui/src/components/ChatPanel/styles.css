@@ -5,7 +5,19 @@
   .chat-composer-nickname { flex: 1 1 100%; min-width: 0; order: 1; }
   .chat-composer-input { flex: 1 1 0%; min-width: 0; order: 2; }
   .chat-composer-send { flex: 0 0 auto; align-self: stretch; order: 3; }
-  .chat-composer-tts { display: flex; flex: 1 1 100%; align-items: center; gap: 0.125rem; min-width: 0; overflow: hidden; order: 4; }
+  .chat-composer-tts { display: flex; flex: 1 1 100%; align-items: center; gap: 0.5rem; min-width: 0; order: 4; }
+  /* Speech settings are a nested CardFrame on top of chat; it only takes the
+     vertical space it needs without touching the outer card's own chrome. */
+  .chat-speech-card { display: flex; flex-direction: column; position: absolute; top: 0; left: 0; right: 0; z-index: 1; width: 100%; max-height: 100%; }
+  .chat-speech-card header { flex-shrink: 0; padding: 0.125rem; }
+  .chat-speech-card-body { min-height: 0; overflow-y: auto; }
+  .chat-speech-card header p { font-size: 0.75rem; }
+  /* Match the compact spacing used elsewhere (px-0.5/py-0.5, gap-0.5, text-xs);
+     pair options two per row to reduce vertical space. */
+  .chat-speech-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.125rem; padding: 0.125rem; min-height: 0; }
+  .chat-speech-settings label { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; margin-bottom: 0; font-size: 0.75rem; }
+  .chat-speech-settings .field-input { width: 100%; min-width: 0; }
+  .chat-speech-settings .chat-speech-toggle { flex-direction: row; align-items: center; }
   @container (min-width: 44rem) {
     .chat-composer { flex-wrap: nowrap; }
     /* Wide panels restore the original fixed nickname slot so the message input

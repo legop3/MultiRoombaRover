@@ -6,48 +6,11 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import './styles.css';
 import { useChatActions, useChatTimeline } from '../../context/ChatContext.jsx';
 import { useSessionSelector } from '../../context/SessionContext.jsx';
-import { useSettingsNamespace } from '../../settings/index.js';
+import useChatSpeechSettings from '../../hooks/useChatSpeechSettings.js';
 import useChatMessageHistoryNavigation from '../../hooks/useChatMessageHistoryNavigation.js';
 import ChatMessageRow from '../ChatMessageRow/index.jsx';
 import CardFrame from '../CardFrame/index.jsx';
 import NicknameForm from '../NicknameForm/index.jsx';
-
-const FLITE_VOICES = ['kal', 'rms', 'slt', 'ksp', 'bdl'];
-const CHROME_TTS_VOICES = ['sfg', 'iob', 'iog', 'iol', 'iom', 'tpc', 'tpd', 'tpf'];
-const ESPEAK_PITCHES = Array.from({ length: 10 }, (_, idx) => idx * 10);
-const GOOGLE_TTS_VALUES = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
-const DEFAULT_GOOGLE_TTS_VALUE = 1.0;
-const DEFAULT_GOOGLE_TTS_VOICE = 'tpf';
-
-const TTS_SETTINGS_DEFAULTS = {
-  engine: 'chromegtts',
-  voice: DEFAULT_GOOGLE_TTS_VOICE,
-  pitch: 50,
-  googlePitch: DEFAULT_GOOGLE_TTS_VALUE,
-  googleSpeed: DEFAULT_GOOGLE_TTS_VALUE,
-};
-
-function formatGoogleSpeedLabel(engineSpeed) {
-  // Chrome's local Google TTS model treats this parameter like a duration
-  // multiplier, so larger raw values sound slower. Keep the raw saved value and
-  // rover payload unchanged, but show the reciprocal so the dropdown reads like
-  // a normal user-facing speed control where larger means faster.
-  return (1 / engineSpeed).toFixed(2);
-}
-
-function resolveTtsSettings(settings) {
-  return {
-    engine: settings?.engine || TTS_SETTINGS_DEFAULTS.engine,
-    voice: settings?.voice || TTS_SETTINGS_DEFAULTS.voice,
-    pitch: Number.isFinite(settings?.pitch) ? settings.pitch : TTS_SETTINGS_DEFAULTS.pitch,
-    googlePitch: Number.isFinite(settings?.googlePitch)
-      ? settings.googlePitch
-      : TTS_SETTINGS_DEFAULTS.googlePitch,
-    googleSpeed: Number.isFinite(settings?.googleSpeed)
-      ? settings.googleSpeed
-      : TTS_SETTINGS_DEFAULTS.googleSpeed,
-  };
-}
 
 function useChatComposerSessionState(allowSpectatorInput) {
   const role = useSessionSelector((state) => state.session?.role || null);
@@ -68,7 +31,7 @@ function useChatComposerSessionState(allowSpectatorInput) {
 
   return {
     canChat: role !== 'spectator' || allowSpectatorInput,
-    ttsSupported: Boolean(rover?.audio?.ttsEnabled || ptzTtsSupported),
+    ttsSupported: Boolean(rover?.media?.tts?.enabled || ptzTtsSupported),
   };
 }
 
@@ -80,7 +43,7 @@ function ChatMessageList({ fillHeight = false }) {
   const listClass = fillHeight ? 'flex-1 min-h-0 overflow-y-auto' : 'h-48 overflow-y-auto';
 
   useEffect(() => {
-    if (!listRef.current) return;
+    if (!listRef.current || listRef.current.closest('[inert]')) return;
 
     // Keep the transcript pinned to the newest activity. This effect intentionally
     // lives with the timeline subscriber, because scrolling the message list is the
@@ -104,124 +67,64 @@ function ChatMessageList({ fillHeight = false }) {
 
 const MemoizedNicknameForm = memo(NicknameForm);
 
-function TtsControls({
-  ttsSupported,
-  speak,
-  onSpeakChange,
-  engine,
-  voice,
-  pitch,
-  googlePitch,
-  googleSpeed,
-  saveTtsSettings,
-}) {
-  if (!ttsSupported) return null;
-
-  // Native selects include generous built-in padding and try to preserve the
-  // width of their longest option. Removing horizontal padding and forcing
-  // min-w-0 lets the row stay intact while keeping labels readable.
-  const compactSelectClass = 'field-input min-w-0 max-w-full px-0 text-xs';
-
+function SpeechSettings({ catalog, provider, options, selectProvider, setOption }) {
   return (
-    <div className="chat-composer-tts">
-      <label className="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-xs text-slate-300">
-        <input
-          type="checkbox"
-          checked={speak}
-          onChange={(event) => onSpeakChange(event.target.checked)}
-          className="accent-cyan-500"
-        />
-        <span>Speak</span>
-      </label>
-      <select
-        value={engine}
-        onChange={(event) => {
-          const next = event.target.value;
-          const nextVoice =
-            next === 'chromegtts' && !CHROME_TTS_VOICES.includes(voice)
-              ? DEFAULT_GOOGLE_TTS_VOICE
-              : next === 'flite' && !FLITE_VOICES.includes(voice)
-                ? 'rms'
-                : voice;
-          saveTtsSettings((current) => ({ ...(current || {}), engine: next, voice: nextVoice }));
-        }}
-        className={`${compactSelectClass} w-22 shrink`}
-      >
-        <option value="flite">flite</option>
-        <option value="espeak">espeak</option>
-        <option value="chromegtts">Google speech</option>
-      </select>
-      {engine === 'flite' || engine === 'chromegtts' ? (
-        <>
-          <select
-            value={voice}
-            onChange={(event) => {
-              const next = event.target.value;
-              saveTtsSettings((current) => ({ ...(current || {}), voice: next }));
-            }}
-            className={`${compactSelectClass} w-13 shrink`}
-          >
-            {(engine === 'chromegtts' ? CHROME_TTS_VOICES : FLITE_VOICES).map((v) => (
-              <option key={v} value={v}>
-                {v}
-              </option>
-            ))}
-          </select>
-          {engine === 'chromegtts' && (
-            <>
-              <select
-                value={googlePitch}
-                onChange={(event) => {
-                  const next = Number(event.target.value);
-                  saveTtsSettings((current) => ({ ...(current || {}), googlePitch: next }));
-                }}
-                className={`${compactSelectClass} w-20 shrink`}
-              >
-                {GOOGLE_TTS_VALUES.map((value) => (
-                  <option key={`pitch-${value}`} value={value}>
-                    pitch {value.toFixed(2)}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={googleSpeed}
-                onChange={(event) => {
-                  const next = Number(event.target.value);
-                  saveTtsSettings((current) => ({ ...(current || {}), googleSpeed: next }));
-                }}
-                className={`${compactSelectClass} w-20 shrink`}
-              >
-                {GOOGLE_TTS_VALUES.map((value) => (
-                  <option key={`speed-${value}`} value={value}>
-                    speed {formatGoogleSpeedLabel(value)}
-                  </option>
-                ))}
-              </select>
-            </>
-          )}
-        </>
-      ) : (
-        <select
-          value={pitch}
-          onChange={(event) => {
-            const next = Number(event.target.value);
-            saveTtsSettings((current) => ({ ...(current || {}), pitch: next }));
-          }}
-          className={`${compactSelectClass} w-18 shrink`}
-        >
-          {ESPEAK_PITCHES.map((p) => (
-            <option key={p} value={p}>
-              pitch {p}
-            </option>
-          ))}
+    <div className="chat-speech-settings">
+      <label>
+        Engine
+        <select className="field-input" value={provider.id} onChange={(event) => selectProvider(event.target.value)}>
+          {catalog.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
         </select>
-      )}
+      </label>
+      {provider.options?.map((definition) => {
+        const field = { ...definition, ...definition.byVoice?.[options.voice] };
+        if (field.hidden) return null;
+        const value = options[field.id];
+        let control;
+        if (field.type === 'boolean') {
+          control = <input type="checkbox" checked={value === true}
+            onChange={(event) => setOption(field.id, event.target.checked)} />;
+        } else if (field.type === 'number') {
+          control = <input key={`${field.min}:${field.max}`} className="field-input" type="number"
+            min={field.min} max={field.max} step={field.step} defaultValue={value ?? ''}
+            placeholder={field.default == null ? 'Voice default' : String(field.default)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') event.currentTarget.blur();
+            }}
+            onBlur={(event) => {
+              const input = event.currentTarget;
+              const number = input.valueAsNumber;
+              const next = Number.isFinite(number)
+                ? Math.min(field.max, Math.max(field.min, number))
+                : field.default;
+              input.value = next ?? '';
+              if (next !== value) setOption(field.id, next);
+            }} />;
+        } else {
+          const selected = field.values?.includes(value) ? value : field.default;
+          control = <select className="field-input" value={selected}
+            onChange={(event) => setOption(field.id, event.target.value)}>
+            {field.values?.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
+          </select>;
+        }
+        return (
+          <label key={`${provider.id}:${field.id}`}
+            className={field.type === 'boolean' ? 'chat-speech-toggle' : undefined} title={field.help}>
+            {field.label}
+            {control}
+          </label>
+        );
+      })}
     </div>
   );
 }
 
 function ChatComposer({
-  allowSpectatorInput = false,
+  canChat,
+  speechPayload,
+  interruptOwn,
+  setInterruptOwn,
+  onOpenSpeechSettings,
   hideSpectatorNotice = false,
   inputTarget = 'panel',
 }) {
@@ -233,37 +136,11 @@ function ChatComposer({
     blurChat,
     setTypingActive,
   } = useChatActions();
-  const { canChat, ttsSupported } = useChatComposerSessionState(allowSpectatorInput);
-  const {
-    value: ttsSettings,
-    save: saveTtsSettings,
-  } = useSettingsNamespace('tts', TTS_SETTINGS_DEFAULTS);
-  const {
-    engine,
-    voice,
-    pitch,
-    googlePitch,
-    googleSpeed,
-  } = resolveTtsSettings(ttsSettings);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [speak, setSpeak] = useState(true);
   const { navigateHistory, resetHistoryNavigation } = useChatMessageHistoryNavigation();
-  const effectiveSpeak = ttsSupported && speak;
-  const ttsPayload = useMemo(() => {
-    if (!effectiveSpeak) return null;
-
-    // The payload is derived during render from the current settings instead of
-    // mirrored into local state. That removes an effect-driven state sync path and
-    // keeps the composer render count tied to real user/settings changes.
-    if (engine === 'espeak') {
-      return { speak: true, engine, pitch };
-    }
-    if (engine === 'chromegtts') {
-      return { speak: true, engine, voice, pitch: googlePitch, speed: googleSpeed };
-    }
-    return { speak: true, engine, voice };
-  }, [effectiveSpeak, engine, googlePitch, googleSpeed, pitch, voice]);
+  const ttsPayload = speak ? speechPayload : null;
 
   async function handleSend(event) {
     event.preventDefault();
@@ -345,17 +222,21 @@ function ChatComposer({
       >
         {sending ? '...' : 'Send'}
       </button>
-      <TtsControls
-        ttsSupported={ttsSupported}
-        speak={effectiveSpeak}
-        onSpeakChange={setSpeak}
-        engine={engine}
-        voice={voice}
-        pitch={pitch}
-        googlePitch={googlePitch}
-        googleSpeed={googleSpeed}
-        saveTtsSettings={saveTtsSettings}
-      />
+      {speechPayload && (
+        <div className="chat-composer-tts">
+          <label className="flex items-center gap-1 text-xs text-slate-300">
+            <input type="checkbox" checked={speak} onChange={(event) => setSpeak(event.target.checked)} />
+            Speak
+          </label>
+          <label className="flex items-center gap-1 text-xs text-slate-300">
+            <input type="checkbox" checked={interruptOwn} onChange={(event) => setInterruptOwn(event.target.checked)} />
+            Interrupt own speech
+          </label>
+          <button type="button" className="button-dark text-xs" onClick={onOpenSpeechSettings}>
+            TTS settings
+          </button>
+        </div>
+      )}
     </form>
   );
 }
@@ -372,23 +253,50 @@ export default function ChatPanel({
   minimal = false,
   inputTarget = 'panel',
 }) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { canChat, ttsSupported } = useChatComposerSessionState(allowSpectatorInput);
+  const speech = useChatSpeechSettings();
   const effectiveHideInput = minimal || hideInput;
+  const showSettings = settingsOpen && !effectiveHideInput && ttsSupported && Boolean(speech.payload);
   const effectiveTitle = minimal ? '' : title;
 
   return (
+    // The chat panel's own CardFrame is left untouched; speech settings render as a nested card inside it.
     <CardFrame
       title={effectiveTitle}
       hideHeader={minimal || !effectiveTitle}
       fillHeight={fillHeight}
-      bodyClassName="space-y-0.5 text-base"
+      bodyClassName="relative text-base"
     >
-      <MemoizedChatMessageList fillHeight={fillHeight} />
-      {!effectiveHideInput && (
-        <MemoizedChatComposer
-          allowSpectatorInput={allowSpectatorInput}
-          hideSpectatorNotice={hideSpectatorNotice}
-          inputTarget={inputTarget}
-        />
+      <div
+        className={`space-y-0.5 ${fillHeight ? 'flex min-h-0 flex-1 flex-col' : ''}`}
+      >
+        <MemoizedChatMessageList fillHeight={fillHeight} />
+        {!effectiveHideInput && (
+          <MemoizedChatComposer
+            canChat={canChat}
+            hideSpectatorNotice={hideSpectatorNotice}
+            inputTarget={inputTarget}
+            speechPayload={ttsSupported ? speech.payload : null}
+            interruptOwn={speech.interruptOwn}
+            setInterruptOwn={speech.setInterruptOwn}
+            onOpenSpeechSettings={() => setSettingsOpen(true)}
+          />
+        )}
+      </div>
+      {showSettings && (
+        <CardFrame
+          title="Speech settings"
+          className="chat-speech-card"
+          bodyClassName="chat-speech-card-body"
+          actions={
+            <button type="button" className="button-dark text-xs" onClick={() => setSettingsOpen(false)}>
+              Close
+            </button>
+          }
+        >
+          <SpeechSettings {...speech} />
+        </CardFrame>
       )}
     </CardFrame>
   );

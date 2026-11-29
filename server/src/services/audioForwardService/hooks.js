@@ -58,12 +58,11 @@ function registerAudioForwardHooks(deps) {
       return;
     }
     if (action === 'upsert' && isServiceEnabled() && !workers.has(roverId)) {
-      // A rover coming online should not create ffmpeg publishers by itself.
-      // The audio worker is intentionally lazy because uploads, mic forwarding,
-      // and automatic sounds are the moments that actually need a media pipe;
-      // keeping idle ffmpeg children around made restarts depend on processes
-      // that may never have been used by an operator.
-      setState(roverId, { state: 'offline', source: 'none', error: null, startedAt: null });
+      // Keep the rover's forwarded-audio path published while idle. The rover
+      // listener is intentionally persistent; waiting for the first upload or
+      // microphone packet makes its RTSP connection race the publisher.
+      ensureWorker(roverId);
+      startSilenceWriter(roverId);
     }
   });
 
