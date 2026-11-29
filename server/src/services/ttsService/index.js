@@ -3,6 +3,7 @@
 // Scope: Providers only synthesize; this service decides how their streams are used.
 const { spawn } = require('child_process');
 const { createPcmDecoder } = require('./pcm');
+const { wavHeader } = require('./pcmWorker');
 const logger = require('../../globals/logger').child('ttsService');
 const roverManager = require('../roverManager');
 const { managerEvents } = roverManager;
@@ -63,12 +64,16 @@ function ensurePublisher(roverId) {
   const url = `rtsp://127.0.0.1:8554${new URL(media.streamUrl).pathname}`;
   const publisher = spawn('ffmpeg', [
     '-nostdin', '-hide_banner', '-loglevel', 'warning',
-    '-f', 's16le', '-ar', '16000', '-ac', '1', '-probesize', '32', '-analyzeduration', '1',
+    // The raw PCM demuxer batches 64 ms at this rate. A streaming WAV header
+    // lets the WAV demuxer read one Opus frame at a time.
+    '-f', 'wav', '-ignore_length', '1', '-max_size', String(FRAME_BYTES),
+    '-probesize', '32', '-analyzeduration', '1',
     '-i', 'pipe:0', '-c:a', 'libopus', '-b:a', '24000', '-application', 'lowdelay',
     '-frame_duration', '10', '-compression_level', '0', '-flush_packets', '1',
     '-muxdelay', '0', '-f', 'rtsp', '-rtsp_transport', 'tcp', url,
   ], { stdio: ['pipe', 'ignore', 'pipe'] });
   monitor(publisher, roverId, 'RTSP publisher');
+  publisher.stdin.write(wavHeader(16000));
   const worker = { publisher, speech: null, queue: [] };
   active.set(roverId, worker);
   // Catch up after late callbacks. Cap catch-up so a long stall cannot queue

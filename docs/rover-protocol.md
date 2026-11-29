@@ -567,7 +567,7 @@ Management carries these host stats, daemon notices, profile/config changes, log
 
 The default RTSP port is 8554. Video publishes at `/<name>`, microphone audio at `/<name>-audio`, and forwarded audio is read from `/<name>-fwd`.
 
-For server-generated speech, advertise `media.tts.enabled: true` and the rover's RTSP read URL in `media.tts.streamUrl`, normally `rtsp://<server>:8554/<name>-tts`. Read and play the Opus audio track. The server supports RTSP/TCP on port 8554 by default and RTP/RTCP over UDP on server ports 8000 and 8001.
+For server-generated speech, advertise `media.tts.enabled: true` and the rover's RTSP read URL in `media.tts.streamUrl`, normally `rtsp://<server>:8554/<name>-tts`. Read and play the Opus audio track. RTSP control uses TCP port 8554 by default. Audio can use interleaved TCP or RTP/RTCP over UDP on server ports 8000 and 8001.
 
 Keep the subscription open through idle silence and retry if the stream is unavailable or disconnects. Aim for live playback with a small buffer. If playback has fallen behind, use the receiver's normal buffering or reconnection controls to return to live audio. Apply `ttsGain` independently of forwarded audio and horn playback.
 
