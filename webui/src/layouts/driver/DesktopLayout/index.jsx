@@ -50,11 +50,11 @@ function LeftColumnTabs() {
 function CommunityColumn() {
   return (
     <div className="flex flex-col gap-y-2">
-      {/* A fixed initial chat height keeps the composer usable in a narrow column. The sidebar
-          itself scrolls, so every rover/site panel below remains reachable on a 720p display. */}
-      <div className="h-96 min-h-56">
-        <ChatPanel fillHeight />
-      </div>
+      {/* The chat card sizes itself (`defaultHeight`, persisted resize); no fixed-height
+          wrapper reserves a slot, so cards below reflow as it grows/shrinks. `minHeight`
+          keeps the composer usable in a narrow column; the sidebar scrolls so every
+          rover/site panel below remains reachable on a 720p display. */}
+      <ChatPanel fillHeight defaultHeight={384} resizable />
       <ReplaySourcesPanel panelId="newdrive-replay-sources" />
       <RoverQueuesPanel title="Rovers" />
       <LinkButtonsPanel fillHeight={false} />

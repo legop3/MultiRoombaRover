@@ -252,6 +252,8 @@ export default function ChatPanel({
   title = 'Chat and speech',
   minimal = false,
   inputTarget = 'panel',
+  defaultHeight = null,
+  resizable = false,
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { canChat, ttsSupported } = useChatComposerSessionState(allowSpectatorInput);
@@ -267,6 +269,10 @@ export default function ChatPanel({
       hideHeader={minimal || !effectiveTitle}
       fillHeight={fillHeight}
       bodyClassName="relative text-base"
+      resizable={resizable ? { bottom: true } : false}
+      resizableKey={resizable ? 'chat' : null}
+      minHeight={120}
+      defaultHeight={defaultHeight}
     >
       <div
         className={`space-y-0.5 ${fillHeight ? 'flex min-h-0 flex-1 flex-col' : ''}`}

@@ -92,3 +92,23 @@ body::-webkit-scrollbar,
   }
 
 }
+
+/* re-resizable handles are invisible by default; always show a small grip on
+   every enabled resize edge/corner so draggability is discoverable. */
+.cardframe-resize-grip {
+  z-index: 1;
+}
+.cardframe-resize-grip::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--color-neutral-400, #a3a3a3);
+  box-shadow: 0 0 0 1px var(--color-neutral-900, #171717);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+/* re-resizable injects the matching inline `cursor` per edge/corner. */
