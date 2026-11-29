@@ -109,6 +109,10 @@ async function* streamAudio({ text, options = {} }, target, abort) {
 
 module.exports = {
   id: 'pockettts', label: 'Pocket TTS', aliases: ['pockettts', 'pocket-tts'],
+  calibrationGainDb: -6.8,
+  voiceCalibrationGainDb: {
+    charles: -5.5,
+  },
   options: [{ id: 'voice', label: 'Voice', type: 'select', values: voices, default: voices[0] }],
   warm,
   dispose,

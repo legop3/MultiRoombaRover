@@ -41,6 +41,13 @@ module.exports = {
   id: 'opensapi4',
   label: 'SAPI 4 classic voices',
   aliases: ['opensapi4', 'sapi4'],
+  calibrationGainDb: -4.3,
+  voiceCalibrationGainDb: {
+    Mary: -6.2,
+    'Mary (for Telephone)': -6.1,
+    'Female Whisper': 3.9,
+    'RoboSoft One': -2.4,
+  },
   options: [
     { id: 'voice', label: 'Voice', type: 'select', values: voices, default: defaultVoice },
     { id: 'speed', label: 'Speaking rate (WPM)', type: 'number', step: 1, default: null,

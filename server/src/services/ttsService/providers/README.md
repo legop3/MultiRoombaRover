@@ -61,6 +61,27 @@ complete render, generate it first and feed the result through the same output
 interface. Keep any temporary audio private to the job and clean it up on
 completion, cancellation, or failure.
 
+## Calibrate loudness
+
+Measure unscaled speech after the shared decoder converts it to mono 16 kHz
+PCM. Use the default synthesis settings and several phrases with ordinary
+speech, a question, and an exclamation. Check the default voice and
+representative alternate voices, using text in each voice's language.
+
+Use integrated loudness (LUFS-I) over the combined phrases and the highest
+sample peak across the individual phrases. FFmpeg's `ebur128=peak=sample` filter
+can report both. The reference is **−23 LUFS-I**, with measured sample peaks at
+or below **−3 dBFS**. Set `calibrationGainDb` in the provider module to the
+smaller of the gain needed to reach the target and the gain allowed by the
+peak ceiling. If a measured alternate voice needs a substantially different
+adjustment, set its absolute gain in `voiceCalibrationGainDb` using the voice's
+catalog value as the key. The reference applies to server PCM before speaker
+volume. Peak-limited voices may measure below the reference.
+
+Recheck the adjusted output whenever the engine or default voice changes.
+Apply only a fixed gain as samples arrive. Keep destination volume controls
+separate and avoid buffering audio to estimate live loudness.
+
 ## Install and check
 
 Put an `install.sh` in the provider directory. The Docker build discovers these

@@ -34,6 +34,10 @@ module.exports = {
   id: 'dectalk',
   label: 'DECtalk',
   aliases: ['dectalk', 'say'],
+  calibrationGainDb: -6.3,
+  voiceCalibrationGainDb: {
+    Kit: -8.1,
+  },
   options: [
     { id: 'voice', label: 'Voice', type: 'select', values: voices.map((voice) => voice.name), default: defaultVoice },
     { id: 'format', label: 'Preset', type: 'select', values: presets.map((preset) => preset.label), default: presets[0].label },

@@ -16,6 +16,7 @@ const variants = readChoices('variants');
 
 module.exports = {
   id: 'espeak', label: 'eSpeak', aliases: ['espeak', 'e'],
+  calibrationGainDb: -2.6,
   options: [
     { id: 'voice', label: 'Voice', type: 'select', values: voices, default: engineDefault },
     { id: 'variant', label: 'Voice variant', type: 'select', values: variants, default: engineDefault },

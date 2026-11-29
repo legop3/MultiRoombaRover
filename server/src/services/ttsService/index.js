@@ -36,10 +36,21 @@ function monitor(proc, roverId, stage) {
   });
 }
 
-function stopSpeech(worker) {
+function finishSpeech(worker, roverId, outcome) {
   const speech = worker.speech;
-  worker.speech = null;
   if (!speech) return;
+  worker.speech = null;
+  logger.info('TTS speech forwarded', {
+    roverId, provider: speech.provider, socketId: speech.socketId, outcome, error: speech.error,
+    providerFirstMs: speech.providerFirstMs, decoderFirstMs: speech.decoderFirstMs,
+    firstAudioMs: speech.firstAudioMs, audioMs: Math.round(speech.bytes / 32),
+  });
+}
+
+function stopSpeech(worker, roverId, outcome) {
+  const speech = worker.speech;
+  if (!speech) return;
+  finishSpeech(worker, roverId, outcome);
   speech.stop();
 }
 
@@ -81,12 +92,7 @@ function ensurePublisher(roverId) {
             speech.bytes += frame.length;
           }
           if (output.readableEnded || output.destroyed) {
-            logger.info('TTS speech forwarded', {
-              roverId, provider: speech.provider, providerFirstMs: speech.providerFirstMs,
-              decoderFirstMs: speech.decoderFirstMs, firstAudioMs: speech.firstAudioMs,
-              audioMs: Math.round(speech.bytes / 32),
-            });
-            worker.speech = null;
+            finishSpeech(worker, roverId, speech.error ? 'failed' : 'completed');
           }
         }
       }
@@ -97,7 +103,7 @@ function ensurePublisher(roverId) {
   }, 10);
   publisher.on('close', () => {
     clearInterval(timer);
-    stopSpeech(worker);
+    stopSpeech(worker, roverId, 'publisher-closed');
     if (active.get(roverId) !== worker) return;
     active.delete(roverId);
     setTimeout(() => {
@@ -125,7 +131,7 @@ managerEvents.on('rover', ({ roverId, action }) => {
 
 function getProvider(engine) {
   const value = String(engine || '').toLowerCase();
-  return providerDefinitions.find((provider) => provider.aliases.includes(value)) || providers.get('chromegtts');
+  return providerDefinitions.find((provider) => provider.aliases.includes(value)) || providers.get('piper');
 }
 
 function getCapabilities() {
@@ -140,14 +146,46 @@ function createSpeechStream(payload, targetId, workerTarget = targetId) {
   if (source) monitor(source, targetId, provider.id);
   // Keep decoded PCM on a separate stream. Child stdout can resume
   // automatically when the provider exits, even during paced playback.
+  const voiceGains = provider.voiceCalibrationGainDb;
+  const voice = payload.options?.voice;
+  const gainDb = voiceGains && Object.hasOwn(voiceGains, voice)
+    ? voiceGains[voice]
+    : provider.calibrationGainDb;
   const output = createPcmDecoder(() => {
     speech.decoderFirstMs ??= Math.round(performance.now() - requestedAt);
-  });
+  }, recordFailure, gainDb);
   const speech = { output, provider: provider.id, requestedAt, bytes: 0 };
+
+  function recordFailure(error) {
+    speech.error ??= error.message;
+    logger.warn('TTS synthesis or decode failed', { targetId, provider: provider.id, error: error.message });
+  }
+
+  function endInput(error) {
+    if (output.destroyed || output.writableEnded) return;
+    if (error) recordFailure(error);
+    // Finish decoding data already written to the transform and leave its
+    // readable buffer intact so the playback queue can drain it in order.
+    input.unpipe(output);
+    output.end();
+  }
+
   input.once('data', () => { speech.providerFirstMs = Math.round(performance.now() - requestedAt); });
-  input.on('error', (err) => output.destroy(err));
-  output.on('error', (err) => {
-    logger.warn('TTS decode failed', { targetId, provider: provider.id, error: err.message });
+  input.on('error', endInput);
+  if (source) {
+    source.once('error', endInput);
+    // Child close follows stdout EOF and carries the synthesis exit status.
+    source.once('close', (code, signal) => {
+      endInput(code === 0 ? undefined : new Error(`Provider exited (${signal || code})`));
+    });
+  } else {
+    input.once('end', () => endInput());
+    input.once('close', () => {
+      if (!input.readableEnded) endInput(new Error('Provider stream closed before EOF'));
+    });
+  }
+  output.on('error', (error) => {
+    recordFailure(error);
     speech.finished = true;
   });
   output.on('finish', () => { speech.finished = true; });
@@ -155,7 +193,7 @@ function createSpeechStream(payload, targetId, workerTarget = targetId) {
     input.destroy();
     source?.kill();
   });
-  input.pipe(output);
+  input.pipe(output, { end: false });
   speech.stop = () => output.destroy();
   return speech;
 }
@@ -167,7 +205,7 @@ function startNextSpeech(roverId, worker) {
     worker.speech.socketId = socketId;
     issueCommand(roverId, { type: 'tts', tts: { ...payload, serverGenerated: true, speak: true } });
   } catch (err) {
-    stopSpeech(worker);
+    stopSpeech(worker, roverId, 'start-failed');
     logger.warn('Rover speech could not start', { roverId, error: err.message });
   }
 }
@@ -179,7 +217,9 @@ function speakToRover(roverId, rawPayload, { socketId = null, interruptOwn = tru
   const { text, engine, options } = rawPayload;
   worker.queue.push({ payload: { text, engine: getProvider(engine).id, options }, socketId });
   // Replacing active speech never changes the position of queued messages.
-  if (socketId && interruptOwn && worker.speech?.socketId === socketId) stopSpeech(worker);
+  if (socketId && interruptOwn && worker.speech?.socketId === socketId) {
+    stopSpeech(worker, roverId, 'sender-interrupted');
+  }
 }
 
 function warmProviders(target) {

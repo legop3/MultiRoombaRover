@@ -4,7 +4,8 @@ const OUTPUT_RATE = 16000;
 
 // The built-in providers output mono PCM16 WAV. Consume the data chunk to
 // EOF because synthesis pipes cannot update their declared WAV lengths.
-function createPcmDecoder(onAudio) {
+function createPcmDecoder(onAudio, onTruncated = null, gainDb = 0) {
+  const gain = 10 ** (gainDb / 20);
   let pending = Buffer.alloc(0);
   let remaining = 0;
   let state = 'riff';
@@ -13,6 +14,12 @@ function createPcmDecoder(onAudio) {
   let sum = 0;
 
   function emitAudio(callback, output) {
+    if (gain !== 1) {
+      for (let offset = 0; offset < output.length; offset += 2) {
+        const sample = Math.round(output.readInt16LE(offset) * gain);
+        output.writeInt16LE(Math.max(-32768, Math.min(32767, sample)), offset);
+      }
+    }
     if (output.length) onAudio();
     callback(null, output);
   }
@@ -58,7 +65,7 @@ function createPcmDecoder(onAudio) {
       const aligned = pending.length & ~1;
       const samples = pending.subarray(0, aligned);
       pending = pending.subarray(aligned);
-      if (sampleRate === OUTPUT_RATE) return emitAudio(callback, samples);
+      if (sampleRate === OUTPUT_RATE) return emitAudio(callback, gain === 1 ? samples : Buffer.from(samples));
 
       // Average each output interval over the input samples it overlaps.
       // Preserve the fractional interval across arbitrary pipe chunk boundaries.
@@ -83,7 +90,13 @@ function createPcmDecoder(onAudio) {
       emitAudio(callback, output.subarray(0, offset));
     },
     flush(callback) {
-      if (state !== 'samples' || pending.length) return callback(new Error('Incomplete TTS WAV stream'));
+      if (state !== 'samples' || pending.length) {
+        const error = new Error('Incomplete TTS WAV stream');
+        // An odd trailing byte cannot form a sample, but earlier samples
+        // remain playable. Report the truncation without destroying them.
+        if (state !== 'samples' || !onTruncated) return callback(error);
+        onTruncated(error);
+      }
       callback();
     },
   });

@@ -28,6 +28,10 @@ module.exports = {
   id: 'opentv',
   label: 'OpenTV (TruVoice)',
   aliases: ['opentv', 'truvoice'],
+  calibrationGainDb: 2,
+  voiceCalibrationGainDb: {
+    'Pedro (es)': 0.1,
+  },
   options: [
     { id: 'voice', label: 'Voice', type: 'select', values: voices, default: defaultVoice },
     { id: 'rate', label: 'Speaking rate (WPM)', type: 'number', min: 46, max: 400, step: 1, default: null },

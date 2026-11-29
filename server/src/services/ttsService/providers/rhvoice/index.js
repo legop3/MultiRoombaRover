@@ -12,6 +12,10 @@ const defaultVoice = voices.find((voice) => voice === 'Alan') || voices[0] || 'A
 
 module.exports = {
   id: 'rhvoice', label: 'RHVoice', aliases: ['rhvoice'],
+  calibrationGainDb: -0.8,
+  voiceCalibrationGainDb: {
+    Aleksandr: -3.5,
+  },
   options: [
     { id: 'voice', label: 'Voice', type: 'select', values: voices, default: defaultVoice },
     { id: 'rate', label: 'Speaking rate multiplier', type: 'number', min: 0.5, max: 2, step: 0.05, default: 1 },

@@ -1,7 +1,7 @@
 import { useSessionSelector } from '../context/SessionContext.jsx';
 import { useSettingsNamespace } from '../settings/index.js';
 
-const defaults = { engine: 'chromegtts' };
+const defaults = { engine: 'piper' };
 const emptyCatalog = [];
 
 export default function useChatSpeechSettings() {
