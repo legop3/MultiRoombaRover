@@ -14,7 +14,20 @@ ID, and an `options` array. The browser renders these fields from the catalog.
 - A choice field uses `{ id, label, type: 'select', values, default }`, where
   `values` contains strings.
 - A numeric field uses `{ id, label, type: 'number', min, max, step, default }`.
+  Use `default: null` when an empty input should keep the selected voice's
+  native setting.
+- A toggle uses `{ id, label, type: 'boolean', default }`.
+- Fields can add `help` for a short explanation. Use `byVoice` to override a
+  field's bounds or choices by voice. Set `hidden: true` for voices that do
+  not support the field.
+  The adapter must also handle a saved setting from a different voice.
 - An engine with no configurable fields can use `options: []`.
+
+Expose all working speech options supported by the engine and voices installed
+in the server image. Verify that each advertised control works through the
+provider's audio stream, including any voice-specific restrictions. Use the
+engine's existing defaults so new controls preserve playback for existing
+settings. Engine diagnostics and filesystem operations belong in the adapter.
 
 Implement `createStream({ text, options })` to return a Node subprocess with
 piped stdout and stderr. Write audio to stdout and diagnostics to stderr. For an

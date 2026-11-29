@@ -76,18 +76,42 @@ function SpeechSettings({ catalog, provider, options, selectProvider, setOption 
           {catalog.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
         </select>
       </label>
-      {provider.options?.map((field) => {
-        const values = field.type === 'number'
-          ? Array.from({ length: Math.floor((field.max - field.min) / field.step) + 1 },
-            (_, index) => Number((field.min + index * field.step).toFixed(2)))
-          : field.values;
+      {provider.options?.map((definition) => {
+        const field = { ...definition, ...definition.byVoice?.[options.voice] };
+        if (field.hidden) return null;
+        const value = options[field.id];
+        let control;
+        if (field.type === 'boolean') {
+          control = <input type="checkbox" checked={value === true}
+            onChange={(event) => setOption(field.id, event.target.checked)} />;
+        } else if (field.type === 'number') {
+          control = <input key={`${field.min}:${field.max}`} className="field-input" type="number"
+            min={field.min} max={field.max} step={field.step} defaultValue={value ?? ''}
+            placeholder={field.default == null ? 'Voice default' : String(field.default)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') event.currentTarget.blur();
+            }}
+            onBlur={(event) => {
+              const input = event.currentTarget;
+              const number = input.valueAsNumber;
+              const next = Number.isFinite(number)
+                ? Math.min(field.max, Math.max(field.min, number))
+                : field.default;
+              input.value = next ?? '';
+              if (next !== value) setOption(field.id, next);
+            }} />;
+        } else {
+          const selected = field.values?.includes(value) ? value : field.default;
+          control = <select className="field-input" value={selected}
+            onChange={(event) => setOption(field.id, event.target.value)}>
+            {field.values?.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
+          </select>;
+        }
         return (
-          <label key={field.id}>
+          <label key={`${provider.id}:${field.id}`}
+            className={field.type === 'boolean' ? 'chat-speech-toggle' : undefined} title={field.help}>
             {field.label}
-            <select className="field-input" value={options[field.id]}
-              onChange={(event) => setOption(field.id, field.type === 'number' ? Number(event.target.value) : event.target.value)}>
-              {values?.map((value) => <option key={value} value={value}>{value}</option>)}
-            </select>
+            {control}
           </label>
         );
       })}
@@ -264,6 +288,7 @@ export default function ChatPanel({
         <CardFrame
           title="Speech settings"
           className="chat-speech-card"
+          bodyClassName="chat-speech-card-body"
           actions={
             <button type="button" className="button-dark text-xs" onClick={() => setSettingsOpen(false)}>
               Close

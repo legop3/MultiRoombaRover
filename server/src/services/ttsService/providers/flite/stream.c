@@ -1,9 +1,12 @@
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <flite/flite.h>
 
 cst_voice *register_cmu_us_kal(const char *dir);
+cst_voice *register_cmu_us_kal16(const char *dir);
+cst_voice *register_cmu_us_awb(const char *dir);
 cst_voice *register_cmu_us_rms(const char *dir);
 cst_voice *register_cmu_us_slt(const char *dir);
 
@@ -45,12 +48,16 @@ failed:
 
 int main(int argc, char **argv)
 {
-    if (argc != 3)
+    if (argc != 3 && argc != 6)
         return 1;
     flite_init();
     cst_voice *voice = NULL;
     if (!strcmp(argv[1], "kal"))
         voice = register_cmu_us_kal(NULL);
+    else if (!strcmp(argv[1], "kal16"))
+        voice = register_cmu_us_kal16(NULL);
+    else if (!strcmp(argv[1], "awb"))
+        voice = register_cmu_us_awb(NULL);
     else if (!strcmp(argv[1], "rms"))
         voice = register_cmu_us_rms(NULL);
     else if (!strcmp(argv[1], "slt"))
@@ -58,6 +65,13 @@ int main(int argc, char **argv)
     if (!voice) {
         fprintf(stderr, "Unknown Flite voice: %s\n", argv[1]);
         return 1;
+    }
+    if (argc == 6) {
+        feat_set_float(voice->features, "duration_stretch", atof(argv[3]));
+        if (*argv[4])
+            feat_set_float(voice->features, "int_f0_target_mean", atof(argv[4]));
+        if (*argv[5])
+            feat_set_float(voice->features, "int_f0_target_stddev", atof(argv[5]));
     }
     struct output out = {0};
     cst_audio_streaming_info *info = new_audio_streaming_info();
