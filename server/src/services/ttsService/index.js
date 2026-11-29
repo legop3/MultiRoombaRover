@@ -13,6 +13,7 @@ const providerDefinitions = [
   require('./providers/flite'),
   require('./providers/opentv'),
   require('./providers/opensapi4'),
+  require('./providers/dectalk'),
 ];
 const providers = new Map(providerDefinitions.map((provider) => [provider.id, provider]));
 const active = new Map();
