@@ -1,7 +1,7 @@
 // Chat Message Row
 // Purpose: Defines the Chat Message Row module and the local helpers/components used in this file.
 // Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { FaDiscord } from 'react-icons/fa';
 import Linkify from 'linkify-react';
 import { useSessionSelector } from '../../context/SessionContext.jsx';
@@ -13,6 +13,14 @@ const LINK_OPTIONS = {
   rel: 'noopener noreferrer',
   className: 'text-sky-300 underline break-all',
 };
+
+// Keep unreasonably long rows clipped to 4 lines until expanded. Clipping is
+// purely visual: the full text stays in the DOM. `lh` ties the cap to the row's
+// line-height so it tracks `leading-tight` without hard-coding font metrics;
+// `max-height` + `overflow-hidden` (not `line-clamp`) keeps `scrollHeight`
+// reliable for the overflow check below. The `4` must stay a literal for
+// Tailwind to emit `max-h-[4lh]`.
+const CLIP_CLASS = 'max-h-[4lh] overflow-hidden';
 
 function roleColors(role) {
   switch (role) {
@@ -175,6 +183,11 @@ export default function ChatMessageRow({ message, variant = 'message' }) {
   const role = useSessionSelector((state) => state.session?.role || null);
   const isSpectator = role === 'spectator';
   const [open, setOpen] = useState(false);
+  // Message truncation is separate from tool expansion: `expanded` reveals a
+  // visually clipped long message; `open` reveals tool-call details.
+  const [expanded, setExpanded] = useState(false);
+  const [overflowing, setOverflowing] = useState(false);
+  const textRef = useRef(null);
   // Typing payloads are transient presence events, not persisted chat messages.
   // Treating them as a row variant prevents tool expansion and message-specific
   // controls from appearing if a future typing payload happens to carry fields
@@ -189,6 +202,22 @@ export default function ChatMessageRow({ message, variant = 'message' }) {
   const isOpen = hasToolCalls && (isSpectator || open);
   const hasText = Boolean(String(message?.text || '').trim());
   const rowText = isTyping ? 'typing...' : message.text;
+  // Clip whenever collapsed, not only once overflow is known: a constrained
+  // element is what makes scrollHeight > clientHeight detectable.
+  const collapsed = !expanded && !isTyping;
+  const setTextRef = (el) => {
+    textRef.current = el;
+  };
+  // Truncation is measured, not guessed from text length, because wrapping
+  // depends on rendered width. Re-check when the text or layout mode changes;
+  // skip while expanded so an unclipped element does not clear `overflowing`.
+  // `max-height` + `overflow: hidden` never shrink scrollHeight, so clipped
+  // rows still report overflow correctly.
+  useLayoutEffect(() => {
+    const el = textRef.current;
+    if (!el || expanded) return;
+    setOverflowing(el.scrollHeight > el.clientHeight + 1);
+  }, [expanded, rowText, isOpen]);
   const toolsToggle =
     hasToolCalls ? (
       <button
@@ -206,7 +235,8 @@ export default function ChatMessageRow({ message, variant = 'message' }) {
     <div className={chatRowClass(message, variant)}>
       <div className="flex w-full items-start gap-0.5">
         <span
-          className={`min-w-0 flex-1 wrap-break-word leading-tight whitespace-pre-wrap ${isBot ? 'text-emerald-100' : 'text-slate-100'}`}
+          ref={!isOpen ? setTextRef : null}
+          className={`min-w-0 max-w-[80vw] flex-1 wrap-break-word leading-tight whitespace-pre-wrap ${isBot ? 'text-emerald-100' : 'text-slate-100'} ${collapsed && !isOpen ? CLIP_CLASS : ''}`}
         >
           <ChatIdentity message={message} toolsToggle={toolsToggle} />
           {!isOpen && (hasText || isTyping) ? (
@@ -235,9 +265,21 @@ export default function ChatMessageRow({ message, variant = 'message' }) {
         </div>
       ) : null}
       {isOpen && hasText ? (
-        <div className={`w-full wrap-break-word leading-tight whitespace-pre-wrap ${isBot ? 'text-emerald-100' : 'text-slate-100'}`}>
+        <div
+          ref={isOpen ? setTextRef : null}
+          className={`w-full wrap-break-word leading-tight whitespace-pre-wrap ${isBot ? 'text-emerald-100' : 'text-slate-100'} ${collapsed && isOpen ? CLIP_CLASS : ''}`}
+        >
           <Linkify options={LINK_OPTIONS}>{message.text}</Linkify>
         </div>
+      ) : null}
+      {overflowing && !isTyping ? (
+        <button
+          type="button"
+          className="shrink-0 self-start rounded-sm border border-slate-600/70 bg-slate-800/60 px-1 py-px text-[0.65rem] text-slate-200 hover:bg-slate-700/70"
+          onClick={() => setExpanded((v) => !v)}
+        >
+          {expanded ? 'Show less' : 'Show more'}
+        </button>
       ) : null}
       {!isTyping && hasText ? <ChatEmbeds text={message.text} /> : null}
     </div>
