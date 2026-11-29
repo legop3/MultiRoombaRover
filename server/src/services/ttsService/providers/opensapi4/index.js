@@ -1,8 +1,8 @@
-const { createWorker } = require('./worker');
+const { createWorker } = require('../../pcmWorker');
 
 const installDir = '/usr/local/lib/roverd/tts/opensapi4';
 const binary = `${installDir}/opensapi4`;
-const worker = createWorker(binary);
+const worker = createWorker('opensapi4', binary, ['stream']);
 
 // Classic SAPI 4 voices reproduced sample-for-sample by OpenSAPI4 (MIT code;
 // proprietary voice data packs are downloaded at install time, never vendored

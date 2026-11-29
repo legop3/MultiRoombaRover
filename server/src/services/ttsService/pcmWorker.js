@@ -1,6 +1,6 @@
 const { spawn } = require('child_process');
 const { PassThrough } = require('stream');
-const logger = require('../../../../globals/logger').child('opensapi4');
+const logger = require('../../globals/logger');
 
 function wavHeader(rate) {
   const header = Buffer.from('52494646ffffffff57415645666d7420100000000100010000000000000000000200100064617461ffffffff', 'hex');
@@ -9,7 +9,7 @@ function wavHeader(rate) {
   return header;
 }
 
-function createWorker(binary) {
+function createWorker(name, binary, args) {
   let proc;
   let current;
   const queue = [];
@@ -29,7 +29,7 @@ function createWorker(binary) {
       while ((newline = pending.indexOf('\n')) >= 0) {
         const message = JSON.parse(pending.slice(0, newline));
         pending = pending.slice(newline + 1);
-        if (!current) throw new Error('Unexpected OpenSAPI4 response');
+        if (!current) throw new Error(`${name} sent an unexpected response`);
         const { output } = current;
         if (message.type === 'done' || message.type === 'error') {
           current = null;
@@ -38,7 +38,7 @@ function createWorker(binary) {
           dispatch();
         } else if (!output.destroyed && message.type === 'format') {
           if (message.channels !== 1 || ![8, 16].includes(message.bits)) {
-            output.destroy(new Error('Unsupported OpenSAPI4 sample format'));
+            output.destroy(new Error(`${name} returned an unsupported sample format`));
             continue;
           }
           current.bits = message.bits;
@@ -60,7 +60,7 @@ function createWorker(binary) {
 
   function warm() {
     if (proc) return;
-    const child = spawn(binary, ['stream'], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(binary, args, { stdio: ['pipe', 'pipe', 'pipe'] });
     proc = child;
     let diagnostic = '';
     const stop = () => child.kill();
@@ -71,11 +71,11 @@ function createWorker(binary) {
     child.on('close', (code) => {
       process.off('exit', stop);
       proc = null;
-      const failure = new Error(`OpenSAPI4 worker exited (${code}): ${diagnostic.trim()}`);
+      const failure = new Error(`${name} worker exited (${code}): ${diagnostic.trim()}`);
       current?.output.destroy(failure);
       current = null;
       for (const job of queue.splice(0)) job.output.destroy(failure);
-      logger.warn(failure.message);
+      logger.child(name).warn(failure.message);
     });
     receive(child).catch((error) => {
       diagnostic = error.message;
@@ -101,4 +101,4 @@ function createWorker(binary) {
   return { warm, openAudio };
 }
 
-module.exports = { createWorker };
+module.exports = { createWorker, wavHeader };
