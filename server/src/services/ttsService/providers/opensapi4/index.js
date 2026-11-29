@@ -54,7 +54,8 @@ module.exports = {
     { id: 'tagged', label: 'Interpret SAPI speech tags', type: 'boolean', default: false },
   ],
   warm: worker.warm,
-  openAudio: ({ text, options = {} }) => {
+  dispose: worker.dispose,
+  openAudio: ({ text, options = {} }, target) => {
     const voice = Object.hasOwn(ranges, options.voice) ? options.voice : defaultVoice;
     const { pitch, speed, sampleRate } = ranges[voice];
     return worker.openAudio({
@@ -65,6 +66,6 @@ module.exports = {
       bits: ['8', '16'].includes(options.bitDepth) ? Number(options.bitDepth) : undefined,
       tagged: options.tagged === true,
       ipa: options.ipa === true,
-    });
+    }, target);
   },
 };

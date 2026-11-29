@@ -32,11 +32,21 @@ settings. Engine diagnostics and filesystem operations belong in the adapter.
 
 Implement `createStream({ text, options })` to return a Node subprocess with
 piped stdout and stderr. Write audio to stdout and diagnostics to stderr. For an
-in-process adapter or warm worker, implement `openAudio({ text, options })`
+in-process adapter or warm worker, implement `openAudio({ text, options }, target)`
 instead and return a Node readable stream. End the stream on completion and
 destroy it with an error on failure. Destroying the returned stream should also
 cancel or discard the utterance so it cannot block subsequent requests. An
-optional `warm()` method can start loading an expensive model at server startup.
+optional `warm(target)` method prepares destination-specific capacity as soon
+as a playback destination is enabled. Pair it with `dispose(target)` to retire
+that capacity. A shared engine must support concurrent synthesis and isolated
+request cancellation.
+
+Each rover plays one utterance at a time through its own queue. Different
+rovers and PTZ must be able to synthesize and play independently, including
+when using the same provider. Keep synthesis capacity warm before playback is
+requested so the first utterance after silence has no model startup delay.
+Interruptions and worker failures must stay local to the affected destination.
+Distinguish a stalled engine from a stream paused by playback backpressure.
 
 ## Supply audio
 

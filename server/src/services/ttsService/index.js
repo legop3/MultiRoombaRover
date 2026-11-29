@@ -110,10 +110,13 @@ function ensurePublisher(roverId) {
 
 managerEvents.on('rover', ({ roverId, action }) => {
   if (action === 'upsert') {
-    try { ensurePublisher(roverId); }
-    catch (err) { logger.warn('TTS publisher setup failed', { roverId, error: err.message }); }
+    try {
+      if (ensurePublisher(roverId)) warmProviders(roverId);
+      else disposeProviders(roverId);
+    } catch (err) { logger.warn('TTS publisher setup failed', { roverId, error: err.message }); }
   }
   if (action === 'removed') {
+    disposeProviders(roverId);
     const worker = active.get(roverId);
     active.delete(roverId);
     worker?.publisher.kill();
@@ -129,11 +132,11 @@ function getCapabilities() {
   return providerDefinitions.map(({ id, label, options }) => ({ id, label, options }));
 }
 
-function createSpeechStream(payload, targetId) {
+function createSpeechStream(payload, targetId, workerTarget = targetId) {
   const requestedAt = performance.now();
   const provider = getProvider(payload.engine);
   const source = provider.createStream?.(payload);
-  const input = source?.stdout ?? provider.openAudio(payload);
+  const input = source?.stdout ?? provider.openAudio(payload, workerTarget);
   if (source) monitor(source, targetId, provider.id);
   // Keep decoded PCM on a separate stream. Child stdout can resume
   // automatically when the provider exits, even during paced playback.
@@ -179,8 +182,14 @@ function speakToRover(roverId, rawPayload, { socketId = null, interruptOwn = tru
   if (socketId && interruptOwn && worker.speech?.socketId === socketId) stopSpeech(worker);
 }
 
-function warmProviders() {
-  for (const provider of providerDefinitions) provider.warm?.();
+function warmProviders(target) {
+  for (const provider of providerDefinitions) {
+    provider.warm?.(target);
+  }
 }
 
-module.exports = { getCapabilities, speakToRover, createSpeechStream, warmProviders };
+function disposeProviders(target) {
+  for (const provider of providerDefinitions) provider.dispose?.(target);
+}
+
+module.exports = { getCapabilities, speakToRover, createSpeechStream, warmProviders, disposeProviders };

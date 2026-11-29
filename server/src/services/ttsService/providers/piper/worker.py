@@ -2,6 +2,7 @@ import base64
 import json
 from pathlib import Path
 import sys
+import textwrap
 
 import onnxruntime
 from piper import PiperConfig, PiperVoice, SynthesisConfig
@@ -22,10 +23,14 @@ def synthesize(voice, request):
         noise_w_scale=request.get("timingNoise"),
     )
     send("format", channels=1, bits=16, sampleRate=voice.config.sample_rate)
-    for chunk in voice.synthesize(request["text"], syn_config=config):
-        audio = chunk.audio_int16_bytes
-        for offset in range(0, len(audio), 8192):
-            send("audio", data=base64.b64encode(audio[offset:offset + 8192]).decode("ascii"))
+    text = request["text"]
+    # A long sentence otherwise becomes one unbounded ONNX inference call.
+    parts = [text] if len(text) <= 240 else textwrap.wrap(text, width=240)
+    for part in parts:
+        for chunk in voice.synthesize(part, syn_config=config):
+            audio = chunk.audio_int16_bytes
+            for offset in range(0, len(audio), 8192):
+                send("audio", data=base64.b64encode(audio[offset:offset + 8192]).decode("ascii"))
     send("done")
 
 

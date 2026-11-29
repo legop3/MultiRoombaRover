@@ -52,6 +52,9 @@ function createPtzAudioPlayback(deps) {
   const neolinkBin = String(audioConfig.neolinkBin || process.env.NEOLINK_BIN || DEFAULT_NEOLINK_BIN).trim();
   const volume = clampNumber(audioConfig.volume, DEFAULT_VOLUME, 0, 4);
 
+  const workerTarget = Symbol(cameraName);
+  if (enabled && audioEnabled) serverTts.warmProviders(workerTarget);
+
   let disposed = false;
   let playbackProc = null;
   let playbackSeq = 0;
@@ -132,7 +135,7 @@ function createPtzAudioPlayback(deps) {
     authorize();
     stopActivePlayback('new-playback');
     const seq = ++playbackSeq;
-    const speech = serverTts.createSpeechStream({ ...ttsOptions, text: cleanText }, cameraName);
+    const speech = serverTts.createSpeechStream({ ...ttsOptions, text: cleanText }, cameraName, workerTarget);
     const args = [
       'talk',
       cameraName,
@@ -197,6 +200,7 @@ function createPtzAudioPlayback(deps) {
     stopActivePlayback,
     dispose: () => {
       disposed = true;
+      serverTts.disposeProviders(workerTarget);
       stopActivePlayback('configuration-change');
     },
   };

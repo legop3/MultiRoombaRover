@@ -14,8 +14,9 @@ module.exports = {
     { id: 'timingNoise', label: 'Timing variation', type: 'number', min: 0, max: 1, step: 0.05, default: null },
   ],
   warm: worker.warm,
-  openAudio: ({ text, options = {} }) => worker.openAudio({
+  dispose: worker.dispose,
+  openAudio: ({ text, options = {} }, target) => worker.openAudio({
     text, voice: Object.hasOwn(voices, options.voice) ? options.voice : defaultVoice,
     duration: options.duration, noise: options.noise, timingNoise: options.timingNoise,
-  }),
+  }, target),
 };
