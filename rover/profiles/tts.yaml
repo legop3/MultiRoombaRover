@@ -7,9 +7,5 @@
     fi
   run: |
     set -o pipefail
-    ffmpeg -nostdin -hide_banner -loglevel warning \
-      -analyzeduration 200k -probesize 32k -rtsp_transport tcp -timeout 5000000 \
-      -i "$ROVER_AUDIO_TTS_URL" \
-      -vn -ac 1 -ar 16000 -flush_packets 1 -f s16le pipe:1 |
-      python3 "$ROVER_REPO_DIR/rover/profiles/live_tts_pcm.py" |
+    python3 "$ROVER_REPO_DIR/rover/profiles/live_tts_pcm.py" |
       aplay -q -D rover_tts -t raw -f S16_LE -r 16000 -c 1 --buffer-time=160000 --period-time=20000
