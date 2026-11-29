@@ -658,8 +658,11 @@ roleEvents.on('change', ({ socket }) => {
   }
 });
 
-identityEvents.on('change', ({ userId, reason } = {}) => {
+identityEvents.on('change', ({ userId, reason, previousUserId } = {}) => {
   if (!userId) return;
+  // A live identify on the same account already refreshes and notifies
+  // that socket through identifySocket. It does not change other sessions.
+  if (reason === 'identify' && userId === previousUserId) return;
   refreshSocketsForUser(userId);
 
   if (reason === 'deterred') {

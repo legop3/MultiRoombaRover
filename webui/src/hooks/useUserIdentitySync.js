@@ -25,6 +25,8 @@ export default function useUserIdentitySync({ identitySurface = 'passive' } = {}
     forwardPercent: 0,
   });
 
+  const { hornPercent, ttsPercent, forwardPercent } = audioAdjustments;
+
   const ready =
     identityStatus === 'ready'
     && profileStatus === 'ready'
@@ -48,7 +50,7 @@ export default function useUserIdentitySync({ identitySurface = 'passive' } = {}
         cookieUserId,
         fingerprintId: await getBrowserFingerprintId(),
         nickname,
-        audioAdjustments,
+        audioAdjustments: { hornPercent, ttsPercent, forwardPercent },
         overseerEnabled,
         identitySurface: normalizedIdentitySurface,
       });
@@ -64,7 +66,9 @@ export default function useUserIdentitySync({ identitySurface = 'passive' } = {}
       */
     }
   }, [
-    audioAdjustments,
+    hornPercent,
+    ttsPercent,
+    forwardPercent,
     connected,
     cookieUserId,
     identifySession,
@@ -85,7 +89,7 @@ export default function useUserIdentitySync({ identitySurface = 'passive' } = {}
     */
     if (!ready || !connected || !socket?.id) return;
     sendIdentify();
-  }, [ready, connected, socket?.id, cookieUserId, nickname, audioAdjustments, overseerEnabled, normalizedIdentitySurface, sendIdentify]);
+  }, [socket?.id, sendIdentify]);
 
   useEffect(() => {
     /*

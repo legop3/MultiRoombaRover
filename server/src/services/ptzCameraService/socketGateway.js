@@ -1,6 +1,6 @@
 // Socket transport delegates policy and lifecycle decisions to the PTZ service.
 function registerSocketGateway(deps) {
-  const { io, isAdmin, participation, emitChange, normalizeSocketArgs,
+  const { io, isAdmin, participation, normalizeSocketArgs,
     runPtzTurnAction, acceptMotionIntent, getStatus, setSpotlight, setIr,
     listPresets, gotoPreset, createPreset, removePreset, passesMode,
     normalizeSnapshotIds, addSnapshotSubscription, sendSnapshotFrame,
@@ -115,7 +115,6 @@ function registerSocketGateway(deps) {
     socket.on('disconnect', () => {
       participation.release(socket.id, 'disconnect');
       removeSnapshotSubscriptions(socket.id);
-      emitChange('disconnect');
     });
   });
 }

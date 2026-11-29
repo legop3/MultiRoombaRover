@@ -408,7 +408,7 @@ roleEvents.on('change', reconcileAccess);
 verificationEvents.on('change', reconcileAccess);
 
 registerSocketGateway({
-  io, isAdmin, participation, emitChange, normalizeSocketArgs, runPtzTurnAction,
+  io, isAdmin, participation, normalizeSocketArgs, runPtzTurnAction,
   acceptMotionIntent, passesMode, normalizeSnapshotIds, addSnapshotSubscription,
   sendSnapshotFrame, removeSnapshotSubscriptions, getSnapshot: () => runtime.getSnapshot(),
   getStatus: (socket) => { requirePtzUser(socket); return runtime.getStatus(); },

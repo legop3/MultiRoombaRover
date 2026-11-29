@@ -431,8 +431,8 @@ roomCameraEvents.on('update', () => {
   syncAll();
 });
 
-ptzCameraEvents.on('change', () => {
-  logger.info('PTZ camera state change; syncing all clients');
+ptzCameraEvents.on('change', ({ reason } = {}) => {
+  logger.info('PTZ camera state change; syncing all clients', { reason });
   syncAll();
 });
 

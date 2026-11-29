@@ -461,6 +461,7 @@ function identifySocket(socket, payload = {}) {
   const conn = getDb();
   const ts = nowMs();
   socket.data = socket.data || {};
+  const previousUserId = socket.data.userId;
 
   let cookieUserId = normalizeCookieUserId(payload.cookieUserId || socket.data.cookieUserId);
   if (cookieUserId && !isValidCookieUserId(cookieUserId)) {
@@ -486,7 +487,7 @@ function identifySocket(socket, payload = {}) {
   })();
 
   setSocketIdentityState(socket, user, identity);
-  identityEvents.emit('change', { reason: 'identify', socketId: socket.id, userId: user.id });
+  identityEvents.emit('change', { reason: 'identify', socketId: socket.id, userId: user.id, previousUserId });
   return {
     user,
     userId: user.id,

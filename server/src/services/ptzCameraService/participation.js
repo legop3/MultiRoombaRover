@@ -3,6 +3,16 @@
 function createParticipation({ io, events, emitChange, getTurnDurationMs, canParticipate, stopMotion, revokeVideo }) {
   const state = { operatorSocketId: null, queue: [], deadline: null, generation: 0 };
   let timer = null;
+  let publishedTurn = JSON.stringify([null, [], null]);
+
+  function publishTurn(reason) {
+    // Reconciliation runs on role and verification events, even for sockets
+    // outside PTZ. Only a changed public turn needs a full session broadcast.
+    const next = JSON.stringify([state.operatorSocketId, state.queue, state.deadline]);
+    if (next === publishedTurn) return;
+    publishedTurn = next;
+    emitChange(reason);
+  }
 
   function remove(socketId) {
     state.queue = state.queue.filter((id) => id !== socketId);
@@ -42,7 +52,7 @@ function createParticipation({ io, events, emitChange, getTurnDurationMs, canPar
         advance('turn-expired');
       } else {
         scheduleTurn();
-        emitChange('turn-uncontested');
+        publishTurn('turn-uncontested');
       }
     }, duration);
   }
@@ -62,7 +72,7 @@ function createParticipation({ io, events, emitChange, getTurnDurationMs, canPar
       events.emit('operator', { socketId: next, action: 'active' });
     }
     scheduleTurn();
-    emitChange(reason);
+    publishTurn(reason);
   }
 
   function claim(socket) {
