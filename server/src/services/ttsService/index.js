@@ -18,6 +18,7 @@ const providerDefinitions = [
   require('./providers/rhvoice'),
   require('./providers/pockettts'),
   require('./providers/sam'),
+  require('./providers/outspoken'),
 ];
 const providers = new Map(providerDefinitions.map((provider) => [provider.id, provider]));
 const active = new Map();
