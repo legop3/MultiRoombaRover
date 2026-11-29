@@ -3,6 +3,7 @@
 /* eslint-disable react-refresh/only-export-components */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { immutableJSONPatch } from 'immutable-json-patch';
 import { useSocket } from './SocketContext.jsx';
 
 const INITIAL_STATE = {
@@ -154,7 +155,37 @@ export function SessionProvider({ children }) {
   }, [setState, socket]);
 
   useEffect(() => {
-    function handleSession(payload) {
+    let revision = null;
+    let awaitingSnapshot = false;
+    function resetBaseline() {
+      revision = null;
+      awaitingSnapshot = false;
+    }
+    function requestSnapshot() {
+      if (awaitingSnapshot) return;
+      awaitingSnapshot = true;
+      socket.emit('session:resync');
+    }
+    function handlePatch({ revision: nextRevision, operations }) {
+      if (awaitingSnapshot) return;
+      if (revision === null || nextRevision !== revision + 1) {
+        requestSnapshot();
+        return;
+      }
+      const previous = stateRef.current;
+      let session;
+      try {
+        session = immutableJSONPatch(previous.session, operations);
+      } catch {
+        requestSnapshot();
+        return;
+      }
+      revision = nextRevision;
+      setState({ session });
+    }
+    function handleSession(payload, nextRevision) {
+      revision = nextRevision;
+      awaitingSnapshot = false;
       setState((prev) => {
         const nextSession = shareUnchangedTree(prev.session, payload);
 
@@ -290,6 +321,10 @@ export function SessionProvider({ children }) {
       }));
     }
     socket.on('session:sync', handleSession);
+    socket.on('session:patch', handlePatch);
+    socket.on('disconnect', resetBaseline);
+    // A provider mounted on an already connected socket may have missed its snapshot.
+    if (socket.connected) requestSnapshot();
     socket.on('log:init', handleLogInit);
     socket.on('log:entry', handleLogEntry);
     socket.on('adminlog:init', handleAdminLogInit);
@@ -304,6 +339,8 @@ export function SessionProvider({ children }) {
     socket.on('session:roverRemovalNotice', handleRoverRemovalNotice);
     return () => {
       socket.off('session:sync', handleSession);
+      socket.off('session:patch', handlePatch);
+      socket.off('disconnect', resetBaseline);
       socket.off('log:init', handleLogInit);
       socket.off('log:entry', handleLogEntry);
       socket.off('adminlog:init', handleAdminLogInit);

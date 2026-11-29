@@ -30,7 +30,6 @@ function getDriverAd() {
 
 const ACTIVITY_SYNC_COOLDOWN_MS = 3000;
 const GPIO_TOGGLE_SYNC_COOLDOWN_MS = 1000;
-const PERIODIC_SYNC_MS = 20000;
 
 module.exports = {
   getServerTimezone,
@@ -38,5 +37,4 @@ module.exports = {
   getDriverAd,
   ACTIVITY_SYNC_COOLDOWN_MS,
   GPIO_TOGGLE_SYNC_COOLDOWN_MS,
-  PERIODIC_SYNC_MS,
 };

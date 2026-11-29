@@ -69,8 +69,8 @@ const {
   getDriverAd,
   ACTIVITY_SYNC_COOLDOWN_MS,
   GPIO_TOGGLE_SYNC_COOLDOWN_MS,
-  PERIODIC_SYNC_MS,
 } = require('./constants');
+const { createSessionPatch } = require('./patch');
 const { getState, setState } = require('./state');
 const {
   filterVisibleRoverId,
@@ -265,15 +265,32 @@ function buildSession(socket) {
   };
 }
 
-// Cache only the published decision so sensor frames send updates on transitions.
-const leavePermissionBySocket = new WeakMap();
+const publishedSessions = new WeakMap();
 
-function syncSocket(socket) {
-  if (!socket) return;
-  const payload = buildSession(socket);
-  logger.info('Syncing session', socket.id, payload.role, payload.assignment);
-  leavePermissionBySocket.set(socket, payload.canLeaveRover);
-  socket.emit('session:sync', payload);
+function syncSocket(socket, forceSnapshot = false) {
+  if (!socket?.connected) return;
+  const serialized = JSON.stringify(buildSession(socket));
+  const snapshot = JSON.parse(serialized);
+  const previous = publishedSessions.get(socket);
+  const revision = (previous?.revision ?? 0) + 1;
+
+  if (previous && !forceSnapshot) {
+    const operations = createSessionPatch(previous.snapshot, snapshot);
+    if (!operations.length) return;
+    const patch = { revision, operations };
+    if (Buffer.byteLength(JSON.stringify(patch)) < Buffer.byteLength(serialized)) {
+      previous.snapshot = snapshot;
+      previous.revision = revision;
+      socket.emit('session:patch', patch);
+      return;
+    }
+  }
+
+  // Each full snapshot starts a fresh 4–6 minute interval for this socket.
+  clearTimeout(previous?.timer);
+  const timer = setTimeout(() => syncSocket(socket, true), 240_000 + Math.random() * 120_000);
+  publishedSessions.set(socket, { snapshot, revision, timer });
+  socket.emit('session:sync', snapshot, revision);
 }
 
 function syncAll() {
@@ -289,15 +306,20 @@ io.on('connection', (socket) => {
       cb({ error: err.message });
     }
   });
+  socket.on('session:resync', () => syncSocket(socket, true));
+  socket.once('disconnect', () => {
+    clearTimeout(publishedSessions.get(socket)?.timer);
+    publishedSessions.delete(socket);
+  });
   logger.info('New socket connected', socket.id);
-  syncSocket(socket);
+  syncSocket(socket, true);
 });
 
 managerEvents.on('sensor', ({ roverId }) => {
   io.sockets.sockets.forEach((socket) => {
     const decision = roverManager.canLeaveCurrentRover(socket);
     if (decision.currentId !== roverId) return;
-    if (leavePermissionBySocket.get(socket) === decision.ok) return;
+    if (publishedSessions.get(socket)?.snapshot.canLeaveRover === decision.ok) return;
     syncSocket(socket);
   });
 });
@@ -544,12 +566,6 @@ configurationEvents.on('applied', () => {
   // see a new feature map paired with an old service runtime.
   syncAll();
 });
-
-// sync all sockets 20 seconds
-// setInterval(() => {
-//   logger.info('Periodic session sync for all clients');
-//   syncAll();
-// }, PERIODIC_SYNC_MS);
 
 module.exports = {
   buildSession,
