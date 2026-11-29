@@ -3,9 +3,14 @@
 import fcntl
 import os
 import selectors
+import select
 
-# 40 ms of 16 kHz mono PCM16. Start writing as soon as a sample is available.
-MAX_BYTES = 1280
+# 16 kHz mono PCM16. These are limits, never startup fill targets.
+# Allow short bursts and trim back toward live only when the sink cannot
+# keep up and the pending audio exceeds the high-water mark.
+MAX_BYTES = 7680  # 240 ms
+CATCH_UP_BYTES = 1280  # 40 ms
+WRITE_BYTES = 640  # one ALSA period, 20 ms
 INPUT = 0
 OUTPUT = 1
 
@@ -25,31 +30,38 @@ def main():
             if output_ready:
                 selector.register(OUTPUT, selectors.EVENT_WRITE)
 
-            # Drain input first when both ends are ready. That keeps stale
-            # samples out of the playback pipe when a network burst arrives.
             ready = {key.fd for key, _ in selector.select()}
             if output_ready:
                 selector.unregister(OUTPUT)
-            if INPUT in ready:
-                while True:
-                    try:
-                        audio = os.read(INPUT, 4096)
-                    except BlockingIOError:
-                        break
-                    if not audio:
-                        selector.unregister(INPUT)
-                        input_open = False
-                        break
-                    pending.extend(audio)
-                    discard = (len(pending) - MAX_BYTES) & ~1
-                    if discard > 0:
-                        del pending[:discard]
             if OUTPUT in ready:
+                write_available(pending)
+            if INPUT in ready:
                 try:
-                    count = os.write(OUTPUT, pending[:len(pending) & ~1])
+                    audio = os.read(INPUT, 4096)
                 except BlockingIOError:
                     continue
-                del pending[:count]
+                if not audio:
+                    selector.unregister(INPUT)
+                    input_open = False
+                    continue
+                pending.extend(audio)
+                # Give ALSA the chance to accept fresh PCM even if the
+                # readiness event arrived before we had audio to write.
+                write_available(pending)
+                if len(pending) > MAX_BYTES:
+                    discard = (len(pending) - CATCH_UP_BYTES) & ~1
+                    del pending[:discard]
+
+
+def write_available(pending):
+    size = min(len(pending) & ~1, WRITE_BYTES)
+    if not size or not select.select([], [OUTPUT], [], 0)[1]:
+        return
+    try:
+        count = os.write(OUTPUT, pending[:size])
+    except BlockingIOError:
+        return
+    del pending[:count]
 
 
 if __name__ == "__main__":

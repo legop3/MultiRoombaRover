@@ -43,8 +43,8 @@ function buildMediaMtxConfig({ config, serverPort, snapshotWriterPath }) {
     pprof: false,
     pprofAddress: '127.0.0.1:9999',
 
-    // Audio going to the rover TTS listener can use UDP to stay live under
-    // packet loss. Publishers and the other stock profiles still request TCP.
+    // The stock profiles request TCP. Also allow independent RTSP clients
+    // to negotiate RTP/RTCP over UDP.
     rtsp: true,
     rtspAddress: ':8554',
     rtspTransports: ['tcp', 'udp'],
