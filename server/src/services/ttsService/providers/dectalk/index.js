@@ -38,7 +38,6 @@ module.exports = {
     { id: 'voice', label: 'Voice', type: 'select', values: voices.map((voice) => voice.name), default: defaultVoice },
     { id: 'format', label: 'Preset', type: 'select', values: presets.map((preset) => preset.label), default: presets[0].label },
     { id: 'speed', label: 'Speaking rate (WPM)', type: 'number', min: 75, max: 600, step: 1, default: null },
-    { id: 'volume', label: 'Volume (%)', type: 'number', min: 0, max: 100, step: 1, default: 100 },
     { id: 'pitch', label: 'Average pitch (Hz)', type: 'number', min: 50, max: 500, step: 1, default: null },
     { id: 'pitchRange', label: 'Pitch range (%)', type: 'number', min: 0, max: 200, step: 1, default: null },
     // WebSpeak "Enable phonemes" (default on): prefix `[:phone on]` for singing.
@@ -52,8 +51,7 @@ module.exports = {
     const preset = presets.find((p) => p.label === requested || p.token === requested);
     const token = preset?.token ?? defaultPreset;
     const phonemes = options.phonemes === 'off' ? 'off' : 'on';
-    const volume = Math.min(100, Math.max(0, Math.round(options.volume ?? 100)));
     return spawn(binary, [letter, token, phonemes, text,
-      String(options.speed ?? ''), String(volume), String(options.pitch ?? ''), String(options.pitchRange ?? '')], { stdio: ['ignore', 'pipe', 'pipe'] });
+      String(options.speed ?? ''), String(options.pitch ?? ''), String(options.pitchRange ?? '')], { stdio: ['ignore', 'pipe', 'pipe'] });
   },
 };

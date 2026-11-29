@@ -20,7 +20,7 @@ int main(int argc, char **argv)
             printf("%s (%s)\n", tvtts_voice_name(i), tvtts_voice_language(i));
         return 0;
     }
-    if (argc != 3 && argc != 9)
+    if (argc != 3 && argc != 8)
         return 1;
 
     int voice = 0;
@@ -34,17 +34,16 @@ int main(int argc, char **argv)
         fputs("Unknown OpenTV voice\n", stderr);
         return 1;
     }
-    unsigned rate = argc == 9 ? (unsigned)atoi(argv[3]) : 11025;
-    if (argc == 9)
-        tvtts_set_extensions((uint32_t)strtoul(argv[7], NULL, 10));
+    unsigned rate = argc == 8 ? (unsigned)atoi(argv[3]) : 11025;
+    if (argc == 8)
+        tvtts_set_extensions((uint32_t)strtoul(argv[6], NULL, 10));
     tvtts_synth *synth = tvtts_create(rate);
     if (!synth)
         return 1;
     tvtts_set_voice(synth, voice);
-    if (argc == 9) {
+    if (argc == 8) {
         if (*argv[4]) tvtts_set_rate(synth, atoi(argv[4]));
         if (*argv[5]) tvtts_set_pitch(synth, atoi(argv[5]));
-        tvtts_set_volume(synth, (uint32_t)strtoul(argv[6], NULL, 10));
     }
 
     // Streaming WAV header for mono PCM16 on the little-endian server.
@@ -57,7 +56,7 @@ int main(int argc, char **argv)
     size_t samples = 0;
     int result = -1;
     if (fwrite(header, 1, sizeof(header), stdout) == sizeof(header)) {
-        if (argc == 9 && !strcmp(argv[8], "phonemes"))
+        if (argc == 8 && !strcmp(argv[7], "phonemes"))
             result = tvtts_speak_phonemes(synth, argv[2], write_audio, &samples);
         else
             result = tvtts_speak_utf8(synth, argv[2], write_audio, &samples);

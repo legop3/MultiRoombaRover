@@ -21,7 +21,6 @@ module.exports = {
     { id: 'variant', label: 'Voice variant', type: 'select', values: variants, default: engineDefault },
     { id: 'pitch', label: 'Pitch', type: 'number', min: 0, max: 99, step: 1, default: 50 },
     { id: 'speed', label: 'Speaking rate (WPM)', type: 'number', min: 80, max: 450, step: 1, default: 175 },
-    { id: 'amplitude', label: 'Amplitude', type: 'number', min: 0, max: 200, step: 1, default: 100 },
     { id: 'wordGap', label: 'Word gap (10 ms units)', type: 'number', min: 0, max: 100, step: 1, default: 0 },
     { id: 'capitals', label: 'Capital emphasis', type: 'number', min: 0, max: 100, step: 1, default: 0,
       help: '0 is off, 1 plays a sound, 2 says “capitals”, and higher values raise the pitch.' },
@@ -34,7 +33,7 @@ module.exports = {
     const base = voices.includes(options.voice) && options.voice !== engineDefault ? options.voice : '';
     const variant = variants.includes(options.variant) && options.variant !== engineDefault ? options.variant : '';
     if (base || variant) args.push('-v', variant ? `${base || 'default'}+${variant}` : base);
-    for (const [id, flag] of Object.entries({ speed: '-s', amplitude: '-a', wordGap: '-g', capitals: '-k', lineLength: '-l' })) {
+    for (const [id, flag] of Object.entries({ speed: '-s', wordGap: '-g', capitals: '-k', lineLength: '-l' })) {
       if (Number.isFinite(options[id])) args.push(flag, String(Math.round(options[id])));
     }
     if (options.punctuation) args.push('--punct');

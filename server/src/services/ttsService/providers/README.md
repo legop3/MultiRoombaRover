@@ -24,7 +24,8 @@ ID, and an `options` array. The browser renders these fields from the catalog.
 - An engine with no configurable fields can use `options: []`.
 
 Expose all working speech options supported by the engine and voices installed
-in the server image. Verify that each advertised control works through the
+in the server image. Omit controls whose sole effect is to change output
+volume. Playback volume belongs to the destination’s audio settings. Verify that each advertised control works through the
 provider's audio stream, including any voice-specific restrictions. Use the
 engine's existing defaults so new controls preserve playback for existing
 settings. Engine diagnostics and filesystem operations belong in the adapter.

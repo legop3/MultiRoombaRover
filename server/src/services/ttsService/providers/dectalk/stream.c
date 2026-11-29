@@ -7,7 +7,6 @@
 
 static LPTTS_HANDLE_T engine;
 static int moonbase;
-static int volume = 100;
 static atomic_int failed;
 static int have_last;
 static int16_t last_sample;
@@ -17,14 +16,8 @@ static void write_buffer(LPTTS_BUFFER_T buffer)
     if (!buffer || failed) return;
     size_t count = buffer->dwBufferLength / sizeof(int16_t);
     const int16_t *samples = (const int16_t *)buffer->lpData;
-    if (!moonbase && volume == 100) {
+    if (!moonbase) {
         failed = fwrite(samples, sizeof(*samples), count, stdout) != count;
-    } else if (!moonbase) {
-        // DECtalk's device volume controls do not affect memory output.
-        int16_t *scaled = (int16_t *)buffer->lpData;
-        for (size_t i = 0; i < count; i++)
-            scaled[i] = samples[i] * volume / 100;
-        failed = fwrite(scaled, sizeof(*scaled), count, stdout) != count;
     } else {
         // WebSpeak repeats each sample four times except for the final sample.
         for (size_t i = 0; i < count && !failed; i++) {
@@ -32,7 +25,7 @@ static void write_buffer(LPTTS_BUFFER_T buffer)
                 int16_t repeated[] = {last_sample, last_sample, last_sample, last_sample};
                 failed = fwrite(repeated, sizeof(last_sample), 4, stdout) != 4;
             }
-            last_sample = samples[i] * volume / 100;
+            last_sample = samples[i];
             have_last = 1;
         }
     }
@@ -51,8 +44,7 @@ static void on_buffer(LONG unused, LONG parameter, DWORD user, UINT message)
 
 int main(int argc, char **argv)
 {
-    if (argc != 5 && argc != 9) return 1;
-    if (argc == 9) volume = atoi(argv[6]);
+    if (argc != 5 && argc != 8) return 1;
     moonbase = !strcmp(argv[2], "moonbase_alpha");
     unsigned rate = moonbase ? 44100 : 11025;
     const unsigned char header[] = {
@@ -81,11 +73,11 @@ int main(int argc, char **argv)
         char prefix[96];
         char pitch_command[32] = "";
         char range_command[32] = "";
-        if (argc == 9) {
+        if (argc == 8) {
+            if (*argv[6])
+                snprintf(pitch_command, sizeof(pitch_command), "[:dv ap %d]", atoi(argv[6]));
             if (*argv[7])
-                snprintf(pitch_command, sizeof(pitch_command), "[:dv ap %d]", atoi(argv[7]));
-            if (*argv[8])
-                snprintf(range_command, sizeof(range_command), "[:dv pr %d]", atoi(argv[8]));
+                snprintf(range_command, sizeof(range_command), "[:dv pr %d]", atoi(argv[7]));
             if (*argv[5] && TextToSpeechSetRate(engine, (DWORD)atoi(argv[5])) != MMSYSERR_NOERROR)
                 failed = 1;
         }
