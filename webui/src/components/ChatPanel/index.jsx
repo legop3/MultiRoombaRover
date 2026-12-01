@@ -31,7 +31,7 @@ function useChatComposerSessionState(allowSpectatorInput) {
 
   return {
     canChat: role !== 'spectator' || allowSpectatorInput,
-    ttsSupported: Boolean(rover?.media?.tts?.enabled || ptzTtsSupported),
+    ttsSupported: Boolean(rover?.media?.audioPlayback?.enabled || ptzTtsSupported),
   };
 }
 

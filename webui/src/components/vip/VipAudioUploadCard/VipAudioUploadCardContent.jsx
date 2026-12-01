@@ -7,7 +7,6 @@ import { useControlSelector } from '../../../controls/index.js';
 import ControlHint from '../../ControlHint/index.jsx';
 import { useSettingsNamespace } from '../../../settings/index.js';
 import { MAX_UPLOAD_BYTES, TARGET_SAMPLE_RATE } from './constants.js';
-import { bytesToBase64 } from './base64.js';
 import { waitForOutboundAudioFlow } from './whipTransport.js';
 import MediaMTXWebRTCPublisher from '../../../../.cache/mediamtx/publisher.js';
 import useServerUrl from '../../../hooks/useServerUrl.js';
@@ -99,20 +98,19 @@ export default function VipAudioUploadCard({
       return;
     }
     if (selectedUpload.size > MAX_UPLOAD_BYTES) {
-      setMessage(`File too large (max ${MAX_UPLOAD_BYTES} bytes).`);
+      setMessage(`File too large (max ${MAX_UPLOAD_BYTES / (1024 * 1024)} MiB).`);
       return;
     }
 
     setWorking(true);
     setMessage('');
     try {
-      const buffer = await selectedUpload.arrayBuffer();
-      const dataBase64 = bytesToBase64(new Uint8Array(buffer));
+      const audio = await selectedUpload.arrayBuffer();
       await playUploadedAudio?.({
         roverId,
         name: selectedUpload.name,
         mime: selectedUpload.type || '',
-        dataBase64,
+        audio,
       });
       setMessage('Upload playback started.');
     } catch (err) {
@@ -374,12 +372,11 @@ export default function VipAudioUploadCard({
       try {
         const merged = mergeFloatChunks(chunks);
         const wavBytes = encodeWavMono16(merged, clipSampleRateRef.current || TARGET_SAMPLE_RATE);
-        const dataBase64 = bytesToBase64(wavBytes);
         await playUploadedAudio?.({
           roverId,
           name: `ptt-${Date.now()}.wav`,
           mime: 'audio/wav',
-          dataBase64,
+          audio: wavBytes,
         });
         setClipState('idle');
       } catch (err) {
@@ -573,11 +570,11 @@ export default function VipAudioUploadCard({
               <p className="text-sm text-slate-200 text-center">Audio Upload</p>
 
               <label className="mx-auto grid w-full max-w-sm gap-0.5 text-xs text-slate-300 text-center">
-                <span>Audio file (mp3 / wav / ogg)</span>
+                <span>Audio file (mp3 / wav / ogg / flac)</span>
                 <input
                   className={`${fieldClass} text-center`}
                   type="file"
-                  accept=".mp3,.wav,.ogg,audio/mpeg,audio/wav,audio/ogg"
+                  accept=".mp3,.wav,.ogg,.flac,audio/mpeg,audio/wav,audio/ogg,audio/flac,audio/x-flac"
                   disabled={working || !roverId}
                   onChange={(event) => setSelectedUpload(event.target.files?.[0] || null)}
                 />

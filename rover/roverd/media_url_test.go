@@ -21,12 +21,12 @@ func TestMediaURLsDeriveFromServerURLAndRoverName(t *testing.T) {
 	wants := map[string]string{
 		"video":   "rtsp://control-server.local:8554/rover%20one",
 		"mic":     "rtsp://control-server.local:8554/rover%20one-audio",
-		"speaker": "rtsp://control-server.local:8554/rover%20one-fwd",
+		"speaker": "rtsp://control-server.local:8554/rover%20one-speaker",
 	}
 	got := map[string]string{
 		"video":   cfg.Video.PublishURL,
 		"mic":     cfg.AudioCapture.PublishURL,
-		"speaker": cfg.AudioPlayback.ForwardURL,
+		"speaker": cfg.AudioPlayback.StreamURL,
 	}
 	for name, want := range wants {
 		if got[name] != want {
@@ -49,7 +49,7 @@ func TestExplicitMediaPortAppliesToEveryRTSPPath(t *testing.T) {
 		t.Fatalf("validate media config: %v", err)
 	}
 	for name, value := range map[string]string{
-		"video": cfg.Video.PublishURL, "mic": cfg.AudioCapture.PublishURL, "speaker": cfg.AudioPlayback.ForwardURL,
+		"video": cfg.Video.PublishURL, "mic": cfg.AudioCapture.PublishURL, "speaker": cfg.AudioPlayback.StreamURL,
 	} {
 		if !strings.Contains(value, ":10554/") {
 			t.Errorf("%s URL did not use configured port: %q", name, value)
@@ -65,13 +65,13 @@ func TestLegacyExplicitSRTURLsCannotKeepAnUpdatedRoverOnTheOldTransport(t *testi
 	cfg := MediaConfig{
 		Video:         VideoMediaConfig{Enabled: true, PublishURL: "srt://old/video"},
 		AudioCapture:  AudioCaptureConfig{Enabled: true, PublishURL: "srt://old/audio"},
-		AudioPlayback: AudioPlaybackConfig{Enabled: true, ForwardURL: "srt://old/forward"},
+		AudioPlayback: AudioPlaybackConfig{Enabled: true, StreamURL: "srt://old/forward"},
 	}
 	if err := validateMediaConfig(&cfg, "ws://new-server.local:8080/rover", "r1"); err != nil {
 		t.Fatalf("validate media config: %v", err)
 	}
 	for name, value := range map[string]string{
-		"video": cfg.Video.PublishURL, "mic": cfg.AudioCapture.PublishURL, "speaker": cfg.AudioPlayback.ForwardURL,
+		"video": cfg.Video.PublishURL, "mic": cfg.AudioCapture.PublishURL, "speaker": cfg.AudioPlayback.StreamURL,
 	} {
 		if !strings.HasPrefix(value, "rtsp://new-server.local:8554/") {
 			t.Errorf("%s retained an old transport URL: %q", name, value)

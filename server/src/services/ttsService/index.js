@@ -1,9 +1,8 @@
 // Server TTS service
 // Purpose: Owns provider registration, capability metadata, and audio transport.
 // Scope: Providers only synthesize; this service decides how their streams are used.
-const { spawn } = require('child_process');
 const { createPcmDecoder } = require('./pcm');
-const { wavHeader } = require('./pcmWorker');
+const { attach, FRAME_BYTES } = require('../roverSpeakerService');
 const logger = require('../../globals/logger').child('ttsService');
 const roverManager = require('../roverManager');
 const { managerEvents } = roverManager;
@@ -24,9 +23,7 @@ const providerDefinitions = [
 const providers = new Map(providerDefinitions.map((provider) => [provider.id, provider]));
 const active = new Map();
 
-const FRAME_BYTES = 320; // 10 ms of signed 16-bit mono PCM at 16 kHz.
 const SPEECH_LEAD_BYTES = FRAME_BYTES * 4;
-const silence = Buffer.alloc(FRAME_BYTES);
 
 function monitor(proc, roverId, stage) {
   const report = (message) => logger.warn('TTS process error', { roverId, stage, message });
@@ -56,33 +53,11 @@ function stopSpeech(worker, roverId, outcome) {
   speech.stop();
 }
 
-function ensurePublisher(roverId) {
-  const media = roverManager.rovers.get(roverId)?.meta?.media?.tts;
-  if (!media?.enabled || !media.streamUrl) return null;
+function ensureSpeechSource(roverId) {
   if (active.has(roverId)) return active.get(roverId);
-  // MediaMTX runs beside Node. The advertised address belongs to the rover reader.
-  const url = `rtsp://127.0.0.1:8554${new URL(media.streamUrl).pathname}`;
-  const publisher = spawn('ffmpeg', [
-    '-nostdin', '-hide_banner', '-loglevel', 'warning',
-    // The raw PCM demuxer batches 64 ms at this rate. A streaming WAV header
-    // lets the WAV demuxer read one Opus frame at a time.
-    '-f', 'wav', '-ignore_length', '1', '-max_size', String(FRAME_BYTES),
-    '-probesize', '32', '-analyzeduration', '1',
-    '-i', 'pipe:0', '-c:a', 'libopus', '-b:a', '24000', '-application', 'lowdelay',
-    '-frame_duration', '10', '-compression_level', '0', '-flush_packets', '1',
-    '-muxdelay', '0', '-f', 'rtsp', '-rtsp_transport', 'tcp', url,
-  ], { stdio: ['pipe', 'ignore', 'pipe'] });
-  monitor(publisher, roverId, 'RTSP publisher');
-  publisher.stdin.write(wavHeader(16000));
-  const worker = { publisher, speech: null, queue: [] };
-  active.set(roverId, worker);
-  // Catch up after late callbacks. Cap catch-up so a long stall cannot queue
-  // seconds of audio into the RTSP publisher.
-  let nextFrameAt = performance.now();
-  const timer = setInterval(() => {
-    const now = performance.now();
-    nextFrameAt = Math.max(nextFrameAt, now - 90);
-    while (nextFrameAt <= now && !publisher.stdin.destroyed && !publisher.stdin.writableNeedDrain) {
+  const worker = { speech: null, queue: [] };
+  attach(roverId, {
+    readFrame(now) {
       if (!worker.speech && worker.queue.length) startNextSpeech(roverId, worker);
       const speech = worker.speech;
       let frame;
@@ -102,37 +77,22 @@ function ensurePublisher(roverId) {
           }
         }
       }
-      if (frame && frame.length < FRAME_BYTES) frame = Buffer.concat([frame, silence], FRAME_BYTES);
-      publisher.stdin.write(frame || silence);
-      nextFrameAt += 10;
-    }
-  }, 10);
-  publisher.on('close', () => {
-    clearInterval(timer);
-    stopSpeech(worker, roverId, 'publisher-closed');
-    if (active.get(roverId) !== worker) return;
-    active.delete(roverId);
-    setTimeout(() => {
-      try { ensurePublisher(roverId); }
-      catch (err) { logger.warn('TTS publisher setup failed', { roverId, error: err.message }); }
-    }, 1000).unref();
+      return frame;
+    },
+    close() {
+      active.delete(roverId);
+      stopSpeech(worker, roverId, 'speaker-closed');
+    },
   });
+  active.set(roverId, worker);
   return worker;
 }
 
 managerEvents.on('rover', ({ roverId, action }) => {
-  if (action === 'upsert') {
-    try {
-      if (ensurePublisher(roverId)) warmProviders(roverId);
-      else disposeProviders(roverId);
-    } catch (err) { logger.warn('TTS publisher setup failed', { roverId, error: err.message }); }
+  if (action === 'upsert' && roverManager.rovers.get(roverId)?.meta?.media?.audioPlayback?.enabled) {
+    warmProviders(roverId);
   }
-  if (action === 'removed') {
-    disposeProviders(roverId);
-    const worker = active.get(roverId);
-    active.delete(roverId);
-    worker?.publisher.kill();
-  }
+  if (action === 'removed') disposeProviders(roverId);
 });
 
 function getProvider(engine) {
@@ -217,7 +177,7 @@ function startNextSpeech(roverId, worker) {
 }
 
 function speakToRover(roverId, rawPayload, { socketId = null, interruptOwn = true } = {}) {
-  const worker = ensurePublisher(roverId);
+  const worker = ensureSpeechSource(roverId);
   if (!worker) throw new Error('Rover TTS stream unavailable');
   if (worker.queue.length >= 32) throw new Error('Rover TTS queue is full');
   const { text, engine, options } = rawPayload;

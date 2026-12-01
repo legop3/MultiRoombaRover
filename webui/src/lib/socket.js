@@ -39,7 +39,6 @@ async function buildSocketIdentity() {
     nickname: String(currentSettings?.profile?.nickname || '').trim(),
     // Signed percentages are harmless browser preferences. The server resolves
     // identity first, then enforces permission and range before rover output.
-    audioAdjustments: currentSettings?.audioAdjustments || {},
     overseerEnabled: Boolean(currentSettings?.overseerPreference?.enabled),
     identitySurface: getIdentitySurface(),
     role: window.location.pathname === '/mic' ? 'spectator' : 'user',

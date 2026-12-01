@@ -55,7 +55,7 @@ roverWSS.on('connection', (ws) => {
     } else if (msg.type === 'commandResult') {
       require('../dockingService').handleResult(roverManager.rovers.get(roverId), msg);
     } else if (msg.type === 'ack') {
-      handleAck(msg);
+      handleAck(msg, roverId);
     } else if (msg.type === 'roverState') {
       roverManager.setRoverState(roverId, msg.state);
     }

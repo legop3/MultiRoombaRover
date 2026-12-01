@@ -48,7 +48,7 @@ function createHelpHornNotifier({
 
     let sounded = false;
     let externalHornStarted = false;
-    if (record.meta?.horn?.enabled) {
+    if (record.meta?.media?.audioPlayback?.enabled) {
       try {
         issueCommand(id, {
           type: 'horn',

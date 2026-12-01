@@ -19,19 +19,10 @@ export default function useUserIdentitySync({ identitySurface = 'passive' } = {}
     'overseerPreference',
     { enabled: false },
   );
-  const { value: audioAdjustments, status: audioAdjustmentsStatus } = useSettingsNamespace('audioAdjustments', {
-    hornPercent: 0,
-    ttsPercent: 0,
-    forwardPercent: 0,
-  });
-
-  const { hornPercent, ttsPercent, forwardPercent } = audioAdjustments;
-
   const ready =
     identityStatus === 'ready'
     && profileStatus === 'ready'
-    && overseerPreferenceStatus === 'ready'
-    && audioAdjustmentsStatus === 'ready';
+    && overseerPreferenceStatus === 'ready';
   const cookieUserId = (identity?.cookieUserId || '').trim();
   const nickname = (profile?.nickname || '').trim();
   const overseerEnabled = Boolean(overseerPreference?.enabled);
@@ -50,7 +41,6 @@ export default function useUserIdentitySync({ identitySurface = 'passive' } = {}
         cookieUserId,
         fingerprintId: await getBrowserFingerprintId(),
         nickname,
-        audioAdjustments: { hornPercent, ttsPercent, forwardPercent },
         overseerEnabled,
         identitySurface: normalizedIdentitySurface,
       });
@@ -66,9 +56,6 @@ export default function useUserIdentitySync({ identitySurface = 'passive' } = {}
       */
     }
   }, [
-    hornPercent,
-    ttsPercent,
-    forwardPercent,
     connected,
     cookieUserId,
     identifySession,

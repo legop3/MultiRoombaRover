@@ -230,7 +230,7 @@ function createRosterLifecycle(deps) {
       media: record.meta?.media,
       cameraServo: record.meta?.cameraServo,
       audio: record.meta?.audio,
-      horn: record.meta?.horn,
+      speaker: record.roverState?.speaker ?? record.meta?.speaker,
       // Generic peripheral metadata is already reduced by roverd to the fields
       // the browser needs: stable process-local IDs, display names, and ordered
       // controls. Preserve that order here instead of rebuilding the inventory,

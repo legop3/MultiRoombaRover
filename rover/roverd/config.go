@@ -62,31 +62,14 @@ type AudioConfig struct {
 	OutputChannels   int    `json:"outputChannels" jsonschema:"minimum=1,maximum=8"`
 }
 
-type HornConfig struct {
-	Enabled     bool     `json:"enabled"`
-	Volume      float64  `json:"volume"`
-	SampleRate  int      `json:"sampleRate"`
-	Channels    int      `json:"channels"`
-	SineGain    float64  `json:"sineGain"`
-	SawGain     float64  `json:"sawGain"`
-	MaxDuration Duration `json:"maxDuration"`
-}
-
 type MediaConfig struct {
-	// RTSPPort is shared by the derived video, microphone, and forwarded-audio
+	// RTSPPort is shared by the derived video, microphone, and speaker
 	// RTSP URLs. Keeping it at this level prevents each nested block from needing
 	// to repeat the same server port when the common MediaMTX listener is used.
 	RTSPPort      int                 `json:"rtspPort" jsonschema:"minimum=1,maximum=65535"`
 	Video         VideoMediaConfig    `json:"video"`
 	AudioCapture  AudioCaptureConfig  `json:"audioCapture"`
 	AudioPlayback AudioPlaybackConfig `json:"audioPlayback"`
-	TTS           TTSAudioConfig      `json:"tts"`
-}
-
-type TTSAudioConfig struct {
-	Profile   string `json:"profile" jsonschema:"minLength=1"`
-	Enabled   bool   `json:"enabled"`
-	StreamURL string `json:"-"`
 }
 
 type VideoMediaConfig struct {
@@ -109,13 +92,10 @@ type AudioCaptureConfig struct {
 
 type AudioPlaybackConfig struct {
 	Profile string `json:"profile" jsonschema:"minLength=1"`
-	// AudioPlayback describes the reverse stream that VIP users publish into
-	// MediaMTX for playback on the rover speaker. The URL is a request/read URL
-	// for the rover listener, while the server converts it to publish mode when
-	// it needs to inject audio.
+	// AudioPlayback subscribes to the server-mixed speaker stream.
 	Enabled bool `json:"enabled"`
-	// ForwardURL is derived because the server and rover must agree on the exact -fwd path.
-	ForwardURL string `json:"-"`
+	// StreamURL is derived because the server and rover must agree on the exact -speaker path.
+	StreamURL string `json:"-"`
 }
 
 type CameraServoConfig struct {
@@ -197,7 +177,6 @@ type Config struct {
 	MaxWheelMMs   int                 `json:"maxWheelSpeed" jsonschema:"minimum=1,maximum=500"`
 	Media         MediaConfig         `json:"media"`
 	Audio         AudioConfig         `json:"audio"`
-	Horn          HornConfig          `json:"horn"`
 	AutoSideBrush AutoSideBrushConfig `json:"autoSideBrush"`
 	Private       PrivateConfig       `json:"private"`
 }
@@ -253,19 +232,9 @@ func DefaultConfig() Config {
 			Video:         VideoMediaConfig{Profile: "v4l2", Enabled: true},
 			AudioCapture:  AudioCaptureConfig{Profile: "alsa", Enabled: true},
 			AudioPlayback: AudioPlaybackConfig{Profile: "alsa", Enabled: true},
-			TTS:           TTSAudioConfig{Profile: "alsa", Enabled: true},
 		},
 		Audio: AudioConfig{
 			InputDevice: "hw:0,0", OutputDevice: "hw:0,0", MixerCard: "0", OutputSampleRate: 48000, OutputChannels: 2,
-		},
-		Horn: HornConfig{
-			Enabled:     true,
-			Volume:      0.25,
-			SampleRate:  48000,
-			Channels:    1,
-			SineGain:    1.0,
-			SawGain:     0.7,
-			MaxDuration: Duration{Duration: 10000 * time.Millisecond},
 		},
 		AutoSideBrush: AutoSideBrushConfig{
 			Enabled: true,
@@ -382,7 +351,6 @@ func validateConfig(cfg *Config) error {
 		return err
 	}
 	validateAudioConfig(&cfg.Audio)
-	validateHornConfig(&cfg.Horn)
 	validateAutoSideBrushConfig(&cfg.AutoSideBrush)
 	return nil
 }
@@ -446,14 +414,6 @@ func validateMediaConfig(cfg *MediaConfig, serverURL string, roverName string) e
 	if err := validateAudioPlaybackConfig(&cfg.AudioPlayback, serverURL, roverName, cfg.RTSPPort); err != nil {
 		return fmt.Errorf("audioPlayback: %w", err)
 	}
-	if cfg.TTS.Profile == "" {
-		cfg.TTS.Profile = "alsa"
-	}
-	derived, err := derivePublishURL(serverURL, roverName+"-tts", cfg.RTSPPort)
-	if err != nil {
-		return fmt.Errorf("tts: %w", err)
-	}
-	cfg.TTS.StreamURL = derived
 	return nil
 }
 
@@ -476,36 +436,16 @@ func validateAudioCaptureConfig(cfg *AudioCaptureConfig, serverURL string, rover
 }
 
 func validateAudioPlaybackConfig(cfg *AudioPlaybackConfig, serverURL string, roverName string, rtspPort int) error {
-	derived, err := deriveReadURL(serverURL, roverName+"-fwd", rtspPort)
+	// The shared profile uses the configured ALSA route for generic and AIY hardware.
+	if cfg.Profile == "aiy" {
+		cfg.Profile = "alsa"
+	}
+	derived, err := deriveReadURL(serverURL, roverName+"-speaker", rtspPort)
 	if err != nil {
-		return fmt.Errorf("derive forwardUrl: %w", err)
+		return fmt.Errorf("derive streamUrl: %w", err)
 	}
-	cfg.ForwardURL = derived
+	cfg.StreamURL = derived
 	return nil
-}
-
-func validateHornConfig(cfg *HornConfig) {
-	if cfg.Volume <= 0 {
-		cfg.Volume = 0.25
-	}
-	if cfg.Volume > 1 {
-		cfg.Volume = 1
-	}
-	if cfg.SampleRate <= 0 {
-		cfg.SampleRate = 48000
-	}
-	if cfg.Channels <= 0 {
-		cfg.Channels = 1
-	}
-	if cfg.SineGain <= 0 {
-		cfg.SineGain = 1.0
-	}
-	if cfg.SawGain <= 0 {
-		cfg.SawGain = 0.7
-	}
-	if cfg.MaxDuration.Duration <= 0 {
-		cfg.MaxDuration = Duration{Duration: 1200 * time.Millisecond}
-	}
 }
 
 func validateGPIOToggleConfig(cfg *GPIOToggleConfig) error {
@@ -581,7 +521,6 @@ func (cfg *Config) MediaMetadata() map[string]any {
 	json.Unmarshal(data, &media)
 	media["video"].(map[string]any)["publishUrl"] = cfg.Media.Video.PublishURL
 	media["audioCapture"].(map[string]any)["publishUrl"] = cfg.Media.AudioCapture.PublishURL
-	media["audioPlayback"].(map[string]any)["forwardUrl"] = cfg.Media.AudioPlayback.ForwardURL
-	media["tts"].(map[string]any)["streamUrl"] = cfg.Media.TTS.StreamURL
+	media["audioPlayback"].(map[string]any)["streamUrl"] = cfg.Media.AudioPlayback.StreamURL
 	return media
 }

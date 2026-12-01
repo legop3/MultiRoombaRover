@@ -81,6 +81,7 @@ function buildMediaMtxConfig({ config, serverPort, snapshotWriterPath }) {
       { action: 'pprof' },
     ],
     paths: {
+      '~(-speaker$|-speaker-mic-[a-f0-9-]{36}$)': { source: 'publisher' },
       '~^room-audio/': { source: 'publisher' },
       all: {
         source: 'publisher',

@@ -38,7 +38,7 @@ function isModeAllowed() {
 function sendTtsToNonPrivateRovers(text) {
   const roster = roverManager.getRoster();
   roster.forEach((entry) => {
-    if (entry?.private?.enabled || !entry?.media?.tts?.enabled) return;
+    if (entry?.private?.enabled || !entry?.media?.audioPlayback?.enabled) return;
     try {
       speakToRover(String(entry.id), { text });
     } catch (err) {

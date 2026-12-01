@@ -84,7 +84,7 @@ function maybeSpeak(socket, message, ttsOptions) {
   }
   if (!message.roverId) return;
   const record = roverManager.rovers.get(message.roverId);
-  const ttsEnabled = Boolean(record?.meta?.media?.tts?.enabled);
+  const ttsEnabled = Boolean(record?.meta?.media?.audioPlayback?.enabled);
   if (!ttsEnabled) return;
   const { isQueuedDriver } = require('../turnService');
   if (!roverManager.canDrive(message.roverId, socket) && !isQueuedDriver(message.roverId, socket?.id)) return;

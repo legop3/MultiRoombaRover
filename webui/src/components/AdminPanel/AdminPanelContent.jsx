@@ -19,39 +19,48 @@ const MODES = [
   { key: 'lockdown', label: 'Lockdown' },
 ];
 
-// These are the physical rover gain channels. Personal settings remain signed
-// percentages and never replace these server-owned base multipliers.
-const GAIN_FIELDS = [
-  { key: 'hornGain', label: 'Horn gain' },
-  { key: 'ttsGain', label: 'TTS gain' },
-  { key: 'forwardGain', label: 'Forward gain' },
-];
+function SpeakerControls({ rover, setSpeaker }) {
+  const { volume, sync1, sync2 } = rover.speaker;
+  const [draft, setDraft] = useState(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
 
-function normalizeGainDraft(source, fallback) {
-  const draft = {};
-  GAIN_FIELDS.forEach(({ key }) => {
-    draft[key] = Number.isFinite(source?.[key]) ? source[key] : fallback[key];
-  });
-  return draft;
-}
+  async function apply(settings) {
+    setPending(true);
+    setError('');
+    try {
+      await setSpeaker(rover.id, settings);
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setDraft(null);
+      setPending(false);
+    }
+  }
 
-function GainSlider({ label, value, onChange }) {
+  function commit() {
+    if (draft !== null && !pending) {
+      if (draft === volume) setDraft(null);
+      else void apply({ volume: draft });
+    }
+  }
+
   return (
-    <label className="grid gap-0.5 text-xs text-slate-200">
-      <div className="flex items-center justify-between gap-0.5">
-        <span>{label}</span>
-        <span>{Number(value).toFixed(2)}x</span>
+    <div className="space-y-1 text-xs">
+      <label className="grid gap-1">
+        <span>{rover.name || rover.id} · {draft ?? volume}%</span>
+        <input type="range" min="0" max="100" value={draft ?? volume} disabled={pending}
+          onChange={event => setDraft(Number(event.target.value))}
+          onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
+      </label>
+      <div className="flex gap-2">
+        <label><input type="checkbox" checked={sync1} disabled={pending}
+          onChange={event => void apply({ sync1: event.target.checked })} /> Sync 1</label>
+        <label><input type="checkbox" checked={sync2} disabled={pending}
+          onChange={event => void apply({ sync2: event.target.checked })} /> Sync 2</label>
       </div>
-      <input
-        type="range"
-        min="0"
-        max="4"
-        step="0.01"
-        value={value}
-        onChange={onChange}
-        className="w-full accent-emerald-500"
-      />
-    </label>
+      {error && <p role="alert" className="text-red-400">{error}</p>}
+    </div>
   );
 }
 
@@ -108,8 +117,7 @@ export default function AdminPanelContent() {
     rebootRover,
     updateRover,
     updateAllRovers,
-    setAudioLevels,
-    setPersonalAudioAdjustmentRange,
+    setSpeaker,
     setPrivateSafety,
     llmControl,
     overseerControl,
@@ -131,13 +139,6 @@ export default function AdminPanelContent() {
   const currentReason = session?.adminReason?.text || '';
   const reasonUpdatedAt = session?.adminReason?.updatedAt || null;
   const [reasonDraft, setReasonDraft] = useState(currentReason);
-  const currentAudioLevels = session?.audioLevels || {};
-  const [audioLevelDraft, setAudioLevelDraft] = useState(
-    () => normalizeGainDraft(currentAudioLevels, { hornGain: 1, ttsGain: 1, forwardGain: 1 }),
-  );
-  const [maxAdjustmentDraft, setMaxAdjustmentDraft] = useState(
-    () => Number(currentAudioLevels.maxPersonalAdjustmentPercent) || 0,
-  );
   const [privateSafetyDrafts, setPrivateSafetyDrafts] = useState({});
   const [privateSafetyDirty, setPrivateSafetyDirty] = useState({});
 
@@ -291,27 +292,6 @@ export default function AdminPanelContent() {
     }
   };
 
-  const handleAudioLevelDraft = (key) => (event) => {
-    const next = Number(event.target.value);
-    setAudioLevelDraft((current) => ({ ...(current || {}), [key]: Number.isFinite(next) ? next : 1 }));
-  };
-
-  const handleAudioLevelsSave = async () => {
-    try {
-      await setAudioLevels(audioLevelDraft);
-    } catch (err) {
-      alert(err.message);
-    }
-  };
-
-  const handlePersonalAdjustmentRangeSave = async () => {
-    try {
-      await setPersonalAudioAdjustmentRange(maxAdjustmentDraft);
-    } catch (err) {
-      alert(err.message);
-    }
-  };
-
   const handleTestRewardOverlay = async () => {
     window.dispatchEvent(
       new CustomEvent('buttonBox:rewardRunLocalTest', {
@@ -331,16 +311,6 @@ export default function AdminPanelContent() {
   useEffect(() => {
     setReasonDraft(currentReason);
   }, [currentReason]);
-
-  useEffect(() => {
-    setAudioLevelDraft(normalizeGainDraft(currentAudioLevels, { hornGain: 1, ttsGain: 1, forwardGain: 1 }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentAudioLevels.forwardGain, currentAudioLevels.hornGain, currentAudioLevels.ttsGain]);
-
-  useEffect(() => {
-    setMaxAdjustmentDraft(Number(currentAudioLevels.maxPersonalAdjustmentPercent) || 0);
-  }, [currentAudioLevels.maxPersonalAdjustmentPercent]);
-
 
   useEffect(() => {
     setPrivateSafetyDrafts((currentDrafts) => {
@@ -419,61 +389,12 @@ export default function AdminPanelContent() {
           Test Reward Popup
         </button>
       </div>
-      <div className="space-y-0.5">
-        <div className="flex items-center justify-between text-xs text-slate-400">
-          <span>Global audio levels</span>
-          {session?.audioLevels?.updatedAt ? (
-            <span>Updated {new Date(session.audioLevels.updatedAt).toLocaleString()}</span>
-          ) : null}
-        </div>
-        {GAIN_FIELDS.map(({ key, label }) => (
-          <GainSlider
-            key={key}
-            label={label}
-            value={audioLevelDraft[key]}
-            onChange={handleAudioLevelDraft(key)}
-          />
+      <section className="space-y-1">
+        <h3 className="text-sm font-medium">Rover speaker volume</h3>
+        {roster.filter(rover => rover.speaker).map(rover => (
+          <SpeakerControls key={rover.id} rover={rover} setSpeaker={setSpeaker} />
         ))}
-        <p className="text-xs text-slate-500">
-          These are the base multipliers. Approved personal adjustments are calculated around these values.
-        </p>
-        <div className="flex gap-0.5 text-xs">
-          <button type="button" onClick={handleAudioLevelsSave} className="button-dark">
-            Apply audio levels
-          </button>
-        </div>
-      </div>
-      <div className="space-y-0.5">
-        <div className="flex items-center justify-between text-xs text-slate-400">
-          <span>Maximum personal adjustment</span>
-          {session?.audioLevels?.adjustmentRangeUpdatedAt ? (
-            <span>Updated {new Date(session.audioLevels.adjustmentRangeUpdatedAt).toLocaleString()}</span>
-          ) : null}
-        </div>
-        <label className="grid gap-0.5 text-xs text-slate-200">
-          <div className="flex items-center justify-between gap-0.5">
-            <span>Allowed range in both directions</span>
-            <span>±{Math.round(Number(maxAdjustmentDraft) || 0)}%</span>
-          </div>
-          <input
-            type="range"
-            min="0"
-            max="100"
-            step="1"
-            value={maxAdjustmentDraft}
-            onChange={(event) => setMaxAdjustmentDraft(Number(event.target.value) || 0)}
-            className="w-full accent-emerald-500"
-          />
-        </label>
-        <p className="text-xs text-slate-500">
-          Users with the personal audio adjustment permission can reduce or increase each base level by this percentage.
-        </p>
-        <div className="flex gap-0.5 text-xs">
-          <button type="button" onClick={handlePersonalAdjustmentRangeSave} className="button-dark">
-            Apply adjustment range
-          </button>
-        </div>
-      </div>
+      </section>
       <div className="space-y-0.5">
         <div className="flex items-center justify-between text-xs text-slate-400">
           <span>Global objective</span>

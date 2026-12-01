@@ -38,10 +38,7 @@ export function useCommandPipeline(options = {}) {
     return rosterEntry.laser;
   }, [rosterEntry]);
 
-  const horn = useMemo(() => {
-    if (!rosterEntry?.horn || !rosterEntry.horn.enabled) return null;
-    return rosterEntry.horn;
-  }, [rosterEntry]);
+  const horn = Boolean(rosterEntry?.media?.audioPlayback?.enabled);
 
   const peripherals = useMemo(
     () => (Array.isArray(rosterEntry?.peripherals) ? rosterEntry.peripherals : []),

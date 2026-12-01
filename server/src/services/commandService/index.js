@@ -80,6 +80,12 @@ function issueCommand(roverId, payload) {
   const id = uuidv4();
   const normalizedPayload = payload;
   const message = { ...normalizedPayload, id };
+  if (payload.type === 'horn') {
+    require('../roverSpeakerService/horn').handleHorn(roverId, payload.horn);
+    observeCommand({ phase: 'dispatched', roverId, commandId: id, command: normalizedPayload });
+    queueMicrotask(() => io.emit('commandAck', { roverId, id, status: 'ok' }));
+    return id;
+  }
   record.ws.send(JSON.stringify(message));
   observeCommand({ phase: 'dispatched', roverId, commandId: id, command: normalizedPayload });
   pendingCommands.set(id, { roverId, ts: Date.now(), type: normalizedPayload.type });
@@ -112,9 +118,9 @@ overcurrentProtectionService.configureCommandIssuer((roverId, payload) => {
   return true;
 });
 
-function handleAck(msg) {
+function handleAck(msg, roverId) {
   const pending = pendingCommands.get(msg.id);
-  if (!pending) return;
+  if (!pending || pending.roverId !== roverId) return;
   pendingCommands.delete(msg.id);
   observeCommand({ phase: 'acknowledged', roverId: pending.roverId, commandId: msg.id, acknowledgement: msg });
   logger.info('Command acknowledged', pending.roverId, pending.type, msg.status);
@@ -256,8 +262,8 @@ function submitCommand(socket, { roverId, type, data } = {}, cb) {
     if (!type) {
       throw new Error('type required');
     }
-    if (type === 'audioLevels') {
-      throw new Error('audioLevels command is service-managed');
+    if (type === 'speaker') {
+      throw new Error('Speaker command is service-managed');
     }
     let payload = data ? { ...data } : {};
     if (type === 'headlight' && isHeadlightBlocked()) {
