@@ -54,13 +54,13 @@ function SourceGainSlider({ channel, saveGains }) {
   }
 
   return (
-    <div className="space-y-0.5">
+    <div className="surface-muted space-y-0.5 px-0.5 py-0.5">
       <label className="grid gap-0.5 text-xs text-slate-200">
         <span className="flex justify-between">
           <span>{label}</span>
-          <span>{`${value > 0 ? '+' : ''}${value} dB`}</span>
+          <span>{`${value > 0 ? '+' : ''}${value.toFixed(1)} dB`}</span>
         </span>
-        <input type="range" min="-12" max="12" step="1" value={value} disabled={pending}
+        <input type="range" min="-12" max="12" step="0.1" value={value} disabled={pending}
           className="w-full accent-emerald-500"
           onChange={event => {
             const next = Number(event.target.value);
@@ -71,7 +71,7 @@ function SourceGainSlider({ channel, saveGains }) {
           onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
       </label>
       <label className="inline-flex items-center gap-1 text-xs">
-        <input type="checkbox" checked={muted} disabled={pending}
+        <input type="checkbox" className="accent-emerald-400" checked={muted} disabled={pending}
           aria-label={`Mute ${label}`}
           onChange={event => void save({ muted: event.target.checked })} />
         Mute
@@ -83,12 +83,11 @@ function SourceGainSlider({ channel, saveGains }) {
 
 function SourceMixer({ channels, saveGains }) {
   return (
-    <section className="space-y-1">
-      <h3 className="text-sm font-medium">Global source mixer</h3>
+    <CardFrame title="Global source mixer" bodyClassName="space-y-0.5 p-0.5">
       {channels.map(channel => (
         <SourceGainSlider key={channel.id} channel={channel} saveGains={saveGains} />
       ))}
-    </section>
+    </CardFrame>
   );
 }
 
@@ -119,18 +118,18 @@ function SpeakerControls({ rover, setSpeaker }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-300">
       <label className="grid gap-1">
         <span>Speaker volume · {draft ?? volume}%</span>
         <input type="range" min="0" max="100" value={draft ?? volume} disabled={pending}
-          aria-label={`${rover.name || rover.id} speaker volume`}
+          aria-label={`${rover.name || rover.id} speaker volume`} className="w-full accent-emerald-500"
           onChange={event => setDraft(Number(event.target.value))}
           onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
       </label>
       <div className="flex gap-2">
-        <label><input type="checkbox" checked={sync1} disabled={pending}
+        <label className="inline-flex items-center gap-0.5"><input type="checkbox" className="accent-emerald-400" checked={sync1} disabled={pending}
           onChange={event => void apply({ sync1: event.target.checked })} /> Sync 1</label>
-        <label><input type="checkbox" checked={sync2} disabled={pending}
+        <label className="inline-flex items-center gap-0.5"><input type="checkbox" className="accent-emerald-400" checked={sync2} disabled={pending}
           onChange={event => void apply({ sync2: event.target.checked })} /> Sync 2</label>
       </div>
       {error && <p role="alert" className="text-red-400">{error}</p>}

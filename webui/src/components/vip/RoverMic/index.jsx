@@ -5,7 +5,8 @@ import { useSessionActions, useSessionSelector } from '../../../context/SessionC
 import useServerUrl from '../../../hooks/useServerUrl.js';
 import MediaMTXWebRTCPublisher from '../../../../.cache/mediamtx/publisher.js';
 import { waitForOutboundAudioFlow } from './whipTransport.js';
-import ControlHint from '../../ControlHint/index.jsx';
+import { useControlHintLabel } from '../../ControlHint/useControlHintLabel.js';
+import KeyPill from '../../KeyPill.jsx';
 import CardFrame from '../../CardFrame/index.jsx';
 
 export default function RoverMic({ roverId }) {
@@ -13,6 +14,7 @@ export default function RoverMic({ roverId }) {
   const available = useSessionSelector(state => state.connected &&
     state.session?.roster?.some(rover => rover.id === roverId && rover.media?.audioPlayback?.enabled));
   const connected = useSessionSelector(state => state.session?.roverMics?.[roverId] === 'connected');
+  const binding = useControlHintLabel('micPtt');
   const ptt = useControlSelector(control => Boolean(control.state.mic?.pttActive));
   const { value, save } = useSettingsNamespace('roverMic', { openMicEnabled: false });
   const open = Boolean(value?.openMicEnabled);
@@ -112,9 +114,9 @@ export default function RoverMic({ roverId }) {
   }, [connected, status, stop]);
 
   return (
-    <CardFrame title="Rover mic" bodyClassName="space-y-2 p-2 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="button-dark touch-none" disabled={!available}
+    <CardFrame title="Rover mic" bodyClassName="space-y-0.5 p-0.5 text-sm text-slate-300">
+      <div className="flex flex-wrap items-center gap-0.5">
+        <button type="button" className="button-dark inline-flex touch-none items-center gap-0.5" disabled={!available}
           onPointerDown={event => {
             event.currentTarget.setPointerCapture(event.pointerId);
             setHeld(true);
@@ -124,16 +126,16 @@ export default function RoverMic({ roverId }) {
           onPointerCancel={() => setHeld(false)}
           onKeyDown={event => { if (event.key === ' ' || event.key === 'Enter') setHeld(true); }}
           onKeyUp={() => setHeld(false)} onBlur={() => setHeld(false)}>
-          Hold to talk <ControlHint actionId="micPtt" />
+          Hold to talk <KeyPill label={binding} />
         </button>
-        <label className="inline-flex items-center gap-1">
-          <input type="checkbox" checked={open} disabled={!available}
+        <label className="surface-muted flex items-center gap-0.5 px-0.5 py-0.5 text-xs">
+          <input type="checkbox" className="accent-emerald-400" checked={open} disabled={!available}
             onChange={event => save({ openMicEnabled: event.target.checked })} /> Open mic
         </label>
       </div>
-      {status === 'connecting' && <p role="status">Connecting mic…</p>}
-      {connected && wanted && <p role="status">Mic live</p>}
-      {error && <p role="alert" className="text-red-400">{error}</p>}
+      {status === 'connecting' && <p role="status" className="text-xs text-slate-400">Connecting mic…</p>}
+      {connected && wanted && <p role="status" className="text-xs text-slate-400">Mic live</p>}
+      {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
     </CardFrame>
   );
 }

@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import { FaBullhorn, FaCrosshairs, FaLightbulb } from 'react-icons/fa';
 import { useControlActions, useControlSelector } from '../../../../controls/index.js';
 import ControlHint from '../../../ControlHint/index.jsx';
+import RoverMicHint from '../../../RoverMicHint.jsx';
 import { useSessionSelector } from '../../../../context/SessionContext.jsx';
 import useCanControlRover from '../../../../hooks/useCanControlRover.js';
 import RoundControl from './RoundControl.jsx';
@@ -64,6 +65,7 @@ export default function BottomLeftPod({ roverId }) {
             ownership remains the other independent control restriction. */}
         {laser ? <RoundControl label="Laser" icon={FaCrosshairs} keyLabel={<ControlHint actionId="laserToggle" />} active={laserOn} disabled={!canControl || roomLightsLockedOn} onClick={() => setLaser(!laserOn)} className="absolute left-[5.338rem] top-[4.021rem]" /> : null}
       </PeripheralPod>
+      {open && hornDevice && <RoverMicHint className="pointer-events-none absolute bottom-1 left-40 z-20" />}
       {hornDevice ? <HornSettingsExpansion open={hornSettingsOpen} onOpenChange={setHornSettingsOpen} /> : null}
     </>
   );

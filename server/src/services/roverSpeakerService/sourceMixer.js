@@ -10,7 +10,7 @@ const channels = new Map();
 let overrides = new Map();
 
 function validGainDb(value) {
-  return Number.isInteger(value) && value >= -12 && value <= 12;
+  return Number.isFinite(value) && value >= -12 && value <= 12 && Number.isInteger(value * 10);
 }
 
 function savedSettings(value) {
@@ -18,7 +18,7 @@ function savedSettings(value) {
   // Convert saved linear gains from the previous mixer scale.
   if (!Number.isFinite(value) || value < 0 || value > 4) return null;
   if (value === 0) return { gainDb: 0, muted: true };
-  return { gainDb: Math.max(-12, Math.min(12, Math.round(20 * Math.log10(value)))), muted: false };
+  return { gainDb: Math.max(-12, Math.min(12, Math.round(200 * Math.log10(value)) / 10)), muted: false };
 }
 
 try {
@@ -72,7 +72,7 @@ function setSourceGains(changes) {
     const updated = { ...previous, ...patch };
     if (!fields.length || fields.some(key => key !== 'gainDb' && key !== 'muted') ||
         !validGainDb(updated.gainDb) || typeof updated.muted !== 'boolean') {
-      throw new Error('Use whole-number gains from −12 to +12 dB and a boolean mute');
+      throw new Error('Use 0.1 dB steps from −12 to +12 dB and a boolean mute');
     }
     if (updated.gainDb !== previous.gainDb || updated.muted !== previous.muted) {
       next.set(id, updated);

@@ -17,6 +17,7 @@ import { useControlActions, useControlSelector } from '../../../controls/index.j
 import RoverQueuesPanel from '../../../components/RoverQueuesPanel/index.jsx';
 import RawUserPilePanel from '../../../components/RawUserPilePanel/index.jsx';
 import ControlHint from '../../../components/ControlHint/index.jsx';
+import RoverMicHint from '../../../components/RoverMicHint.jsx';
 import GPIOToggleControl from '../../../components/GPIOToggleControl/index.jsx';
 import HornControl from '../../../components/HornControl/index.jsx';
 import CameraTiltControl from '../../../components/CameraTiltControl/index.jsx';
@@ -152,6 +153,7 @@ function DriveDockPanel() {
               heat={horn?.heat}
             />
           )}
+          {hornAvailable && <RoverMicHint />}
           {cameraEnabled && (
             <CameraTiltControl
               value={value}

@@ -68,10 +68,10 @@ export default function VipPanel() {
         <div className="@[32rem]:col-span-2">
           {isVerified ? (
             <div className="space-y-2">
-              <VipRoverLearningCard />
-              <VipMidiBeeperCard />
               <RoverMic key={`mic-${ownRoverId}`} roverId={ownRoverId} />
               <RoverAudioFile key={`file-${ownRoverId}`} roverId={ownRoverId} />
+              <VipRoverLearningCard />
+              <VipMidiBeeperCard />
             </div>
           ) : (
             <section className="surface h-full">

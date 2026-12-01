@@ -9,6 +9,7 @@ import { useTelemetrySelector } from '../../context/TelemetryContext.jsx';
 import { dockTelemetryEqual, selectDockTelemetry } from '../../context/telemetryViews.js';
 import useCanControlRover from '../../hooks/useCanControlRover.js';
 import HornControl from '../HornControl/index.jsx';
+import RoverMicHint from '../RoverMicHint.jsx';
 import GPIOToggleControl from '../GPIOToggleControl/index.jsx';
 import { AUX_ZERO } from './constants.js';
 import VacuumControls from './VacuumControls.jsx';
@@ -170,7 +171,7 @@ function AuxColumnContent({ accessoriesAvailable, onShowAccessories }) {
           </div>
         ) : null}
       </div>
-      <div className="mobile-touch-control min-h-0">
+      <div className="mobile-touch-control flex min-h-0 flex-col gap-0.5">
         {hornAvailable ? (
           <HornControl
             icon={FaBullhorn}
@@ -182,9 +183,10 @@ function AuxColumnContent({ accessoriesAvailable, onShowAccessories }) {
             defaultShowSettings={false}
             showSettingsToggle
             compactSettings
-            className="h-full"
+            className="min-h-0 flex-1"
           />
         ) : null}
+        {hornAvailable && <RoverMicHint />}
       </div>
     </div>
   );
