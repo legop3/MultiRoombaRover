@@ -15,7 +15,7 @@ export default function RoverMic({ roverId }) {
     state.session?.roster?.some(rover => rover.id === roverId && rover.media?.audioPlayback?.enabled));
   const connected = useSessionSelector(state => state.session?.roverMics?.[roverId] === 'connected');
   const binding = useControlHintLabel('micPtt');
-  const ptt = useControlSelector(control => Boolean(control.state.mic?.pttActive));
+  const ptt = useControlSelector(control => Boolean(control.state.mic?.pttActive || control.state.mic?.touchRoverId === roverId));
   const { value, save } = useSettingsNamespace('roverMic', { openMicEnabled: false });
   const open = Boolean(value?.openMicEnabled);
   const [held, setHeld] = useState(false);

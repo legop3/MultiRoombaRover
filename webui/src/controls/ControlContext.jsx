@@ -643,8 +643,8 @@ export function ControlSystemProvider({ children }) {
     dispatch({ type: 'control/register-input-state', payload: { source, state: data } });
   }, []);
 
-  const setMicPttActive = useCallback((active) => {
-    dispatch({ type: 'control/set-mic-ptt', payload: Boolean(active) });
+  const setMicPttActive = useCallback((active, touchRoverId) => {
+    dispatch({ type: 'control/set-mic-ptt', payload: { active: Boolean(active), touchRoverId } });
   }, []);
 
   const setPeripheralControl = useCallback(

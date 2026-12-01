@@ -1,10 +1,12 @@
 const io = require('../../globals/io');
 const roverManager = require('../roverManager');
+const { isAdmin } = require('../roleService');
 const turnService = require('../turnService');
 const { isMuted, isVerified, verificationEvents } = require('../verificationService');
 
 function check(socket, id) {
   if (!roverManager.rovers.get(id)?.meta?.media?.audioPlayback?.enabled) throw new Error('Rover speaker unavailable');
+  if (isAdmin(socket)) return;
   if (!isVerified(socket)) throw new Error('VIP verification required');
   if (isMuted(socket)) throw new Error('Muted');
   if (!roverManager.isDriver(id, socket) || !turnService.canDrive(id, socket)) {

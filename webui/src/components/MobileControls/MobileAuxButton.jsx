@@ -3,10 +3,11 @@
 // Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
 import { triggerTouchHaptic } from '../../lib/touchHaptics.js';
 
-export default function MobileAuxButton({ id, label, icon: Icon, values, color, disabled, onPress, onRelease }) {
+export default function MobileAuxButton({ id, label, ariaLabel, icon: Icon, values, color, disabled, onPress, onRelease }) {
   return (
     <button
       type="button"
+      aria-label={ariaLabel}
       disabled={disabled}
       onPointerDown={(event) => {
         event.preventDefault();

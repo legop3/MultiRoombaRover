@@ -3,7 +3,7 @@ import { useControlHintLabel } from './ControlHint/useControlHintLabel.js';
 import KeyPill from './KeyPill.jsx';
 
 export default function RoverMicHint({ className = '' }) {
-  const verified = useSessionSelector(state => Boolean(state.session?.isVerified));
+  const verified = useSessionSelector(state => Boolean(state.session?.isVerified || state.session?.role === 'admin' || state.session?.role === 'lockdown'));
   const binding = useControlHintLabel('micPtt');
   if (!verified || !binding) return null;
   return (
