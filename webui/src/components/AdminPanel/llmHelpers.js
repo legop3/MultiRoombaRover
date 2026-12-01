@@ -7,36 +7,31 @@ export function buildLlmLargeIndicatorFromState(state) {
   const errors = state?.errors || {};
   if (runtime.inFlight) {
     return {
-      label: 'IN FLIGHT',
+      label: 'In flight',
       detail: runtime.reason || 'Generating commentary now',
-      className: 'border-amber-400/60 bg-amber-700/20 text-amber-200',
     };
   }
   if (runtime.outcome === 'posted') {
     return {
-      label: 'POSTED',
+      label: 'Posted',
       detail: output.posted ? `Last: ${output.posted}` : 'Commentary posted',
-      className: 'border-emerald-400/60 bg-emerald-700/20 text-emerald-200',
     };
   }
   if (runtime.outcome === 'skipped') {
     return {
-      label: 'SKIPPED',
+      label: 'Skipped',
       detail: runtime.reason || 'Model chose to skip',
-      className: 'border-slate-400/60 bg-slate-700/30 text-slate-200',
     };
   }
   if (runtime.outcome === 'failed') {
     return {
-      label: 'FAILED',
+      label: 'Failed',
       detail: errors.message || runtime.reason || 'Tick failed',
-      className: 'border-red-400/60 bg-red-700/20 text-red-200',
     };
   }
   return {
-    label: runtime.running ? 'IDLE' : 'STOPPED',
+    label: runtime.running ? 'Idle' : 'Stopped',
     detail: runtime.reason || 'Waiting for next tick',
-    className: 'border-sky-400/50 bg-sky-700/20 text-sky-200',
   };
 }
 

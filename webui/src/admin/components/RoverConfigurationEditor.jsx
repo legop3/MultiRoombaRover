@@ -46,7 +46,12 @@ function RoverForm({ socket, record, online }) {
     } catch (error) { setMessage(error.message); }
     finally { setBusy(false); }
   }
-  return <div className="space-y-2">
+  return <div className="space-y-0.5">
+    <div className="flex flex-wrap items-end gap-0.5">
+      <button type="button" className="button-dark text-xs" disabled={busy || !online} onClick={() => save()}>
+        {busy ? 'Saving…' : 'Save to this rover'}
+      </button>
+    </div>
     <p className="text-sm">{online ? 'Management connected' : 'Management offline — edits are retained locally.'}</p>
     {record.updateStatus && <p role="status">Update: {record.updateStatus.state} — {record.updateStatus.message}</p>}
     <p role="status">{message}</p>
@@ -57,7 +62,7 @@ function RoverForm({ socket, record, online }) {
       renderObjectFooter={(path) => path.length === 2 && path[0] === 'media' && record.profiles?.[path[1]]
         ? <MediaProfiles socket={socket} record={record} online={online && !busy} category={path[1]}
             draft={draft} /> : null} />
-    <button type="button" className="button-dark text-xs" disabled={busy || !online} onClick={() => save()}>Save to this rover</button>
+
   </div>;
 }
 
@@ -112,10 +117,11 @@ function MediaProfiles({ socket, record, online, category, draft }) {
   </div>;
 }
 
-export default function RoverConfigurationEditor({ socket, selected, onSelect }) {
+export function useManagementRecords(socket) {
   const [records, setRecords] = useState({});
   const [error, setError] = useState('');
   useEffect(() => {
+    if (!socket) return;
     let active = true;
     // Keep drafts mounted on disconnect. Only an authoritative new hello
     // replaces the form, including when configuration changes the rover name.
@@ -162,15 +168,10 @@ export default function RoverConfigurationEditor({ socket, selected, onSelect })
       socket.off('roverManagement:updateStatus', updateStatus);
     };
   }, [socket]);
-  const id = selected || Object.keys(records)[0] || '';
-  const record = records[id];
-  return <div id="fleet-configuration" className="space-y-0.5 scroll-mt-4">
-    <h2 className="text-sm font-semibold">Configure rover</h2>
-    {error && <p role="alert">{error}</p>}
-    <label>Rover <select className="bg-slate-900 text-slate-100" value={id} onChange={(event) => onSelect(event.target.value)}>
-      {!id && <option value="">No management connections</option>}
-      {Object.values(records).map((entry) => <option key={entry.roverId} value={entry.roverId}>{entry.roverId}{entry.online ? '' : ' (offline)'}</option>)}
-    </select></label>
-    {record && <RoverForm key={`${id}:${JSON.stringify(record.config)}`} socket={socket} record={record} online={record.online} />}
-  </div>;
+  return { records, error };
+}
+
+export default function RoverConfigurationEditor({ socket, record }) {
+  if (!record) return <p>Waiting for a management connection.</p>;
+  return <RoverForm key={JSON.stringify([record.roverId, record.config])} socket={socket} record={record} online={record.online} />;
 }

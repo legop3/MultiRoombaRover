@@ -4,12 +4,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from '../../context/SessionContext.jsx';
 import { useSocket } from '../../context/SocketContext.jsx';
-import RoverConfigurationEditor from '../../admin/components/RoverConfigurationEditor.jsx';
-import RoverRoster from '../RoverRoster/index.jsx';
+import RoverConfigurationEditor, { useManagementRecords } from '../../admin/components/RoverConfigurationEditor.jsx';
+import Tabs, { Tab, TabList } from '../Tabs/index.jsx';
 import LlmCommentaryPanel from './LlmCommentaryPanel.jsx';
 import OverseerControlPanel from './OverseerControlPanel.jsx';
 import ReplaySnapshotHealth from './ReplaySnapshotHealth.jsx';
 import AdminIpLogPanel from './AdminIpLogPanel.jsx';
+import RoverLabel from '../RoverLabel/index.jsx';
 import CardFrame from '../CardFrame/index.jsx';
 
 const MODES = [
@@ -54,14 +55,14 @@ function SourceGainSlider({ channel, saveGains }) {
   }
 
   return (
-    <div className="surface-muted space-y-0.5 px-0.5 py-0.5">
+    <div className="grid grid-cols-[1fr_auto] items-center gap-x-0.5 py-0.5">
       <label className="grid gap-0.5 text-xs text-slate-200">
         <span className="flex justify-between">
           <span>{label}</span>
           <span>{`${value > 0 ? '+' : ''}${value.toFixed(1)} dB`}</span>
         </span>
         <input type="range" min="-12" max="12" step="0.1" value={value} disabled={pending}
-          className="w-full accent-emerald-500"
+          className="w-full"
           onChange={event => {
             const next = Number(event.target.value);
             uncommitted.current = next;
@@ -70,8 +71,8 @@ function SourceGainSlider({ channel, saveGains }) {
           }}
           onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
       </label>
-      <label className="inline-flex items-center gap-1 text-xs">
-        <input type="checkbox" className="accent-emerald-400" checked={muted} disabled={pending}
+      <label className="inline-flex items-center gap-0.5 text-xs">
+        <input type="checkbox" checked={muted} disabled={pending}
           aria-label={`Mute ${label}`}
           onChange={event => void save({ muted: event.target.checked })} />
         Mute
@@ -83,7 +84,7 @@ function SourceGainSlider({ channel, saveGains }) {
 
 function SourceMixer({ channels, saveGains }) {
   return (
-    <CardFrame title="Global source mixer" bodyClassName="space-y-0.5 p-0.5">
+    <CardFrame title="Global source mixer" bodyClassName="px-0.5">
       {channels.map(channel => (
         <SourceGainSlider key={channel.id} channel={channel} saveGains={saveGains} />
       ))}
@@ -118,18 +119,18 @@ function SpeakerControls({ rover, setSpeaker }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-300">
-      <label className="grid gap-1">
+    <div className="flex flex-wrap items-center gap-x-0.5 gap-y-0.5 text-xs text-slate-300">
+      <label className="grid gap-0.5">
         <span>Speaker volume · {draft ?? volume}%</span>
         <input type="range" min="0" max="100" value={draft ?? volume} disabled={pending}
-          aria-label={`${rover.name || rover.id} speaker volume`} className="w-full accent-emerald-500"
+          aria-label={`${rover.name || rover.id} speaker volume`} className="w-full"
           onChange={event => setDraft(Number(event.target.value))}
           onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
       </label>
-      <div className="flex gap-2">
-        <label className="inline-flex items-center gap-0.5"><input type="checkbox" className="accent-emerald-400" checked={sync1} disabled={pending}
+      <div className="flex gap-0.5">
+        <label className="inline-flex items-center gap-0.5"><input type="checkbox" checked={sync1} disabled={pending}
           onChange={event => void apply({ sync1: event.target.checked })} /> Sync 1</label>
-        <label className="inline-flex items-center gap-0.5"><input type="checkbox" className="accent-emerald-400" checked={sync2} disabled={pending}
+        <label className="inline-flex items-center gap-0.5"><input type="checkbox" checked={sync2} disabled={pending}
           onChange={event => void apply({ sync2: event.target.checked })} /> Sync 2</label>
       </div>
       {error && <p role="alert" className="text-red-400">{error}</p>}
@@ -200,7 +201,19 @@ export default function AdminPanelContent() {
     overseerControlState,
   } = useSession();
   const roster = useMemo(() => session?.roster ?? [], [session?.roster]);
-  const [configurationRover, setConfigurationRover] = useState('');
+  const [view, setView] = useState('Rovers');
+  const [selectedId, setSelectedId] = useState('');
+  const isAdmin =
+    session?.role === 'admin' ||
+    session?.role === 'lockdown';
+  const isLockdownAdmin = session?.role === 'lockdown';
+
+  const { records, error: managementError } = useManagementRecords(isAdmin ? socket : null);
+  // A rover can have a management connection before it joins the driving roster.
+  const fleet = new Map(roster.map(entry => [String(entry.id), entry]));
+  for (const id of Object.keys(records)) {
+    if (!fleet.has(id)) fleet.set(id, null);
+  }
   const [lockStates, setLockStates] = useState({});
   const [rebootStates, setRebootStates] = useState({});
   const [updateStates, setUpdateStates] = useState({});
@@ -215,11 +228,6 @@ export default function AdminPanelContent() {
   const [reasonDraft, setReasonDraft] = useState(currentReason);
   const [privateSafetyDrafts, setPrivateSafetyDrafts] = useState({});
   const [privateSafetyDirty, setPrivateSafetyDirty] = useState({});
-
-  const isAdmin =
-    session?.role === 'admin' ||
-    session?.role === 'lockdown';
-  const isLockdownAdmin = session?.role === 'lockdown';
 
   const currentMode = session?.mode ?? 'open';
 
@@ -442,215 +450,122 @@ export default function AdminPanelContent() {
 
   if (!isAdmin) return null;
 
-  const actions = (
-        <select value={currentMode} onChange={handleModeChange} className="field-input text-sm">
-          {MODES.map((mode) => (
-            <option key={mode.key} value={mode.key}>
-              {mode.label}
-            </option>
-          ))}
-        </select>
-  );
+  const body = 'grid gap-0.5 p-0.5 text-sm';
+  const columns = 'grid items-start gap-0.5 grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))]';
 
   return (
-    <><CardFrame title="Admin controls" actions={actions} bodyClassName="space-y-0.5 text-base">
-      <div className="flex gap-0.5 text-xs">
-        <button
-          type="button"
-          onClick={handleTestRewardOverlay}
-          className="button-dark"
-        >
-          Test Reward Popup
-        </button>
-      </div>
-      {session?.speakerSourceChannels?.length > 0 && (
-        <SourceMixer channels={session.speakerSourceChannels} saveGains={setSpeakerSourceGains} />
-      )}
-      <div className="space-y-0.5">
-        <div className="flex items-center justify-between text-xs text-slate-400">
-          <span>Global objective</span>
-          {goalUpdatedAt ? (
-            <span>Updated {new Date(goalUpdatedAt).toLocaleString()}</span>
-          ) : null}
-        </div>
-        <input
-          type="text"
-          value={goalDraft}
-          onChange={(event) => setGoalDraft(event.target.value)}
-          placeholder="Set a global objective"
-          className="field-input text-sm"
-        />
-        <div className="flex gap-0.5 text-xs">
-          <button type="button" onClick={handleGoalSave} className="button-dark">
-            Set objective
-          </button>
-          <button type="button" onClick={handleGoalClear} className="button-danger">
-            Clear
-          </button>
-        </div>
-      </div>
-      <div className="space-y-0.5">
-        <div className="flex items-center justify-between text-xs text-slate-400">
-          <span>Admin mode reason</span>
-          {reasonUpdatedAt ? (
-            <span>Updated {new Date(reasonUpdatedAt).toLocaleString()}</span>
-          ) : null}
-        </div>
-        <textarea
-          value={reasonDraft}
-          onChange={(event) => setReasonDraft(event.target.value)}
-          placeholder="Set an admin mode reason"
-          className="field-input text-sm min-h-14"
-        />
-        <div className="flex gap-0.5 text-xs">
-          <button type="button" onClick={handleReasonSave} className="button-dark">
-            Set reason
-          </button>
-          <button type="button" onClick={handleReasonClear} className="button-danger">
-            Clear
-          </button>
-        </div>
+    <div className="min-w-0 space-y-0.5">
+      <div className="flex flex-wrap items-center gap-0.5">
+        <Tabs currentTab={view} onTabChange={setView}>
+          <TabList>
+            {['Rovers', 'Session', 'Monitoring'].map(name => <Tab key={name} id={name}>{name}</Tab>)}
+          </TabList>
+        </Tabs>
       </div>
 
-    </CardFrame>
-    <CardFrame title="Fleet management" bodyClassName="space-y-5">
-      <div className="flex items-center justify-between gap-0.5 text-xs">
-        <span className="text-slate-400">Rovers</span>
-        <button
-          type="button"
-          onClick={handleUpdateAll}
-          disabled={roster.length === 0}
-          className="button-danger disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          Update All
-        </button>
+      {/* Keep configuration drafts and management feedback while switching views. */}
+      <div hidden={view !== 'Rovers'}>
+        {managementError && <p role="alert">{managementError}</p>}
+        {fleet.has(selectedId) ? <CardFrame title={`Configure ${fleet.get(selectedId)?.name || selectedId}`} color={fleet.get(selectedId)?.color}
+          actions={<button className="button-dark" onClick={() => setSelectedId('')}>Back to rovers</button>}
+          bodyClassName="grid gap-0.5 p-0.5 text-sm">
+          {fleet.get(selectedId)?.private?.enabled && privateSafetyDrafts[selectedId] &&
+            <PrivateSafetySettings safety={privateSafetyDrafts[selectedId]} editable={isLockdownAdmin}
+              dirty={privateSafetyDirty[selectedId]} update={patch => updatePrivateSafetyDraft(selectedId, patch)}
+              save={() => handlePrivateSafetySave(selectedId)} />}
+          <RoverConfigurationEditor socket={socket} record={records[selectedId]} />
+        </CardFrame> : <CardFrame title="Rovers" meta={fleet.size}
+          actions={<button className="button-danger text-xs" disabled={!roster.length} onClick={handleUpdateAll}>Update all rovers</button>}
+          bodyClassName="@container p-0.5 text-xs">
+          {!fleet.size && <p>No rovers connected.</p>}
+          <ul className="grid gap-0.5">
+            {Array.from(fleet, ([id, rover]) => (
+              <li key={id} className="surface grid items-start gap-0.5 @sm:grid-cols-2 @3xl:grid-cols-[minmax(9rem,1.3fr)_1fr_1.5fr_1fr]">
+                <div className="grid justify-items-start gap-0.5">
+                  <RoverLabel as="button" type="button" rover={rover} fallback={id} aria-label={`Configure ${rover?.name || id}`}
+                    onClick={() => setSelectedId(id)} />
+                  {rover ? <>
+                    <code className="break-all">{rover.ipAddress || 'IP unavailable'}</code>
+                    <span>Battery {rover.batteryState?.percentDisplay == null ? 'unavailable' : `${rover.batteryState.percentDisplay}%`}</span>
+                  </> : <span>{records[id].online ? 'Management only' : 'Offline'}</span>}
+                </div>
+                {rover && <>
+                  <fieldset className="min-w-0">
+                    <legend className="font-semibold">Driver access</legend>
+                    {lockMap[id] && rover.lockReason && <p>{rover.lockReason}</p>}
+                    <div className="flex flex-wrap gap-0.5">
+                      <button className="button-dark" onClick={() => handleLockToggle(rover.id, !lockMap[id])}>{lockMap[id] ? 'Unlock' : 'Lock'}</button>
+                      <button className="button-dark" onClick={() => handleForceControl(rover.id)}>Force control</button>
+                    </div>
+                  </fieldset>
+                  {rover.speaker && <SpeakerControls rover={rover} setSpeaker={setSpeaker} />}
+                  <fieldset className="min-w-0 @3xl:col-start-4">
+                    <legend className="font-semibold">Maintenance</legend>
+                    <div className="flex flex-wrap gap-0.5">
+                      <button className="button-dark" disabled={updateStates[id]} onClick={() => handleUpdate(rover)}>{updateStates[id] ? 'Updating…' : 'Update'}</button>
+                      <button className="button-danger" disabled={rebootStates[id]} onClick={() => handleReboot(rover)}>{rebootStates[id] ? 'Rebooting…' : 'Reboot'}</button>
+                    </div>
+                  </fieldset>
+                </>}
+              </li>
+            ))}
+          </ul>
+        </CardFrame>}
       </div>
-      <RoverRoster
-        roster={roster}
-        renderControls={rover => rover.speaker && <SpeakerControls rover={rover} setSpeaker={setSpeaker} />}
-        renderActions={(rover) => (
-          <div className="flex flex-wrap items-center gap-0.5 text-xs">
-            <a href="#fleet-configuration" className="button-dark" onClick={() => setConfigurationRover(String(rover.id))}>Configure</a>
-            <button
-              type="button"
-              onClick={() => handleLockToggle(rover.id, !lockMap[rover.id])}
-              className="button-dark"
-            >
-              {lockMap[rover.id] ? 'Unlock' : 'Lock'}
-            </button>
-            <button type="button" onClick={() => handleForceControl(rover.id)} className="button-dark">
-              Force
-            </button>
-            <button
-              type="button"
-              onClick={() => handleReboot(rover)}
-              disabled={Boolean(rebootStates[rover.id])}
-              className="button-danger disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {rebootStates[rover.id] ? 'Rebooting...' : 'Reboot'}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleUpdate(rover)}
-              disabled={Boolean(updateStates[rover.id])}
-              className="button-danger disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {updateStates[rover.id] ? 'Updating...' : 'Update'}
-            </button>
-            <span className="text-slate-400">IP: <code className="text-slate-200 select-all break-all">{rover.ipAddress || 'Unavailable'}</code></span>
-            {rover?.private?.enabled ? (
-              <div className="w-full rounded-sm border border-slate-700/70 p-0.5 space-y-0.5 text-[0.7rem]">
-                <div className="text-slate-300">Private safety</div>
-                <label className="flex items-center gap-0.5">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(privateSafetyDrafts?.[rover.id]?.speedLimitEnabled)}
-                    disabled={!isLockdownAdmin}
-                    onChange={(event) =>
-                      updatePrivateSafetyDraft(rover.id, { speedLimitEnabled: Boolean(event.target.checked) })}
-                  />
-                  <span>Speed limit</span>
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="500"
-                  className="field-input text-xs w-20"
-                  disabled={!isLockdownAdmin}
-                  value={privateSafetyDrafts?.[rover.id]?.speedLimitMaxWheelSpeed ?? 250}
-                  onChange={(event) =>
-                    updatePrivateSafetyDraft(rover.id, {
-                      speedLimitMaxWheelSpeed: Number(event.target.value) || 250,
-                    })}
-                />
-                <label className="flex items-center gap-0.5">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(privateSafetyDrafts?.[rover.id]?.hardOvercurrentEnabled)}
-                    disabled={!isLockdownAdmin}
-                    onChange={(event) =>
-                      updatePrivateSafetyDraft(rover.id, { hardOvercurrentEnabled: Boolean(event.target.checked) })}
-                  />
-                  <span>Hard overcurrent</span>
-                </label>
-                <label className="flex items-center gap-0.5">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(privateSafetyDrafts?.[rover.id]?.hardBumpEnabled)}
-                    disabled={!isLockdownAdmin}
-                    onChange={(event) =>
-                      updatePrivateSafetyDraft(rover.id, { hardBumpEnabled: Boolean(event.target.checked) })}
-                  />
-                  <span>Hard bump</span>
-                </label>
-                <label className="flex items-center gap-0.5">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(privateSafetyDrafts?.[rover.id]?.cliffEnabled)}
-                    disabled={!isLockdownAdmin}
-                    onChange={(event) =>
-                      updatePrivateSafetyDraft(rover.id, { cliffEnabled: Boolean(event.target.checked) })}
-                  />
-                  <span>Cliff safety</span>
-                </label>
-                <label className="flex items-center gap-0.5">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(privateSafetyDrafts?.[rover.id]?.virtualWallEnabled)}
-                    disabled={!isLockdownAdmin}
-                    onChange={(event) =>
-                      updatePrivateSafetyDraft(rover.id, { virtualWallEnabled: Boolean(event.target.checked) })}
-                  />
-                  <span>Virtual wall</span>
-                </label>
-                <button
-                  type="button"
-                  disabled={!isLockdownAdmin}
-                  onClick={() => handlePrivateSafetySave(rover.id)}
-                  className="button-dark disabled:opacity-50"
-                >
-                  Apply Safety
-                </button>
-              </div>
-            ) : null}
-          </div>
-        )}
-      />
-      <RoverConfigurationEditor socket={socket} selected={configurationRover} onSelect={setConfigurationRover} />
-    </CardFrame>
-    <CardFrame title="Monitoring" bodyClassName="space-y-3">
-      <ReplaySnapshotHealth health={health} roster={roster} />
-      <LlmCommentaryPanel
-        state={llmCommentaryState}
-        onClearHistory={handleClearLlmHistory}
-        clearingHistory={clearingLlmHistory}
-      />
-      <OverseerControlPanel
-        state={overseerControlState}
-        onClearHistory={handleClearOverseerHistory}
-        clearingHistory={clearingOverseerHistory}
-      />
-      <AdminIpLogPanel entries={adminLogs} />
-    </CardFrame></>
+
+      {view === 'Session' && <div className={columns}>
+        <CardFrame title="Session controls" bodyClassName={body}>
+          <label className="grid gap-0.5">Operating mode
+            <select value={currentMode} onChange={handleModeChange} className="field-input">
+              {MODES.map(mode => <option key={mode.key} value={mode.key}>{mode.label}</option>)}
+            </select>
+          </label>
+          <SessionField label="Global objective" value={goalDraft} updated={goalUpdatedAt} change={setGoalDraft} save={handleGoalSave} clear={handleGoalClear} />
+          <SessionField multiline label="Admin mode reason" value={reasonDraft} updated={reasonUpdatedAt} change={setReasonDraft} save={handleReasonSave} clear={handleReasonClear} />
+        </CardFrame>
+        {!!session?.speakerSourceChannels?.length && <SourceMixer channels={session.speakerSourceChannels} saveGains={setSpeakerSourceGains} />}
+        <CardFrame title="Reward overlay" bodyClassName={body}>
+          <button className="button-dark justify-self-start" onClick={handleTestRewardOverlay}>Test reward popup</button>
+        </CardFrame>
+      </div>}
+
+      {view === 'Monitoring' && <div className={columns}>
+        <ReplaySnapshotHealth health={health} roster={roster} />
+        <AdminIpLogPanel entries={adminLogs} />
+        <LlmCommentaryPanel state={llmCommentaryState} onClearHistory={handleClearLlmHistory} clearingHistory={clearingLlmHistory} />
+        <OverseerControlPanel state={overseerControlState} onClearHistory={handleClearOverseerHistory} clearingHistory={clearingOverseerHistory} />
+      </div>}
+    </div>
   );
+}
+
+function SessionField({ label, multiline, value, updated, change, save, clear }) {
+  const Input = multiline ? 'textarea' : 'input';
+  return <div className="grid gap-0.5 pt-0.5">
+    <label className="grid gap-0.5">{label}
+      <Input className="field-input w-full" value={value} onChange={event => change(event.target.value)} />
+    </label>
+    <div className="flex flex-wrap items-center gap-0.5">
+      <button className="button-dark" onClick={save}>Save</button>
+      <button className="button-danger" onClick={clear}>Clear</button>
+      {updated && <small className="text-slate-400">Updated {new Date(updated).toLocaleString()}</small>}
+    </div>
+  </div>;
+}
+
+function PrivateSafetySettings({ safety, editable, dirty, update, save }) {
+  return <CardFrame title="Private safety" meta={editable ? undefined : 'Read only'} bodyClassName="p-0.5 text-xs">
+  <fieldset disabled={!editable} className="grid gap-0.5">
+    {Object.entries({ speedLimitEnabled: 'Speed limit', hardOvercurrentEnabled: 'Hard overcurrent', hardBumpEnabled: 'Hard bump', cliffEnabled: 'Cliff safety', virtualWallEnabled: 'Virtual wall' }).map(([key, label]) => (
+      <label key={key} className="flex items-center gap-0.5">
+        <input type="checkbox" checked={safety[key]} onChange={event => update({ [key]: event.target.checked })} />{label}
+      </label>
+    ))}
+    <label className="flex flex-wrap items-center gap-0.5">Maximum wheel speed
+      <input type="number" min="1" max="500" className="field-input w-20" value={safety.speedLimitMaxWheelSpeed}
+        onChange={event => update({ speedLimitMaxWheelSpeed: Number(event.target.value) || 250 })} />
+    </label>
+    <button className="button-dark justify-self-start" disabled={!dirty} onClick={save}>Apply safety settings</button>
+  </fieldset>
+  </CardFrame>;
 }

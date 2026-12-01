@@ -1,19 +1,16 @@
+import CardFrame from '../CardFrame/index.jsx';
 // Llm Commentary Panel
 // Purpose: Defines the Llm Commentary Panel module and the local helpers/components used in this file.
 // Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
 import { useState } from 'react';
+import MonitorInspector from './MonitorInspector.jsx';
 import ChatMessageRow from '../ChatMessageRow/index.jsx';
 import { buildLlmLargeIndicatorFromState, buildLlmConversationRowsFromMessages } from './llmHelpers.js';
 
 export default function LlmCommentaryPanel({ state, onClearHistory, clearingHistory }) {
   const [selectedRunId, setSelectedRunId] = useState(null);
   if (!state) {
-    return (
-      <div className="space-y-0.5">
-        <div className="panel-muted text-xs uppercase">LLM Commentary</div>
-        <div className="surface text-xs text-slate-300">No status received yet.</div>
-      </div>
-    );
+    return <CardFrame title="LLM commentary" bodyClassName="p-0.5 text-xs text-slate-400">Waiting for status.</CardFrame>;
   }
   const runtime = state.runtime || {};
   const counters = state.counters || {};
@@ -23,9 +20,9 @@ export default function LlmCommentaryPanel({ state, onClearHistory, clearingHist
   const errors = state.errors || {};
   const history = Array.isArray(state.history) ? state.history : [];
   const selectedRun =
-    history.find((run) => run.runId === selectedRunId) || (history.length ? history[history.length - 1] : null);
+    history.find((run) => String(run.runId) === selectedRunId) || (history.length ? history[history.length - 1] : null);
   const largeIndicator = buildLlmLargeIndicatorFromState(state);
-  const conversationRows = buildLlmConversationRowsFromMessages(input.modelMessages, output.raw);
+
   const statPills = [
     { label: 'running', value: runtime.running ? 'yes' : 'no' },
     { label: 'in flight', value: runtime.inFlight ? 'yes' : 'no' },
@@ -54,111 +51,36 @@ export default function LlmCommentaryPanel({ state, onClearHistory, clearingHist
   ];
 
   return (
-    <div className="space-y-0.5">
-      <div className="panel-muted text-xs uppercase">LLM Commentary</div>
-      <div className="flex gap-0.5 text-xs">
-        <button
-          type="button"
-          onClick={onClearHistory}
-          disabled={Boolean(clearingHistory)}
-          className="button-danger disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {clearingHistory ? 'Clearing...' : 'Clear LLM History'}
-        </button>
-      </div>
-      <div className={`surface border text-center ${largeIndicator.className}`}>
-        <div className="text-[1.1rem] font-bold tracking-wide">{largeIndicator.label}</div>
+    <CardFrame title="LLM commentary" bodyClassName="min-w-0 space-y-0.5 p-0.5 text-xs [&_pre]:max-h-64 [&_pre]:overflow-auto" actions={
+      <button type="button" onClick={onClearHistory} disabled={clearingHistory} className="button-danger text-xs">
+        {clearingHistory ? 'Clearing…' : 'Clear history'}
+      </button>
+    }>
+      <div>
+        <div className="text-sm font-semibold">{largeIndicator.label}</div>
         <div className="text-xs text-slate-200">{largeIndicator.detail}</div>
       </div>
-      <div className="surface flex flex-wrap gap-0.5 text-xs">
-        {statPills.map((pill) => (
-          <span
-            key={pill.label}
-            className="rounded-sm border border-slate-600/60 bg-slate-800/70 px-0.5 py-0.25 text-[0.72rem] leading-tight text-slate-200"
-          >
-            {pill.label}: {pill.value}
-          </span>
-        ))}
-      </div>
-      {errors.message ? (
-        <div className="surface text-xs text-red-300 wrap-break-word">Error: {errors.message}</div>
-      ) : null}
-      {errors.details ? (
-        <details className="surface text-xs text-red-200">
-          <summary className="cursor-pointer select-none text-red-300">Failure details</summary>
-          <pre className="mt-0.5 whitespace-pre-wrap wrap-break-word text-[0.72rem] text-red-200">
-            {JSON.stringify(errors.details, null, 2)}
-          </pre>
-        </details>
-      ) : null}
-      {output.generated ? (
-        <div className="surface text-xs text-slate-200 wrap-break-word">Generated: {output.generated}</div>
-      ) : null}
-      {output.posted ? (
-        <div className="surface text-xs text-emerald-200 wrap-break-word">Posted: {output.posted}</div>
-      ) : null}
-      <div className="grid gap-0.5 md:grid-cols-2">
-        <div className="space-y-0.5">
-          <div className="panel-muted text-xs uppercase">Live Input Conversation</div>
-          <div className="surface max-h-72 space-y-0.5 overflow-y-auto">
-            {conversationRows.length ? (
-              conversationRows.map((row) => <ChatMessageRow key={row.id} message={row.message} />)
-            ) : (
-              <div className="text-xs text-slate-300">No model conversation captured yet.</div>
-            )}
-          </div>
-        </div>
-        <div className="space-y-0.5">
-          <div className="panel-muted text-xs uppercase">Output + Error</div>
-          <div className="surface space-y-0.5 text-xs text-slate-200">
-            <div>Raw output: {output.raw?.trim() ? output.raw : '<none>'}</div>
-            <div>Posted: {output.posted || '<none>'}</div>
-            <div>Output at: {output.modelOutputAt ? new Date(output.modelOutputAt).toLocaleString() : 'n/a'}</div>
-            <div>Failed at: {errors.failedAt ? new Date(errors.failedAt).toLocaleString() : 'n/a'}</div>
-          </div>
-        </div>
-      </div>
-      <details className="surface text-xs text-slate-200">
-        <summary className="cursor-pointer select-none text-slate-300">Full Monitor Payload</summary>
-        <pre className="mt-0.5 whitespace-pre-wrap wrap-break-word text-[0.72rem] text-slate-200">
-          {JSON.stringify(state, null, 2)}
-        </pre>
-      </details>
-      <div className="space-y-0.5">
-        <div className="panel-muted text-xs uppercase">Recent Runs</div>
-        <div className="surface max-h-52 space-y-0.5 overflow-y-auto text-xs">
-          {history.length ? (
-            history
-              .slice()
-              .reverse()
-              .map((run) => (
-                <button
-                  key={run.runId}
-                  type="button"
-                  onClick={() => setSelectedRunId(run.runId)}
-                  className={`w-full text-left surface ${
-                    selectedRun?.runId === run.runId ? 'border border-sky-400/50' : ''
-                  }`}
-                >
-                  <span className="text-slate-300">#{run.runId}</span>{' '}
-                  <span className="text-slate-200">{run.outcome || run.phase || '--'}</span>{' '}
-                  <span className="text-slate-400">{run.durationMs != null ? `${run.durationMs}ms` : '--'}</span>{' '}
-                  <span className="text-slate-500">{run.reason || ''}</span>
-                </button>
-              ))
-          ) : (
-            <div className="text-slate-300">No runs recorded yet.</div>
-          )}
-        </div>
-      </div>
-      {selectedRun ? (
-        <details className="surface text-xs text-slate-200" open>
-          <summary className="cursor-pointer select-none text-slate-300">Run #{selectedRun.runId} details</summary>
-          <pre className="mt-0.5 whitespace-pre-wrap wrap-break-word text-[0.72rem] text-slate-200">
-            {JSON.stringify(selectedRun, null, 2)}
-          </pre>
-        </details>
-      ) : null}
-    </div>
+      {errors.message && <p role="alert">{errors.message}</p>}
+      <MonitorInspector views={{
+        Conversation: () => {
+          const rows = buildLlmConversationRowsFromMessages(input.modelMessages, output.raw);
+          return rows.length ? rows.map(row => <ChatMessageRow key={row.id} message={row.message} />) : 'No conversation captured.';
+        },
+        'Recent runs': () => history.length ? <>
+          <label className="flex items-center gap-0.5">Run
+            <select className="field-input" value={selectedRun.runId} onChange={event => setSelectedRunId(event.target.value)}>
+              {history.slice().reverse().map(run => <option key={run.runId} value={run.runId}>#{run.runId} · {run.outcome || run.phase}</option>)}
+            </select>
+          </label>
+          <pre className="whitespace-pre-wrap break-words">{JSON.stringify(selectedRun, null, 2)}</pre>
+        </> : 'No runs recorded.',
+        Output: () => JSON.stringify(output, null, 2),
+        Statistics: () => <dl className="grid grid-cols-[auto_1fr] gap-x-0.5 gap-y-0.5">
+          {statPills.map(({ label, value }) => <div key={label} className="contents"><dt>{label}</dt><dd>{value}</dd></div>)}
+        </dl>,
+        Errors: () => JSON.stringify(errors, null, 2),
+        'Full payload': () => JSON.stringify(state, null, 2),
+      }} />
+    </CardFrame>
   );
 }
