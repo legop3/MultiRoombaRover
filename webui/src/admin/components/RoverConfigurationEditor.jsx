@@ -52,8 +52,8 @@ function RoverForm({ socket, record, online }) {
         {busy ? 'Saving…' : 'Save to this rover'}
       </button>
     </div>
-    <p className="text-sm">{online ? 'Management connected' : 'Management offline — edits are retained locally.'}</p>
-    {record.updateStatus && <p role="status">Update: {record.updateStatus.state} — {record.updateStatus.message}</p>}
+    <p className="text-sm">{online ? 'Management connected' : 'Management offline.'}</p>
+    {record.updateStatus && <p role="status">Update: {record.updateStatus.state}. {record.updateStatus.message}</p>}
     <p role="status">{message}</p>
     {results.length > 0 && <ul>{results.map((result) => <li key={result.roverId}>{result.roverId}: {result.success ? 'Saved' : result.error}</li>)}</ul>}
     <SchemaConfigurationForm liveData={{ record, draft }} schema={schema} value={draft} onChange={setDraft} disabled={busy || !online}
