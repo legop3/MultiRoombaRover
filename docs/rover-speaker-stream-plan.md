@@ -41,9 +41,15 @@ The current worker owns a per-rover FIFO, a keepalive file descriptor, an RTSP p
 
 - Use `media.audioPlayback.streamUrl` for the speaker stream, normally `rtsp://<server>:8554/<name>-speaker`. Replace the separate forwarding URL and TTS stream advertisement. Update stream authorization for the new path and document the Opus track, RTSP transport, startup, reconnect behavior, and volume command in the rover protocol. Keep microphone capture as an independent upstream path.
 - Consolidate to one playback profile using the GStreamer receiver and bounded jitter settings from the streaming baseline.
-- Replace per-source rover gain commands with one speaker volume command. The server and UI keep the per-rover setting and send it when changed and on reconnect. Define mute and the supported range in the protocol. The rover maps the requested level to its hardware or software volume control and acknowledges the command.
+- Replace per-source rover gain commands with one speaker volume command. Define mute and the supported range in the protocol. Each rover maps the requested level to its hardware or software volume control, persists the applied level locally, and reports its saved level in every hello. Use the hello value to populate the admin slider on connect or reconnect. Report the applied level after a command so the slider reflects the rover's actual state.
 - In roverd, replace the TTS, forwarding, and horn ALSA playback routes with one speaker route. Remove the standalone TTS receiver profile, the local user-controlled horn synthesizer, and old per-source playback configuration and UI controls. Keep horn controls in the UI and route their actions to the server synthesizer.
 - Treat app-triggered docking tones and explicit song commands separately from the user-controlled horn. They currently use the Roomba's built-in beeper. Move any cues intended to come out of the shared speaker to the server mix, and document the scope of firmware-generated sounds.
+
+## Admin volume controls
+
+- Give admins a volume slider and two independent checkboxes, **Sync 1** and **Sync 2**, for every rover. Enforce admin permissions on the server for both volume and membership changes. Send checkbox changes to the rover, which saves both flags locally and reports them in every hello and after applying a change. The server uses the connected rovers' reported flags to route volume commands.
+- Changing an ungrouped rover's slider sends the volume command only to that rover. Changing a grouped rover's slider sends the same requested level once to every connected rover linked through its checked groups. A rover checked in both groups links the groups, so a change from either group reaches both.
+- Checking a box changes which rovers receive future slider changes. Reconnecting rovers report their own saved volume and resume participation in subsequent changes. Display each rover's reported level and surface commands that fail to apply.
 
 ## Test branch acceptance
 
@@ -51,3 +57,4 @@ The current worker owns a per-rover FIFO, a keepalive file descriptor, an RTSP p
 - Try simultaneous forwarding, horn, and TTS. Check horn start and stop, TTS queue ownership, the loud DECtalk sequence, post-mix clipping, and rover volume and mute. Run the same mix on two rovers at once and disconnect one during playback.
 - Measure idle and active server CPU with a representative rover count. Compare time to first audio and gaps against the current setup. Include headlight and laser toggles during playback, jitter and packet loss past the previous failure window, a sustained run for delay accumulation, and recovery after a connection outage.
 - Confirm that the rover reconnects to the live stream, that microphone capture and PTZ TTS still work, and that the old horn process and separate rover playback streams are gone.
+- Verify admin-only volume changes for independent rovers, each sync group, and overlapping group membership. Restart a rover and confirm that it applies its saved volume and reports both the volume and sync flags in hello.
