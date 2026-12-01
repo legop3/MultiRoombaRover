@@ -25,6 +25,7 @@ export default function RoverRoster({
   roster = [],
   emptyText = 'No roster data.',
   renderActions = null,
+  renderControls = null,
 }) {
   return (
     <div className="space-y-0.5 text-sm">
@@ -36,6 +37,7 @@ export default function RoverRoster({
           {roster.map((rover) => {
             const isPrivateOpen = Boolean(rover?.private?.enabled && rover?.private?.open);
             const isLocked = Boolean(rover?.locked);
+            const controls = renderControls?.(rover);
             return (
             <li
               key={rover.id}
@@ -61,6 +63,7 @@ export default function RoverRoster({
                 </p>
               </div>
               {renderActions ? renderActions(rover) : null}
+              {controls && <div className="w-full">{controls}</div>}
             </li>
             );
           })}

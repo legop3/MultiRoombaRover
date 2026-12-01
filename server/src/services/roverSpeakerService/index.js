@@ -16,7 +16,7 @@ function start(session) {
     // lets the WAV demuxer read one Opus frame at a time.
     '-f', 'wav', '-ignore_length', '1', '-max_size', String(FRAME_BYTES),
     '-probesize', '32', '-analyzeduration', '1',
-    '-i', 'pipe:0', '-c:a', 'libopus', '-b:a', '24000', '-application', 'lowdelay',
+    '-i', 'pipe:0', '-c:a', 'libopus', '-b:a', '64000', '-application', 'lowdelay',
     '-frame_duration', '10', '-compression_level', '0', '-flush_packets', '1',
     '-muxdelay', '0', '-f', 'rtsp', '-rtsp_transport', 'tcp', url,
   ], { stdio: ['pipe', 'ignore', 'pipe'] });

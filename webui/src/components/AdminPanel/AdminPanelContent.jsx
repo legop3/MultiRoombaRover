@@ -1,7 +1,7 @@
 // Admin Panel Content
 // Purpose: Defines the Admin Panel Content module and the local helpers/components used in this file.
 // Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from '../../context/SessionContext.jsx';
 import { useSocket } from '../../context/SocketContext.jsx';
 import RoverConfigurationEditor from '../../admin/components/RoverConfigurationEditor.jsx';
@@ -19,49 +19,66 @@ const MODES = [
   { key: 'lockdown', label: 'Lockdown' },
 ];
 
-function SourceMixer({ channels, saveGains }) {
-  const [draft, setDraft] = useState({});
+function SourceGainSlider({ channel, saveGains }) {
+  const { id, label, gain } = channel;
+  const [draft, setDraft] = useState(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
-  const changes = Object.fromEntries(channels.filter(({ id, gain }) => draft[id] !== undefined && draft[id] !== gain)
-    .map(({ id }) => [id, draft[id]]));
+  const uncommitted = useRef(null);
+  const value = draft ?? gain;
 
-  async function save(event) {
-    event.preventDefault();
+  async function commit() {
+    const next = uncommitted.current;
+    if (next === null) return;
+    // Consume the edit before awaiting so release and blur cannot both save it.
+    uncommitted.current = null;
+    if (next === gain) {
+      setDraft(null);
+      return;
+    }
+
     setPending(true);
     setError('');
     try {
-      await saveGains(changes);
-      setDraft({});
+      await saveGains({ [id]: next });
     } catch (failure) {
       setError(failure.message);
     } finally {
+      setDraft(null);
       setPending(false);
     }
   }
 
   return (
-    <form onSubmit={save} className="space-y-1">
-      <h3 className="text-sm font-medium">Global source mixer</h3>
-      {channels.map(({ id, label, gain }) => {
-        const value = draft[id] ?? gain;
-        return (
-          <label key={id} className="grid gap-0.5 text-xs text-slate-200">
-            <span className="flex justify-between">
-              <span>{label}</span>
-              <span>{value === 0 ? 'Muted' : `${value.toFixed(2)}×`}</span>
-            </span>
-            <input type="range" min="0" max="4" step="0.01" value={value} disabled={pending}
-              className="w-full accent-emerald-500"
-              onChange={event => setDraft(previous => ({ ...previous, [id]: Number(event.target.value) }))} />
-          </label>
-        );
-      })}
-      <button type="submit" className="button-dark" disabled={pending || !Object.keys(changes).length}>
-        Apply source gains
-      </button>
+    <div className="space-y-0.5">
+      <label className="grid gap-0.5 text-xs text-slate-200">
+        <span className="flex justify-between">
+          <span>{label}</span>
+          <span>{value === 0 ? 'Muted' : `${value.toFixed(2)}×`}</span>
+        </span>
+        <input type="range" min="0" max="4" step="0.01" value={value} disabled={pending}
+          className="w-full accent-emerald-500"
+          onChange={event => {
+            const next = Number(event.target.value);
+            uncommitted.current = next;
+            setDraft(next);
+            setError('');
+          }}
+          onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
+      </label>
       {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
-    </form>
+    </div>
+  );
+}
+
+function SourceMixer({ channels, saveGains }) {
+  return (
+    <section className="space-y-1">
+      <h3 className="text-sm font-medium">Global source mixer</h3>
+      {channels.map(channel => (
+        <SourceGainSlider key={channel.id} channel={channel} saveGains={saveGains} />
+      ))}
+    </section>
   );
 }
 
@@ -92,10 +109,11 @@ function SpeakerControls({ rover, setSpeaker }) {
   }
 
   return (
-    <div className="space-y-1 text-xs">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
       <label className="grid gap-1">
-        <span>{rover.name || rover.id} · {draft ?? volume}%</span>
+        <span>Speaker volume · {draft ?? volume}%</span>
         <input type="range" min="0" max="100" value={draft ?? volume} disabled={pending}
+          aria-label={`${rover.name || rover.id} speaker volume`}
           onChange={event => setDraft(Number(event.target.value))}
           onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
       </label>
@@ -439,12 +457,6 @@ export default function AdminPanelContent() {
       {session?.speakerSourceChannels?.length > 0 && (
         <SourceMixer channels={session.speakerSourceChannels} saveGains={setSpeakerSourceGains} />
       )}
-      <section className="space-y-1">
-        <h3 className="text-sm font-medium">Rover speaker volume</h3>
-        {roster.filter(rover => rover.speaker).map(rover => (
-          <SpeakerControls key={rover.id} rover={rover} setSpeaker={setSpeaker} />
-        ))}
-      </section>
       <div className="space-y-0.5">
         <div className="flex items-center justify-between text-xs text-slate-400">
           <span>Global objective</span>
@@ -506,6 +518,7 @@ export default function AdminPanelContent() {
       </div>
       <RoverRoster
         roster={roster}
+        renderControls={rover => rover.speaker && <SpeakerControls rover={rover} setSpeaker={setSpeaker} />}
         renderActions={(rover) => (
           <div className="flex flex-wrap items-center gap-0.5 text-xs">
             <a href="#fleet-configuration" className="button-dark" onClick={() => setConfigurationRover(String(rover.id))}>Configure</a>
