@@ -1,4 +1,5 @@
 const { spawn } = require('child_process');
+const { createPcmLimiter } = require('../../../../helpers/pcmLimiter');
 const EventEmitter = require('events');
 const io = require('../../../../globals/io');
 const { attach, FRAME_BYTES, registerSourceChannel } = require('../..');
@@ -8,7 +9,7 @@ const { PUBLIC_MEDIA_PREFIX } = require('../../../mediaMtxService/proxy');
 const videoSessions = require('../../../videoSessions');
 const logger = require('../../../../globals/logger').child('roverMicService');
 
-const mixerChannel = registerSourceChannel({ id: 'mic', label: 'Rover mic', defaultGain: 1 });
+const mixerChannel = registerSourceChannel({ id: 'mic', label: 'Rover mic', defaultGainDb: 0 });
 const micEvents = new EventEmitter();
 const inputs = new Map();
 
@@ -34,13 +35,14 @@ function stop(input) {
 function connect(input) {
   const url = `rtsp://127.0.0.1:8554/${encodeURIComponent(input.pathId)}`;
   let buffer = Buffer.alloc(0);
+  const limitPcm = createPcmLimiter({ levelDb: -20 });
   input.detach = attach(input.id, {
     channel: mixerChannel,
     readFrame() {
       if (buffer.length < FRAME_BYTES) return null;
       const frame = buffer.subarray(0, FRAME_BYTES);
       buffer = buffer.subarray(FRAME_BYTES);
-      return frame;
+      return limitPcm(frame);
     },
     close() { stop(input); },
   });

@@ -4,7 +4,7 @@ const roverManager = require('../../roverManager');
 const logger = require('../../../globals/logger').child('roverTts');
 
 const active = new Map();
-const mixerChannel = registerSourceChannel({ id: 'tts', label: 'TTS', defaultGain: 1 });
+const mixerChannel = registerSourceChannel({ id: 'tts', label: 'TTS', defaultGainDb: 0 });
 const SPEECH_LEAD_BYTES = FRAME_BYTES * 4;
 
 function finishSpeech(worker, roverId, outcome) {

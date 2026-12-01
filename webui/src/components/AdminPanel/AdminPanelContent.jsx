@@ -20,27 +20,31 @@ const MODES = [
 ];
 
 function SourceGainSlider({ channel, saveGains }) {
-  const { id, label, gain } = channel;
+  const { id, label, gainDb, muted } = channel;
   const [draft, setDraft] = useState(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const uncommitted = useRef(null);
-  const value = draft ?? gain;
+  const value = draft ?? gainDb;
 
-  async function commit() {
+  function commit() {
     const next = uncommitted.current;
     if (next === null) return;
     // Consume the edit before awaiting so release and blur cannot both save it.
     uncommitted.current = null;
-    if (next === gain) {
+    if (next === gainDb) {
       setDraft(null);
       return;
     }
 
+    void save({ gainDb: next });
+  }
+
+  async function save(patch) {
     setPending(true);
     setError('');
     try {
-      await saveGains({ [id]: next });
+      await saveGains({ [id]: patch });
     } catch (failure) {
       setError(failure.message);
     } finally {
@@ -54,9 +58,9 @@ function SourceGainSlider({ channel, saveGains }) {
       <label className="grid gap-0.5 text-xs text-slate-200">
         <span className="flex justify-between">
           <span>{label}</span>
-          <span>{value === 0 ? 'Muted' : `${value.toFixed(2)}×`}</span>
+          <span>{`${value > 0 ? '+' : ''}${value} dB`}</span>
         </span>
-        <input type="range" min="0" max="4" step="0.01" value={value} disabled={pending}
+        <input type="range" min="-12" max="12" step="1" value={value} disabled={pending}
           className="w-full accent-emerald-500"
           onChange={event => {
             const next = Number(event.target.value);
@@ -65,6 +69,12 @@ function SourceGainSlider({ channel, saveGains }) {
             setError('');
           }}
           onPointerUp={commit} onKeyUp={commit} onBlur={commit} />
+      </label>
+      <label className="inline-flex items-center gap-1 text-xs">
+        <input type="checkbox" checked={muted} disabled={pending}
+          aria-label={`Mute ${label}`}
+          onChange={event => void save({ muted: event.target.checked })} />
+        Mute
       </label>
       {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
     </div>

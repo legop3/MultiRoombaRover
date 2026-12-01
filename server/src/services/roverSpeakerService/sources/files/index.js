@@ -1,4 +1,5 @@
 const { spawn } = require('child_process');
+const { createPcmLimiter } = require('../../../../helpers/pcmLimiter');
 const EventEmitter = require('events');
 const io = require('../../../../globals/io');
 const { attach, FRAME_BYTES, registerSourceChannel } = require('../..');
@@ -6,7 +7,7 @@ const { watchInputAccess, onInputRequest } = require('../../inputAccess');
 const { MAX_UPLOAD_BYTES } = require('./uploadLimits');
 const logger = require('../../../../globals/logger').child('roverFilePlaybackService');
 
-const mixerChannel = registerSourceChannel({ id: 'files', label: 'Audio files', defaultGain: 1 });
+const mixerChannel = registerSourceChannel({ id: 'files', label: 'Audio files', defaultGainDb: 0 });
 const filePlaybackEvents = new EventEmitter();
 const inputs = new Map();
 
@@ -40,13 +41,14 @@ io.on('connection', socket => {
     if (inputs.has(id)) stop(inputs.get(id));
     const input = { id, owner: socket.id, name: String(payload.name || 'Audio file').slice(0, 255) };
     inputs.set(id, input);
+    const limitPcm = createPcmLimiter();
     try {
       input.detach = attach(id, {
         channel: mixerChannel,
         readFrame() {
           const frame = input.process.stdout.read(FRAME_BYTES);
           if (!frame && input.process.stdout.readableEnded) stop(input);
-          return frame;
+          return frame && limitPcm(frame);
         },
         close() { stop(input); },
       });

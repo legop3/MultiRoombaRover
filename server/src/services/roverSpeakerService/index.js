@@ -1,4 +1,5 @@
 const { spawn } = require('child_process');
+const { createMixPeakLimiter } = require('../../helpers/pcmLimiter');
 const { getSourceGain, registerSourceChannel } = require('./sourceMixer');
 const { wavHeader } = require('../ttsService/pcmWorker');
 const { rovers, managerEvents } = require('../roverManager');
@@ -28,6 +29,7 @@ function start(session) {
   publisher.stdin.write(wavHeader(16000));
   let nextFrameAt = performance.now();
   let blockedAt;
+  const limitMix = createMixPeakLimiter(10);
   const timer = setInterval(() => {
     const now = performance.now();
     if (publisher.stdin.writableNeedDrain) {
@@ -43,7 +45,6 @@ function start(session) {
     nextFrameAt = Math.max(nextFrameAt, now - 90);
     while (nextFrameAt <= now && !publisher.stdin.destroyed && !publisher.stdin.writableNeedDrain) {
       let sum;
-      let peak = 1;
       for (const source of sources) {
         try {
           const frame = source.readFrame(now);
@@ -59,14 +60,9 @@ function start(session) {
           detach(session, source);
         }
       }
-      let frame = silence;
-      if (sum) {
-        for (const sample of sum) peak = Math.max(peak, Math.abs(sample));
-        const gain = Math.min(1, 32767 / peak);
-        frame = Buffer.allocUnsafe(FRAME_BYTES);
-        for (let i = 0; i < sum.length; i++) frame.writeInt16LE(Math.round(sum[i] * gain), i * 2);
-      }
-      publisher.stdin.write(frame);
+      let peak = 1;
+      if (sum) for (const sample of sum) peak = Math.max(peak, Math.abs(sample));
+      publisher.stdin.write(limitMix(sum, peak) ?? silence);
       nextFrameAt += 10;
     }
   }, 10);

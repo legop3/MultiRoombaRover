@@ -4,7 +4,7 @@ const { subscribe } = require('../../eventBus');
 const { attach, FRAME_BYTES, registerSourceChannel } = require('..');
 const logger = require('../../../globals/logger').child('speakerCue');
 
-const mixerChannel = registerSourceChannel({ id: 'cues', label: 'Cues', defaultGain: 1 });
+const mixerChannel = registerSourceChannel({ id: 'cues', label: 'Cues', defaultGainDb: 0 });
 
 const cue = path.resolve(__dirname, '../../../../assets/donecharging.wav');
 subscribe('battery.chargeComplete', ({ payload } = {}) => {

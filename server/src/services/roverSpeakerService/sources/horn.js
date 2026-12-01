@@ -1,6 +1,6 @@
 const { attach, FRAME_BYTES, registerSourceChannel } = require('..');
 
-const mixerChannel = registerSourceChannel({ id: 'horn', label: 'Horn', defaultGain: 1 });
+const mixerChannel = registerSourceChannel({ id: 'horn', label: 'Horn', defaultGainDb: 0 });
 
 const horns = new Map();
 const RATE = 16000;
