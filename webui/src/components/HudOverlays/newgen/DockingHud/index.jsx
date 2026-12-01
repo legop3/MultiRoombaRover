@@ -12,7 +12,7 @@ import { useSettingsNamespace } from '../../../../settings/index.js';
 import useCanControlRover from '../../../../hooks/useCanControlRover.js';
 import { useLayout } from '../../../../layouts/LayoutContext.jsx';
 import { useSessionSelector } from '../../../../context/SessionContext.jsx';
-import KeyPill from '../../../vip/VipAudioUploadCard/KeyPill.jsx';
+import KeyPill from '../../../KeyPill.jsx';
 import ExpansionPanel from '../CornerPods/ExpansionPanel.jsx';
 import usePodVisibility from '../CornerPods/usePodVisibility.js';
 

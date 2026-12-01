@@ -1,4 +1,5 @@
 const { spawn } = require('child_process');
+const { getSourceGain, registerSourceChannel } = require('./sourceMixer');
 const { wavHeader } = require('../ttsService/pcmWorker');
 const { rovers, managerEvents } = require('../roverManager');
 const logger = require('../../globals/logger').child('roverSpeakerService');
@@ -46,10 +47,12 @@ function start(session) {
       for (const source of sources) {
         try {
           const frame = source.readFrame(now);
-          if (!frame?.length) continue;
-          sum ??= new Int32Array(FRAME_BYTES / 2);
+          const gain = getSourceGain(source.channel);
+          // Keep consuming muted sources so playback order and live timing stay intact.
+          if (!frame?.length || gain === 0) continue;
+          sum ??= new Float64Array(FRAME_BYTES / 2);
           for (let i = 0; i < Math.min(FRAME_BYTES, frame.length) / 2; i++) {
-            sum[i] += frame.readInt16LE(i * 2);
+            sum[i] += frame.readInt16LE(i * 2) * gain;
           }
         } catch (error) {
           warn(error);
@@ -123,4 +126,4 @@ managerEvents.on('rover', ({ roverId, action }) => {
   }
 });
 
-module.exports = { attach, FRAME_BYTES };
+module.exports = { attach, FRAME_BYTES, registerSourceChannel };

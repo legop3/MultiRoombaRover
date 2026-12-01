@@ -1,4 +1,6 @@
-const { attach, FRAME_BYTES } = require('./index');
+const { attach, FRAME_BYTES, registerSourceChannel } = require('..');
+
+const mixerChannel = registerSourceChannel({ id: 'horn', label: 'Horn', defaultGain: 1 });
 
 const horns = new Map();
 const RATE = 16000;
@@ -26,6 +28,7 @@ function handleHorn(roverId, payload = {}) {
   let releaseAt = MAX_SAMPLES;
   const stop = () => { releaseAt = Math.min(releaseAt, position); };
   const detach = attach(roverId, {
+    channel: mixerChannel,
     readFrame() {
       if (position >= releaseAt + RELEASE_SAMPLES) {
         detach();

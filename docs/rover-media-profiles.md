@@ -39,7 +39,7 @@ For the existing AIY Voice HAT, verify card ID `sndrpigooglevoi` before using `h
 Implementation has passed local build/syntax checks; live deployment remains unverified:
 
 - Bootstrap, configuration saves, fleet field changes, and update results after reconnection.
-- Camera, microphone, simultaneous TTS/horn/forwarded audio, speaker volume and sync groups, and GPIO/serial operation.
+- Camera, microphone, simultaneous TTS, horn, browser mic, and audio files, speaker volume and sync groups, and GPIO/serial operation.
 - Streamer retries on a brief connection loss and complete child shutdown on config restart. The separate control watchdog reboots after six minutes offline.
 
 Before replacing an old installation, disable its streamer services and remove its roverd-specific host ALSA definitions; system ALSA hooks can still load those definitions.

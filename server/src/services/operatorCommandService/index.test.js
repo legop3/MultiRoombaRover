@@ -40,12 +40,7 @@ function createRouter({ mode = MODES.OPEN, featureEnabled = true } = {}) {
     listMutedUsers: () => [],
     listUsersForAdmin: () => [],
     listUsersWithPermission: () => [],
-    listRegisteredPermissions: () => [{
-      key: 'audio.personalAdjustment',
-      commandName: 'audio-adjustment',
-      label: 'Personal audio adjustment',
-      description: 'Allows personal volume adjustments.',
-    }],
+    listRegisteredPermissions: () => [],
     setUserPermission: () => null,
     getGlobalObjective: () => null,
     getAdminReason: () => null,

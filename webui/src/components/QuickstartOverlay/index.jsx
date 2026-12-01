@@ -6,7 +6,7 @@ import CardFrame from '../CardFrame/index.jsx';
 import ControlHint from '../ControlHint/index.jsx';
 import NicknameForm from '../NicknameForm/index.jsx';
 import SocialButton from '../SocialButton/index.jsx';
-import KeyPill from '../vip/VipAudioUploadCard/KeyPill.jsx';
+import KeyPill from '../KeyPill.jsx';
 import { useSessionSelector } from '../../context/SessionContext.jsx';
 import { getSocialById } from '../../lib/socials.js';
 

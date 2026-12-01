@@ -1,4 +1,5 @@
 const io = require('../../globals/io');
+const { setSourceGains } = require('./sourceMixer');
 const { isAdmin } = require('../roleService');
 const { rovers } = require('../roverManager');
 const { issueCommand, commandEvents } = require('../commandService');
@@ -28,6 +29,16 @@ function reported(record) {
 }
 
 io.on('connection', socket => {
+  socket.on('speaker:sourceGains', (changes, reply = () => {}) => {
+    try {
+      if (!isAdmin(socket)) throw new Error('Not authorized');
+      setSourceGains(changes);
+      reply({ success: true });
+    } catch (error) {
+      reply({ error: error.message });
+    }
+  });
+
   socket.on('speaker:set', async (payload = {}, reply = () => {}) => {
     try {
       if (!isAdmin(socket)) throw new Error('Not authorized');

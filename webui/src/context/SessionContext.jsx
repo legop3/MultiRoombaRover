@@ -415,12 +415,13 @@ export function SessionProvider({ children }) {
       // intent, then the server checks privileges and fans out the same fixed
       // update command to every currently connected rover.
       updateAllRovers: () => emitWithAck('command:updateAllRovers'),
-      playUploadedAudio: ({ roverId, name, mime, audio }) =>
-        emitWithAck('audio:uploadPlay', { roverId, name, mime, audio }),
-      stopUploadedAudio: (roverId) => emitWithAck('audio:uploadStop', { roverId }),
-      startMicWhip: (roverId) => emitWithAck('audio:micWhipStart', { roverId }),
-      readyMicWhip: (roverId) => emitWithAck('audio:micWhipReady', { roverId }),
-      stopMicWhip: (roverId) => emitWithAck('audio:micWhipStop', { roverId }),
+      playRoverFile: ({ roverId, name, mime, audio }) =>
+        emitWithAck('roverFile:play', { roverId, name, mime, audio }),
+      stopRoverFile: (roverId) => emitWithAck('roverFile:stop', { roverId }),
+      startRoverMic: (roverId) => emitWithAck('roverMic:start', { roverId }),
+      readyRoverMic: (roverId, token) => emitWithAck('roverMic:ready', { roverId, token }),
+      stopRoverMic: (roverId, token) => emitWithAck('roverMic:stop', { roverId, token }),
+      setSpeakerSourceGains: (gains) => emitWithAck('speaker:sourceGains', gains),
       setSpeaker: (roverId, settings) => emitWithAck('speaker:set', { roverId, ...settings }),
       setPrivateSafety: (roverId, safety = {}) =>
         emitWithAck('session:privateSafety:set', { roverId, safety }),

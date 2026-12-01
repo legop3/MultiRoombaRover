@@ -5,7 +5,8 @@ import { useMemo, useState } from 'react';
 import { useSessionActions, useSessionSelector } from '../../context/SessionContext.jsx';
 import { useSettingsNamespace } from '../../settings/index.js';
 import { COOKIE_KEY_REGEX, flowWrapClass } from '../vip/constants.js';
-import VipAudioUploadCard from '../vip/VipAudioUploadCard/index.jsx';
+import RoverMic from '../vip/RoverMic/index.jsx';
+import RoverAudioFile from '../vip/RoverAudioFile.jsx';
 import VipMidiBeeperCard from '../vip/VipMidiBeeperCard/index.jsx';
 import VipVerificationCard from '../vip/VipVerificationCard.jsx';
 import VipIdentityCard from '../vip/VipIdentityCard.jsx';
@@ -19,11 +20,6 @@ export default function VipPanel() {
     identifySession,
     requestVerification,
     requestPrivateRoverAccess,
-    playUploadedAudio,
-    stopUploadedAudio,
-    startMicWhip,
-    readyMicWhip,
-    stopMicWhip,
   } = useSessionActions();
   const { value: identity, save: saveIdentity } = useSettingsNamespace('identity', { cookieUserId: '' });
   const { value: profile } = useSettingsNamespace('profile', { nickname: '' });
@@ -74,15 +70,8 @@ export default function VipPanel() {
             <div className="space-y-2">
               <VipRoverLearningCard />
               <VipMidiBeeperCard />
-              <VipAudioUploadCard
-                ownRoverId={ownRoverId}
-                audioForwardByRover={session?.audioForward || {}}
-                playUploadedAudio={playUploadedAudio}
-                stopUploadedAudio={stopUploadedAudio}
-                startMicWhip={startMicWhip}
-                readyMicWhip={readyMicWhip}
-                stopMicWhip={stopMicWhip}
-              />
+              <RoverMic key={`mic-${ownRoverId}`} roverId={ownRoverId} />
+              <RoverAudioFile key={`file-${ownRoverId}`} roverId={ownRoverId} />
             </div>
           ) : (
             <section className="surface h-full">

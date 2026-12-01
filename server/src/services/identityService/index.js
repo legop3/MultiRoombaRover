@@ -583,6 +583,10 @@ function listUserSummariesForAdmin({ query = '', filter = 'all' } = {}) {
       lookup by any known identity signal without constructing every user's
       complete signal and feature-state record in JavaScript first.
     */
+    const permissionKeys = listRegisteredPermissions().map(({ key }) => key);
+    const permissionMatch = permissionKeys.length
+      ? 'or exists (select 1 from user_permissions where user_id = users.id and lower(permission_key) like ? and permission_key in (select value from json_each(?)))'
+      : '';
     conditions.push(`(
       lower(users.id) like ?
       or exists (select 1 from user_nicknames where user_id = users.id and lower(nickname) like ?)
@@ -590,9 +594,10 @@ function listUserSummariesForAdmin({ query = '', filter = 'all' } = {}) {
       or exists (select 1 from user_fingerprint_ids where user_id = users.id and lower(fingerprint_id) like ?)
       or exists (select 1 from user_known_ips where user_id = users.id and lower(ip) like ?)
       or exists (select 1 from user_feature_state where user_id = users.id and lower(namespace) like ?)
-      or exists (select 1 from user_permissions where user_id = users.id and lower(permission_key) like ?)
+      ${permissionMatch}
     )`);
-    parameters.push(pattern, pattern, pattern, pattern, pattern, pattern, pattern);
+    parameters.push(pattern, pattern, pattern, pattern, pattern, pattern);
+    if (permissionKeys.length) parameters.push(pattern, JSON.stringify(permissionKeys));
   }
 
   const where = conditions.length ? `where ${conditions.join(' and ')}` : '';
@@ -874,13 +879,14 @@ function setUserPermission(userId, permissionKey, { enabled = true, actor = null
 
 function getUserPermissions(userId, { conn = getDb() } = {}) {
   const id = String(userId || '').trim();
-  if (!id) return [];
+  const keys = listRegisteredPermissions().map(({ key }) => key);
+  if (!id || !keys.length) return [];
   return conn.prepare(`
     select permission_key as key, granted_at as grantedAt, granted_by as grantedBy
     from user_permissions
-    where user_id = ?
+    where user_id = ? and permission_key in (select value from json_each(?))
     order by permission_key
-  `).all(id);
+  `).all(id, JSON.stringify(keys));
 }
 
 function hasUserPermission(userId, permissionKey, { conn = getDb() } = {}) {

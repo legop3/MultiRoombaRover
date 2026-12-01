@@ -1,16 +1,19 @@
 const path = require('path');
 const { spawn } = require('child_process');
-const { subscribe } = require('../eventBus');
-const { attach, FRAME_BYTES } = require('./index');
-const logger = require('../../globals/logger').child('speakerCue');
+const { subscribe } = require('../../eventBus');
+const { attach, FRAME_BYTES, registerSourceChannel } = require('..');
+const logger = require('../../../globals/logger').child('speakerCue');
 
-const cue = path.resolve(__dirname, '../../../assets/donecharging.wav');
+const mixerChannel = registerSourceChannel({ id: 'cues', label: 'Cues', defaultGain: 1 });
+
+const cue = path.resolve(__dirname, '../../../../assets/donecharging.wav');
 subscribe('battery.chargeComplete', ({ payload } = {}) => {
   const roverId = payload?.roverId;
   if (!roverId) return;
   let decoder;
   try {
     const detach = attach(roverId, {
+      channel: mixerChannel,
       readFrame() {
         if (!decoder) return null;
         const frame = decoder.stdout.read(FRAME_BYTES);

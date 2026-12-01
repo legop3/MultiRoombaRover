@@ -59,7 +59,9 @@ const {
   getFeatureState,
   getUserIdForSocket,
 } = require('../identityService');
-const { getAudioForwardState, audioForwardEvents } = require('../audioForwardService');
+const { getSourceChannels, sourceGainEvents } = require('../roverSpeakerService/sourceMixer');
+const { getMicState, micEvents } = require('../roverSpeakerService/sources/mic');
+const { getFilePlaybackState, filePlaybackEvents } = require('../roverSpeakerService/sources/files');
 const { getButtonBoxState } = require('../buttonBoxService');
 const { getState: getInterInstanceState, interInstanceEvents } = require('../interInstanceService');
 const {
@@ -247,7 +249,9 @@ function buildSession(socket) {
     moderation: getModerationStateForSocket(socket),
     privateRoverAccess: getPrivateRoverAccessStateForSocket(socket),
     isVerified: Boolean(socket?.data?.isVerified),
-    audioForward: getAudioForwardState(),
+    roverMics: getMicState(),
+    roverFiles: getFilePlaybackState(),
+    speakerSourceChannels: isAdmin(socket) ? getSourceChannels() : null,
     buttonBox: getButtonBoxState(),
     /*
       Inter-instance state is a read-only directory snapshot. It is included in
@@ -536,9 +540,14 @@ subscribe('buttonBox.updated', () => {
   syncAll();
 });
 
-audioForwardEvents.on('change', () => {
-  syncAll();
+sourceGainEvents.on('change', () => {
+  for (const socket of io.sockets.sockets.values()) {
+    if (isAdmin(socket)) syncSocket(socket);
+  }
 });
+
+micEvents.on('change', syncAll);
+filePlaybackEvents.on('change', syncAll);
 
 interInstanceEvents.on('change', () => {
   syncAll();

@@ -45,7 +45,7 @@ registerVideoAuthRoute({
   extractStreamInfoFromBody,
   canAccessStream,
   trackRoomAudioSession: roomAudioService.trackMediaSession,
-  trackMicSession: (token, id) => require('../audioForwardService').trackMicSession(token, id),
+  trackMicSession: (token, id) => require('../roverSpeakerService/sources/mic').trackMicSession(token, id),
 });
 
 module.exports = {};

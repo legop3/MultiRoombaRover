@@ -6,7 +6,7 @@ import { useChatActions } from '../../../../context/ChatContext.jsx';
 import { useSessionSelector } from '../../../../context/SessionContext.jsx';
 import ControlHint from '../../../ControlHint/index.jsx';
 import HudChatInput from '../../HudChatInput/index.jsx';
-import KeyPill from '../../../vip/VipAudioUploadCard/KeyPill.jsx';
+import KeyPill from '../../../KeyPill.jsx';
 
 export default function ChatExpansion({ podOpen }) {
   const role = useSessionSelector((state) => state.session?.role || null);

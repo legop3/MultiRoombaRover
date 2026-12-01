@@ -1,4 +1,4 @@
-import KeyPill from '../../../vip/VipAudioUploadCard/KeyPill.jsx';
+import KeyPill from '../../../KeyPill.jsx';
 
 export default function RoundControl({ label, icon, keyLabel, active, tone, disabled = false, onClick, onPointerDown, onPointerUp, large = false, className = '', value = null }) {
   const ControlIcon = icon;

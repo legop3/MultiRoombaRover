@@ -19,6 +19,52 @@ const MODES = [
   { key: 'lockdown', label: 'Lockdown' },
 ];
 
+function SourceMixer({ channels, saveGains }) {
+  const [draft, setDraft] = useState({});
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const changes = Object.fromEntries(channels.filter(({ id, gain }) => draft[id] !== undefined && draft[id] !== gain)
+    .map(({ id }) => [id, draft[id]]));
+
+  async function save(event) {
+    event.preventDefault();
+    setPending(true);
+    setError('');
+    try {
+      await saveGains(changes);
+      setDraft({});
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="space-y-1">
+      <h3 className="text-sm font-medium">Global source mixer</h3>
+      {channels.map(({ id, label, gain }) => {
+        const value = draft[id] ?? gain;
+        return (
+          <label key={id} className="grid gap-0.5 text-xs text-slate-200">
+            <span className="flex justify-between">
+              <span>{label}</span>
+              <span>{value === 0 ? 'Muted' : `${value.toFixed(2)}×`}</span>
+            </span>
+            <input type="range" min="0" max="4" step="0.01" value={value} disabled={pending}
+              className="w-full accent-emerald-500"
+              onChange={event => setDraft(previous => ({ ...previous, [id]: Number(event.target.value) }))} />
+          </label>
+        );
+      })}
+      <button type="submit" className="button-dark" disabled={pending || !Object.keys(changes).length}>
+        Apply source gains
+      </button>
+      {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
+    </form>
+  );
+}
+
 function SpeakerControls({ rover, setSpeaker }) {
   const { volume, sync1, sync2 } = rover.speaker;
   const [draft, setDraft] = useState(null);
@@ -118,6 +164,7 @@ export default function AdminPanelContent() {
     updateRover,
     updateAllRovers,
     setSpeaker,
+    setSpeakerSourceGains,
     setPrivateSafety,
     llmControl,
     overseerControl,
@@ -389,6 +436,9 @@ export default function AdminPanelContent() {
           Test Reward Popup
         </button>
       </div>
+      {session?.speakerSourceChannels?.length > 0 && (
+        <SourceMixer channels={session.speakerSourceChannels} saveGains={setSpeakerSourceGains} />
+      )}
       <section className="space-y-1">
         <h3 className="text-sm font-medium">Rover speaker volume</h3>
         {roster.filter(rover => rover.speaker).map(rover => (

@@ -2,7 +2,7 @@
 // Purpose: Stores the singleton Socket.IO server instance for cross-service access. Scope: Exposes getters/setters used during startup wiring and runtime event emission.
 const { Server: SocketIOServer } = require('socket.io');
 const { httpServer } = require('./http');
-const { MAX_UPLOAD_BYTES } = require('../services/audioForwardService/uploadLimits');
+const { MAX_UPLOAD_BYTES } = require('../services/roverSpeakerService/sources/files/uploadLimits');
 
 const io = new SocketIOServer(httpServer, {
   cors: { origin: '*' },

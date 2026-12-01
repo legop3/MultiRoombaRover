@@ -6,7 +6,7 @@ const { getMode, MODES } = require('../modeManager');
 const { getRole } = require('../roleService');
 const roverManager = require('../roverManager');
 const { issueCommand } = require('../commandService');
-const ttsService = require('../ttsService');
+const { speakToRover } = require('../roverSpeakerService/sources/tts');
 const { getAdminReason } = require('../adminReasonService');
 const ptzCameraService = require('../ptzCameraService');
 const {
@@ -89,7 +89,7 @@ function maybeSpeak(socket, message, ttsOptions) {
   const { isQueuedDriver } = require('../turnService');
   if (!roverManager.canDrive(message.roverId, socket) && !isQueuedDriver(message.roverId, socket?.id)) return;
   try {
-    ttsService.speakToRover(message.roverId, {
+    speakToRover(message.roverId, {
         text: message.text.replace(/\b(?:https?:\/\/|www\.)\S{25,}[^\s.,!?;:"'()\[\]{}]/g, ' [link] '),
         engine: ttsOptions.engine,
         options: ttsOptions.options || {},
