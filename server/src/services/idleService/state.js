@@ -6,6 +6,8 @@ const runtime = {
   deadlineAt: null,
   lastTriggeredAt: null,
   idleActionsCompleted: false,
+  // Timestamp of last rover/PTZ operator activity; server idle is measured from here.
+  lastOperatorActivityAt: Date.now(),
 };
 
 module.exports = {

@@ -1,4 +1,23 @@
 // Socket transport delegates policy and lifecycle decisions to the PTZ service.
+
+// PTZ hardware use counts as server activity for the idle service. Read-only
+// events (status, presets list, snapshot subscribe, turn request/release) and
+// idle `{pan:0,tilt:0,zoom:0}` stop packets/heartbeats do not count. Lazy
+// require avoids a load-order cycle; failures never break camera control.
+function notePtzActivity(socket, event) {
+  try {
+    require('../idleService').noteOperatorActivity(socket, { kind: 'ptz', event });
+  } catch (err) {
+    // Idle bookkeeping is best-effort.
+  }
+}
+
+function isPtzIdlePayload(payload = {}) {
+  return (Number(payload?.pan) || 0) === 0
+    && (Number(payload?.tilt) || 0) === 0
+    && (Number(payload?.zoom) || 0) === 0;
+}
+
 function registerSocketGateway(deps) {
   const { io, isAdmin, participation, normalizeSocketArgs,
     runPtzTurnAction, acceptMotionIntent, getStatus, setSpotlight, setIr,
@@ -35,6 +54,7 @@ function registerSocketGateway(deps) {
           for a camera SOAP response.
         */
         cb(acceptMotionIntent(socket, payload));
+        if (!isPtzIdlePayload(payload)) notePtzActivity(socket, 'motion');
       } catch (err) {
         cb({ error: err.message });
       }
@@ -51,6 +71,7 @@ function registerSocketGateway(deps) {
       const { payload, cb } = normalizeSocketArgs(firstArg, secondArg);
       try {
         cb({ ok: true, light: await setSpotlight(socket, payload) });
+        notePtzActivity(socket, 'spotlight');
       } catch (err) {
         cb({ error: err.message });
       }
@@ -59,6 +80,7 @@ function registerSocketGateway(deps) {
       const { payload, cb } = normalizeSocketArgs(firstArg, secondArg);
       try {
         cb({ ok: true, ir: await setIr(socket, payload) });
+        notePtzActivity(socket, 'ir');
       } catch (err) {
         cb({ error: err.message });
       }
@@ -75,6 +97,7 @@ function registerSocketGateway(deps) {
       const { payload, cb } = normalizeSocketArgs(firstArg, secondArg);
       try {
         cb(await gotoPreset(socket, payload));
+        notePtzActivity(socket, 'preset:goto');
       } catch (err) {
         cb({ error: err.message });
       }
@@ -83,6 +106,7 @@ function registerSocketGateway(deps) {
       const { payload, cb } = normalizeSocketArgs(firstArg, secondArg);
       try {
         cb(await createPreset(socket, payload));
+        notePtzActivity(socket, 'preset:create');
       } catch (err) {
         cb({ error: err.message });
       }
@@ -91,6 +115,7 @@ function registerSocketGateway(deps) {
       const { payload, cb } = normalizeSocketArgs(firstArg, secondArg);
       try {
         cb(await removePreset(socket, payload));
+        notePtzActivity(socket, 'preset:remove');
       } catch (err) {
         cb({ error: err.message });
       }

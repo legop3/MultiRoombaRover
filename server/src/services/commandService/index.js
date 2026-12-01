@@ -392,6 +392,16 @@ function submitCommand(socket, { roverId, type, data } = {}, cb) {
       } catch (err) {
         // Activity recording is best-effort because command delivery should not fail if turn bookkeeping has a transient issue.
       }
+      try {
+        // Idle tracking counts accepted, user-intent rover commands only.
+        // Service-originated issueCommand calls (including idleService's own
+        // cleanup) bypass submitCommand and never reset idle. Lazy require
+        // avoids a commandService <-> idleService load cycle.
+        const { noteOperatorActivity } = require('../idleService');
+        noteOperatorActivity(socket, { kind: 'rover', roverId: String(roverId), type });
+      } catch (err) {
+        // Idle bookkeeping is best-effort and must not fail command delivery.
+      }
     }
     reply({ id });
   } catch (err) {

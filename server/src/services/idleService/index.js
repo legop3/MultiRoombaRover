@@ -1,73 +1,24 @@
 // Idle Service
-// Purpose: Triggers a modular idle action pipeline after a sustained no-operator-online period.
-// Scope: Observes user/admin socket presence and coordinates timer-based idle automation execution.
+// Purpose: Triggers a modular idle action pipeline when nobody is using rovers or PTZ.
+// Scope: Observes rover + PTZ operator activity only and coordinates timer-based idle automation execution.
+//
+// Server idle rule: no eligible operator has used a rover control or PTZ control
+// within IDLE_TIMEOUT_MS. Connected-but-quiet users, spectators, chat, admin,
+// Home Assistant, rover telemetry/sensor chatter, and idleService's own cleanup
+// outputs never count as activity. Nothing here tracks "users online".
 const logger = require('../../globals/logger').child('idleService');
-const io = require('../../globals/io');
-const { getRole, roleEvents } = require('../roleService');
-const { getMode, MODES, modeEvents } = require('../modeManager');
-const { isDeterred, verificationEvents } = require('../verificationService');
 const { IDLE_TIMEOUT_MS } = require('./constants');
 const { runtime } = require('./state');
 const { runIdleActions } = require('./actions');
 const activityControls = require('../homeAssistantActivitiesService');
+const { getRole } = require('../roleService');
 
-function getActivitySnapshot() {
-  const mode = getMode();
-  let onlineUsers = 0;
-  let onlineAdmins = 0;
-  let onlineSpectators = 0;
-  let onlineIgnored = 0;
+function setOperatorsOnline(online) {
+  activityControls.setOperatorsOnline(online);
+}
 
-  io.sockets.sockets.forEach((socket) => {
-    const role = getRole(socket);
-
-    /*
-      Idle automation is about whether a real operator is present, not whether
-      a browser tab is merely watching. Spectators can leave the room lights,
-      PTZ emitters, and rovers in their automated idle state because they are
-      intentionally read-only and cannot be the person still using the setup.
-    */
-    if (role === 'spectator') {
-      onlineSpectators += 1;
-      return;
-    }
-
-
-    if (
-      isDeterred(socket)
-      || (mode === MODES.ADMIN && role !== 'admin' && role !== 'lockdown')
-      || (mode === MODES.LOCKDOWN && role !== 'lockdown')
-    ) {
-      onlineIgnored += 1;
-      return;
-    }
-
-    if (role === 'admin' || role === 'lockdown') {
-      onlineAdmins += 1;
-      return;
-    }
-
-    if (role === 'user') {
-      onlineUsers += 1;
-      return;
-    }
-
-    /*
-      Unknown future roles should not accidentally keep automation disabled.
-      If a new role should count as an operator, it should be added explicitly
-      above so this policy remains easy to audit.
-    */
-    onlineIgnored += 1;
-  });
-
-  const totalActive = onlineUsers + onlineAdmins;
-  return {
-    onlineUsers,
-    onlineAdmins,
-    onlineSpectators,
-    onlineIgnored,
-    totalActive,
-  };
+function isServerIdle(now = Date.now()) {
+  return now - runtime.lastOperatorActivityAt >= IDLE_TIMEOUT_MS;
 }
 
 function clearIdleTimer() {
@@ -82,68 +33,86 @@ function clearIdleTimer() {
 function scheduleIdleTimer() {
   if (runtime.timer) return;
   if (runtime.idleActionsCompleted) {
-    logger.info('Idle timer not scheduled; idle actions already completed for this no-operator window', {
+    logger.info('Idle timer not scheduled; idle actions already completed for this idle window', {
       lastTriggeredAt: runtime.lastTriggeredAt,
     });
     return;
   }
-  runtime.deadlineAt = Date.now() + IDLE_TIMEOUT_MS;
+  const delayMs = Math.max(0, runtime.lastOperatorActivityAt + IDLE_TIMEOUT_MS - Date.now());
+  runtime.deadlineAt = Date.now() + delayMs;
   logger.info('Idle timer scheduled', {
     timeoutMs: IDLE_TIMEOUT_MS,
     deadlineAt: runtime.deadlineAt,
   });
-  runtime.timer = setTimeout(async () => {
-    runtime.timer = null;
-    runtime.deadlineAt = null;
-    const activity = getActivitySnapshot();
-    if (activity.totalActive > 0) {
-      logger.info('Idle automation skipped; eligible operator online', activity);
-      return;
-    }
-    runtime.lastTriggeredAt = Date.now();
-    /*
-      Mark this idle window as handled before running the action pipeline. The
-      pipeline can take time and can call into services that emit their own
-      state changes; setting the guard first prevents any nested refresh from
-      scheduling a second timer for the same continuous no-operator period.
-    */
-    runtime.idleActionsCompleted = true;
-    const results = await runIdleActions();
-    logger.info('Idle automation executed', {
-      idleMs: IDLE_TIMEOUT_MS,
-      resultCount: results.length,
-      failures: results.filter((entry) => !entry.ok).length,
-    });
-    refreshIdleState();
-  }, IDLE_TIMEOUT_MS);
+  runtime.timer = setTimeout(fireIdle, delayMs);
+}
+
+async function fireIdle() {
+  runtime.timer = null;
+  runtime.deadlineAt = null;
+  // Re-check at fire time: activity may have arrived after the timer was armed.
+  if (!isServerIdle()) {
+    logger.info('Idle automation skipped; rover or PTZ activity seen');
+    scheduleIdleTimer();
+    return;
+  }
+  runtime.lastTriggeredAt = Date.now();
+  /*
+    Mark this idle window as handled before running the action pipeline. The
+    pipeline can take time and can call into services that emit their own
+    state changes; setting the guard first prevents any nested refresh from
+    scheduling a second timer for the same continuous idle period. Service
+    outputs (issueCommand, idle automations) are not operator activity and
+    never reset lastOperatorActivityAt.
+  */
+  runtime.idleActionsCompleted = true;
+  setOperatorsOnline(false);
+  const results = await runIdleActions();
+  logger.info('Idle automation executed', {
+    idleMs: IDLE_TIMEOUT_MS,
+    resultCount: results.length,
+    failures: results.filter((entry) => !entry.ok).length,
+  });
+  // Do not clobber activity that arrived during the pipeline: noteOperatorActivity
+  // already re-armed the timer, reset the one-shot latch, and restored operatorsOnline.
+}
+
+/*
+  Called by commandService (accepted rover commands, user-intent filtered) and
+  ptzCameraService (PTZ hardware actions) for eligible operators. Resets the
+  idle clock, re-arms the timer, resets the one-shot latch, and restores
+  operatorsOnline. Callers must never invoke this for service-originated
+  commands, rejected commands, spectators, or idleService's own outputs.
+*/
+function noteOperatorActivity(socket, details = {}) {
+  // Spectators are read-only; only people actually using hardware count.
+  if (getRole(socket) === 'spectator') return;
+  runtime.lastOperatorActivityAt = Date.now();
+  if (runtime.idleActionsCompleted) {
+    logger.info('Idle action one-shot reset; rover or PTZ activity again', details);
+    runtime.idleActionsCompleted = false;
+  }
+  clearIdleTimer();
+  scheduleIdleTimer();
+  setOperatorsOnline(true);
 }
 
 function refreshIdleState() {
-  const activity = getActivitySnapshot();
-  logger.info('Idle state refresh', activity);
-  activityControls.setOperatorsOnline(activity.totalActive > 0);
-  if (activity.totalActive > 0) {
+  const idle = isServerIdle();
+  setOperatorsOnline(!idle);
+  if (idle) {
+    scheduleIdleTimer();
+  } else {
     clearIdleTimer();
-    if (runtime.idleActionsCompleted) {
-      logger.info('Idle action one-shot reset; operator is online again', activity);
-    }
-    runtime.idleActionsCompleted = false;
-    return;
   }
-  scheduleIdleTimer();
 }
 
-io.on('connection', (socket) => {
-  refreshIdleState();
-  socket.on('disconnect', refreshIdleState);
-});
-
-roleEvents.on('change', refreshIdleState);
-modeEvents.on('change', refreshIdleState);
-verificationEvents.on('change', refreshIdleState);
-
-refreshIdleState();
+// No activity has been seen yet; first idle can fire IDLE_TIMEOUT_MS after startup.
+setOperatorsOnline(false);
+scheduleIdleTimer();
 
 module.exports = {
   refreshIdleState,
+  noteOperatorActivity,
+  isServerIdle,
 };

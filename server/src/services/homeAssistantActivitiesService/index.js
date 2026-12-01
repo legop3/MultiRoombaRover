@@ -109,6 +109,6 @@ io.on('connection', (socket) => {
 });
 
 module.exports = { ...actions, getState, setLocked, setOperatorsOnline, activityEvents: events,
-  // A returning operator ends idle cleanup even if earlier HA calls are still settling.
+  // New rover or PTZ activity ends idle cleanup even if earlier HA calls are still settling.
   runIdleActions: () => actions.runAutomation('idle', () => !operatorsOnline),
 };

@@ -28,9 +28,9 @@ module.exports = {
         color: string({ description: 'Optional six-digit hexadecimal tile color, like social links.', examples: ['#3B82F6'], pattern: '^#[0-9a-fA-F]{6}$' }),
         readOnly: boolean({ title: 'Read only for users', default: false, description: 'Ordinary users can only view this item. Admins and automations can still change supported controls.' }),
         automations: strictObject({
-          idle: automation('When idle', 'Runs after the idle timeout with no users or admins online.'),
+          idle: automation('When idle', 'Runs after the idle timeout with no rover or PTZ activity.'),
           locked: automation('When server locked', 'Runs on entering admin or lockdown mode.'),
-          online: automation('When users online', 'Runs when a user or admin comes online, or the server reopens with one online. Suppressed in admin and lockdown modes. Spectators do not count.'),
+          online: automation('When active', 'Runs when rover or PTZ activity starts after an idle period, or the server reopens active. Suppressed in admin and lockdown modes.'),
         }, { title: 'Automations', description: 'One-time actions that bypass item locks and read-only permissions.' }),
       }, { description: 'One independently controlled or read-only activity control item.', required: ['id'] }),
     },
