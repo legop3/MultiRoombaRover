@@ -359,8 +359,8 @@ export function SessionProvider({ children }) {
   const actions = useMemo(
     () => ({
       login: (username, password) => emitWithAck('auth:login', { username, password }),
-      identifySession: ({ cookieUserId, fingerprintId, nickname, audioAdjustments, overseerEnabled, identitySurface } = {}) =>
-        emitWithAck('session:identify', { cookieUserId, fingerprintId, nickname, audioAdjustments, overseerEnabled, identitySurface }),
+      identifySession: ({ cookieUserId, fingerprintId, nickname, overseerEnabled, identitySurface } = {}) =>
+        emitWithAck('session:identify', { cookieUserId, fingerprintId, nickname, overseerEnabled, identitySurface }),
       setRole: (role) => emitWithAck('session:setRole', { role }),
       requestControl: (roverId, options = {}) =>
         emitWithAck('session:requestControl', { roverId, ...options }),
@@ -415,17 +415,14 @@ export function SessionProvider({ children }) {
       // intent, then the server checks privileges and fans out the same fixed
       // update command to every currently connected rover.
       updateAllRovers: () => emitWithAck('command:updateAllRovers'),
-      playUploadedAudio: ({ roverId, name, mime, dataBase64 }) =>
-        emitWithAck('audio:uploadPlay', { roverId, name, mime, dataBase64 }),
-      stopUploadedAudio: (roverId) => emitWithAck('audio:uploadStop', { roverId }),
-      startMicWhip: (roverId) => emitWithAck('audio:micWhipStart', { roverId }),
-      readyMicWhip: (roverId) => emitWithAck('audio:micWhipReady', { roverId }),
-      stopMicWhip: (roverId) => emitWithAck('audio:micWhipStop', { roverId }),
-      setAudioLevels: (levels = {}) => emitWithAck('audioLevels:set', levels),
-      setPersonalAudioAdjustments: (adjustments = {}) =>
-        emitWithAck('audioLevels:setPersonalAdjustments', adjustments),
-      setPersonalAudioAdjustmentRange: (maxAdjustmentPercent) =>
-        emitWithAck('audioLevels:setPersonalAdjustmentRange', { maxAdjustmentPercent }),
+      playRoverFile: ({ roverId, name, mime, audio }) =>
+        emitWithAck('roverFile:play', { roverId, name, mime, audio }),
+      stopRoverFile: (roverId) => emitWithAck('roverFile:stop', { roverId }),
+      startRoverMic: (roverId) => emitWithAck('roverMic:start', { roverId }),
+      readyRoverMic: (roverId, token) => emitWithAck('roverMic:ready', { roverId, token }),
+      stopRoverMic: (roverId, token) => emitWithAck('roverMic:stop', { roverId, token }),
+      setSpeakerSourceGains: (gains) => emitWithAck('speaker:sourceGains', gains),
+      setSpeaker: (roverId, settings) => emitWithAck('speaker:set', { roverId, ...settings }),
       setPrivateSafety: (roverId, safety = {}) =>
         emitWithAck('session:privateSafety:set', { roverId, safety }),
       setOperatingMode: (operatingMode) => emitWithAck('session:setOperatingMode', { operatingMode }),

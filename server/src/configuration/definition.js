@@ -9,8 +9,6 @@ const overseerControl = require('../services/overseerControlService/configuratio
 const barcodeGames = require('../services/barcodeGameService/configuration');
 const media = require('../services/mediaMtxService/configuration');
 const bandwidthSavings = require('../helpers/bandwidthSavings.configuration');
-const audioForward = require('../services/audioForwardService/configuration');
-const audioLevels = require('../services/audioLevelsService/configuration');
 const homeAssistant = require('../services/homeAssistantService/configuration');
 const homeAssistantActivities = require('../services/homeAssistantActivitiesService/configuration');
 const roomAudio = require('../services/roomAudioService/configuration');
@@ -40,8 +38,6 @@ const definitions = [
   barcodeGames,
   media,
   bandwidthSavings,
-  audioForward,
-  audioLevels,
   homeAssistant,
   // Activities own a separate catalog even though the HA connection is shared.
   homeAssistantActivities,

@@ -31,7 +31,6 @@ type WSClient struct {
 	events       chan RoverEvent
 	media        *MediaSupervisor
 	servo        CameraServoController
-	horn         *HornSynth
 	headlight    ToggleController
 	laser        ToggleController
 	peripherals  *PeripheralManager
@@ -50,15 +49,9 @@ type WSClient struct {
 	rebootT      *time.Timer
 	seekIssued   bool
 	rebootIssued bool
-	audioLevels  AudioLevels
-	audioMu      sync.RWMutex
 }
 
 func NewWSClient(cfg *Config, adapter *SerialAdapter, frames <-chan []byte, events chan RoverEvent, media *MediaSupervisor, servo CameraServoController, headlight ToggleController, laser ToggleController, peripherals *PeripheralManager, logger *log.Logger, console *ConsoleNotifier) *WSClient {
-	var horn *HornSynth
-	if cfg.Horn.Enabled {
-		horn = NewHornSynth(cfg.Horn, logger)
-	}
 	client := &WSClient{
 		stateChanged: make(chan struct{}, 1),
 		results:      make(chan ackMessage, 16),
@@ -68,19 +61,13 @@ func NewWSClient(cfg *Config, adapter *SerialAdapter, frames <-chan []byte, even
 		events:       events,
 		media:        media,
 		servo:        servo,
-		horn:         horn,
 		headlight:    headlight,
 		laser:        laser,
 		peripherals:  peripherals,
 		log:          logger,
 		console:      console,
-		audioLevels: AudioLevels{
-			HornGain:    1.0,
-			TTSGain:     1.0,
-			ForwardGain: 1.0,
-		},
 	}
-	client.applyAudioLevelsToMixer(client.audioLevels)
+	client.roverState.Speaker = loadSpeakerSettings(logger)
 	return client
 }
 
@@ -156,7 +143,7 @@ func (c *WSClient) sendHello(ctx context.Context, conn *websocket.Conn) error {
 		Media:         c.cfg.MediaMetadata(),
 		CameraServo:   cameraServoConfig,
 		Audio:         c.cfg.Audio,
-		Horn:          c.cfg.Horn,
+		Speaker:       c.speakerSettings(),
 		Headlight:     headlightConfig,
 		Laser:         laserConfig,
 		Peripherals:   c.peripherals.Inventory(),
@@ -204,6 +191,9 @@ func (c *WSClient) dispatch(ctx context.Context, msg *inboundMessage) error {
 	defer c.commandMu.Unlock()
 	if c.stopping.Load() {
 		return fmt.Errorf("roverd is stopping")
+	}
+	if msg.Type == "speaker" && msg.Speaker != nil {
+		return c.handleSpeaker(msg.Speaker)
 	}
 	// Once accepted, undocking owns the rover until contact is lost or its
 	// three-second reverse timeout expires. This includes neutral joystick
@@ -290,16 +280,9 @@ func (c *WSClient) dispatch(ctx context.Context, msg *inboundMessage) error {
 		return c.handleServoCommand(msg.Servo)
 	case msg.TTS != nil:
 		// Speech is synthesized by the server and consumed by the always-on
-		// TTS media profile. Keep the command for rover-side acknowledgement and
+		// speaker media profile. Keep the command for rover-side acknowledgement and
 		// protocol visibility, but never synthesize it locally.
 		return nil
-	case msg.Horn != nil:
-		if c.horn == nil {
-			return fmt.Errorf("horn disabled")
-		}
-		return c.horn.HandlePayload(msg.Horn)
-	case msg.AudioLevels != nil:
-		return c.handleAudioLevels(msg.AudioLevels)
 	case msg.Headlight != nil:
 		return c.handleToggleCommand("headlight", c.headlight, msg.Headlight)
 	case msg.Laser != nil:
@@ -463,14 +446,15 @@ func (c *WSClient) forwardSensors(ctx context.Context, conn *websocket.Conn) {
 
 // RoverState is a complete operational snapshot; nil means the role is absent.
 type RoverState struct {
-	DockingStatus dockingStatus `json:"dockingStatus"`
-	DrivingMode   *bool         `json:"drivingMode"`
-	DockAssist    *bool         `json:"dockAssist"`
-	Docking       *bool         `json:"docking"`
-	Docked        *bool         `json:"docked"`
-	Battery       BatteryState  `json:"battery"`
-	HeadlightOn   *bool         `json:"headlightOn"`
-	LaserOn       *bool         `json:"laserOn"`
+	Speaker       SpeakerSettings `json:"speaker"`
+	DockingStatus dockingStatus   `json:"dockingStatus"`
+	DrivingMode   *bool           `json:"drivingMode"`
+	DockAssist    *bool           `json:"dockAssist"`
+	Docking       *bool           `json:"docking"`
+	Docked        *bool           `json:"docked"`
+	Battery       BatteryState    `json:"battery"`
+	HeadlightOn   *bool           `json:"headlightOn"`
+	LaserOn       *bool           `json:"laserOn"`
 }
 
 func (c *WSClient) refreshState() {
@@ -801,9 +785,6 @@ func (c *WSClient) PrepareShutdown() error {
 		c.rebootT.Stop()
 	}
 	c.connMu.Unlock()
-	if c.horn != nil {
-		c.horn.HandlePayload(&hornPayload{Action: "stop"})
-	}
 	return c.stopMotionForSystemCommand("management action")
 }
 

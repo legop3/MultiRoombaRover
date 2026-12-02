@@ -80,6 +80,7 @@ function createVideoAuthPolicy(deps) {
     }
 
     if (sourceType === 'roverMic' && action === 'publish') {
+      if (isAdmin(socket)) return true;
       const roverId = streamInfo.baseId || streamInfo.id;
       if (!isVerified(socket)) {
         return false;

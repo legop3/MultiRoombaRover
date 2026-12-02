@@ -42,14 +42,15 @@ def convert(old, defaults, alsa, laptop, is_pi):
         raise ValueError(f'Custom publisher {publisher!r}: create a YAML profile before migrating')
     if 'profile' not in video:
         result['media']['video']['profile'] = {'pi-libcamera': 'rpicam', 'debian-laptop-v4l2': 'v4l2'}.get(publisher, 'rpicam' if is_pi and not laptop else 'v4l2')
-    for category, known in [('video', ('video-publisher.service', 'debian-laptop-video-publisher.service')), ('audioCapture', ('audio-only-publisher.service',)), ('audioPlayback', ('audio-forward-listener.service',)), ('tts', ())]:
+    for category, known in [('video', ('video-publisher.service', 'debian-laptop-video-publisher.service')), ('audioCapture', ('audio-only-publisher.service',)), ('audioPlayback', ('audio-forward-listener.service',))]:
         service = media.get(category, {}).get('service')
         if service and service not in known:
             raise ValueError(f'Custom service {service!r}: convert its command to a profile first')
     aiy = 'googlevoicehat' in alsa
-    for category in ('audioCapture', 'audioPlayback', 'tts'):
-        if 'profile' not in media.get(category, {}):
-            result['media'][category]['profile'] = 'aiy' if aiy else 'alsa'
+    if 'profile' not in media.get('audioCapture', {}):
+        result['media']['audioCapture']['profile'] = 'aiy' if aiy else 'alsa'
+    if result['media']['audioPlayback']['profile'] == 'aiy':
+        result['media']['audioPlayback']['profile'] = 'alsa'
     # Old URLs were overridden by the old daemon too; endpoints now derive from
     # name/serverUrl. Preserve a nonstandard RTSP port when it is unambiguous.
     ports = set()

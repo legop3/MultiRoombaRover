@@ -6,7 +6,7 @@ const io = require('../../globals/io');
 const logger = require('../../globals/logger').child('humanAlertButton');
 const { subscribe, publishEvent } = require('../eventBus');
 const { getMode, MODES, setMode } = require('../modeManager');
-const { speakToRover } = require('../ttsService');
+const { speakToRover } = require('../roverSpeakerService/sources/tts');
 const roverManager = require('../roverManager');
 const { toggleLightsLockedOn } = require('../homeAssistantService');
 const { getRoomCameras } = require('../roomCameraService');
@@ -38,7 +38,7 @@ function isModeAllowed() {
 function sendTtsToNonPrivateRovers(text) {
   const roster = roverManager.getRoster();
   roster.forEach((entry) => {
-    if (entry?.private?.enabled || !entry?.media?.tts?.enabled) return;
+    if (entry?.private?.enabled || !entry?.media?.audioPlayback?.enabled) return;
     try {
       speakToRover(String(entry.id), { text });
     } catch (err) {

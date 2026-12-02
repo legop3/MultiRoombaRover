@@ -1,31 +1,25 @@
-// Admin Ip Log Panel
-// Purpose: Defines the Admin Ip Log Panel module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
 import CardFrame from '../CardFrame/index.jsx';
 
-export default function AdminIpLogPanel({ entries }) {
+export default function AdminIpLogPanel({ entries = [] }) {
   const logs = entries || [];
   return (
-    <CardFrame title="Admin IP log" meta={logs.length} bodyClassName="space-y-0.5 text-base">
-      <div className="h-64 overflow-y-auto font-mono text-xs">
-        {logs.length === 0 ? (
-          <p>No admin log entries yet.</p>
-        ) : (
-          logs
-            .slice()
-            .reverse()
-            .map((entry) => (
-              <div key={entry.id}>
-                <span className="text-amber-400">{entry.ts ? new Date(entry.ts).toLocaleTimeString() : '--'}</span>{' '}
-                {entry.label && <span className="text-teal-400">[{entry.label}]</span>}{' '}
-                <span className="text-slate-200">{entry.message}</span>{' '}
-                {entry.ip && <span className="text-cyan-300">{entry.ip}</span>}{' '}
-                {entry.meta && <span className="text-slate-500">{JSON.stringify(entry.meta)}</span>}
-              </div>
-            ))
-        )}
-      </div>
-      <p className="text-xs text-slate-500">Admin-only log stream; IPs never appear in user data.</p>
+    <CardFrame title="Admin IP log" meta={logs.length} bodyClassName="max-h-80 overflow-y-auto p-0.5 text-xs">
+      {logs.length === 0 && <p className="text-slate-400">No admin log entries yet.</p>}
+      <ol className="divide-y divide-slate-700/60">
+        {logs.slice().reverse().map(entry => (
+          <li key={entry.id} className="grid gap-0.5 py-0.5 break-words">
+            <div className="flex flex-wrap justify-between gap-0.5 text-slate-400">
+              <span>{entry.label}</span>
+              <time>{entry.ts ? new Date(entry.ts).toLocaleString() : ''}</time>
+            </div>
+            <p>{entry.message}</p>
+            {entry.ip && <code className="select-all">{entry.ip}</code>}
+            {entry.meta && <details><summary className="cursor-pointer">Entry details</summary>
+              <pre className="whitespace-pre-wrap break-all">{JSON.stringify(entry.meta, null, 2)}</pre>
+            </details>}
+          </li>
+        ))}
+      </ol>
     </CardFrame>
   );
 }

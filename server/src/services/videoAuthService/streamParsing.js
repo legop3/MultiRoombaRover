@@ -26,12 +26,11 @@ function extractStreamInfo(path) {
     if (rawId === PTZ_STREAM_PATH) {
       return { type: 'ptz', id: rawId };
     }
-    if (rawId.endsWith('-fwd')) {
-      return { type: 'rover', id: rawId, baseId: rawId.slice(0, -4) };
+    if (rawId.endsWith('-speaker')) {
+      return { type: 'rover', id: rawId, baseId: rawId.slice(0, -8), speaker: true };
     }
-    if (rawId.endsWith('-tts')) {
-      return { type: 'rover', id: rawId, baseId: rawId.slice(0, -4) };
-    }
+    const mic = /^(.*)-speaker-mic-[a-f0-9-]{36}$/.exec(rawId);
+    if (mic) return { type: 'rover', id: rawId, baseId: mic[1], speakerIngest: true };
     const baseId = rawId.endsWith('-audio') ? rawId.slice(0, -6) : rawId;
     return { type: 'rover', id: rawId, baseId };
   }

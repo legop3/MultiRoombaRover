@@ -53,6 +53,8 @@ function normalizeConfig(input = {}) {
   // Fleet reporting was removed; discard its saved section before validation.
   const current = { ...input };
   delete current.fleetReports;
+  delete current.audioLevels;
+  delete current.audioForward;
   return mergeDefaults(defaultConfig, current);
 }
 

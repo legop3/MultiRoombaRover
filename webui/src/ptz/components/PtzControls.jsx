@@ -4,7 +4,7 @@ import { triggerTouchHaptic } from '../../lib/touchHaptics.js';
 import CardFrame from '../../components/CardFrame/index.jsx';
 import ControlPadPanel from '../../components/MobileControls/ControlPadPanel.jsx';
 import GPIOToggleControl from '../../components/GPIOToggleControl/index.jsx';
-import KeyPill from '../../components/vip/VipAudioUploadCard/KeyPill.jsx';
+import KeyPill from '../../components/KeyPill.jsx';
 import ControlHint from '../../components/ControlHint/index.jsx';
 function PtzLightingControls({ disabled = false }) {
   const { setHeadlight, setLaser } = useControlActions();

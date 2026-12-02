@@ -2,13 +2,14 @@
 // Purpose: Assembles the mobile auxiliary controls column, which is the left column by default.
 // Scope: Owns mobile aux/camera/headlight/laser/horn wiring while reusing desktop variation components where intended.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FaBullhorn, FaCrosshairs, FaLightbulb } from 'react-icons/fa';
+import { FaBullhorn, FaCrosshairs, FaLightbulb, FaMicrophone } from 'react-icons/fa';
 import './mobileControls.css';
 import { useControlActions, useControlSelector } from '../../controls/index.js';
 import { useTelemetrySelector } from '../../context/TelemetryContext.jsx';
 import { dockTelemetryEqual, selectDockTelemetry } from '../../context/telemetryViews.js';
 import useCanControlRover from '../../hooks/useCanControlRover.js';
 import HornControl from '../HornControl/index.jsx';
+import MobileAuxButton from './MobileAuxButton.jsx';
 import GPIOToggleControl from '../GPIOToggleControl/index.jsx';
 import { AUX_ZERO } from './constants.js';
 import VacuumControls from './VacuumControls.jsx';
@@ -170,7 +171,8 @@ function AuxColumnContent({ accessoriesAvailable, onShowAccessories }) {
           </div>
         ) : null}
       </div>
-      <div className="mobile-touch-control min-h-0">
+      <div className="mobile-touch-control flex min-h-0 min-w-0 flex-col gap-0.5">
+        {hornAvailable && <MobileMicButton roverId={roverId} />}
         {hornAvailable ? (
           <HornControl
             icon={FaBullhorn}
@@ -182,10 +184,50 @@ function AuxColumnContent({ accessoriesAvailable, onShowAccessories }) {
             defaultShowSettings={false}
             showSettingsToggle
             compactSettings
-            className="h-full"
+            className="min-h-0 min-w-0 flex-1"
           />
         ) : null}
       </div>
+    </div>
+  );
+}
+
+function MobileMicButton({ roverId }) {
+  const { setMicPttActive } = useControlActions();
+  const canControl = useCanControlRover(roverId);
+  const allowed = useSessionSelector(({ connected, session }) => connected && Boolean(
+    session?.role === 'admin' || session?.role === 'lockdown' || (session?.isVerified && canControl)
+  ));
+  const live = useSessionSelector(({ session }) => session?.roverMics?.[roverId] === 'connected');
+  const held = useControlSelector(control => control.state.mic?.touchRoverId === roverId);
+  const pressed = useRef(false);
+
+  const release = useCallback(() => {
+    if (!pressed.current) return;
+    pressed.current = false;
+    setMicPttActive(false, roverId);
+  }, [roverId, setMicPttActive]);
+
+  useEffect(() => {
+    if (!allowed) release();
+    window.addEventListener('blur', release);
+    return () => {
+      window.removeEventListener('blur', release);
+      release();
+    };
+  }, [allowed, release]);
+
+  if (!allowed) return null;
+  return (
+    <div className="h-7 min-w-0 shrink-0">
+      <MobileAuxButton id="rover-mic" label="Mic"
+        ariaLabel={held ? (live ? 'Mic live' : 'Connecting mic') : 'Hold to talk'}
+        icon={FaMicrophone} color={held ? (live ? 'border-pink-300 bg-pink-700' : 'border-amber-300 bg-amber-900') : 'border-slate-400 bg-slate-700'}
+        onPress={() => {
+          pressed.current = true;
+          setMicPttActive(true, roverId);
+        }}
+        onRelease={release} />
     </div>
   );
 }

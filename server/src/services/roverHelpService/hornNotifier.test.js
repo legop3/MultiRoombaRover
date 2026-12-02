@@ -19,7 +19,7 @@ function createHarness({ enabled = true } = {}) {
   const clearedTimeouts = [];
   let nextTimerId = 1;
   const notifier = createHelpHornNotifier({
-    getRover: () => ({ ws: {}, meta: { horn: { enabled } } }),
+    getRover: () => ({ ws: {}, meta: { media: { audioPlayback: { enabled } } } }),
     issueCommand: (roverId, payload) => commands.push({ roverId, payload }),
     setIntervalFn: (callback, ms) => {
       const id = nextTimerId++;

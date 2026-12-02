@@ -1,14 +1,9 @@
-import { useState } from 'react';
+import CardFrame from '../CardFrame/index.jsx';
+import MonitorInspector from './MonitorInspector.jsx';
 
 export default function OverseerControlPanel({ state, onClearHistory, clearingHistory }) {
-  const [showPayload, setShowPayload] = useState(false);
   if (!state) {
-    return (
-      <div className="space-y-0.5">
-        <div className="panel-muted text-xs uppercase">Overseer Control</div>
-        <div className="surface text-xs text-slate-300">No status received yet.</div>
-      </div>
-    );
+    return <CardFrame title="Overseer control" bodyClassName="p-0.5 text-xs text-slate-400">Waiting for status.</CardFrame>;
   }
 
   const runtime = state.runtime || {};
@@ -30,102 +25,35 @@ export default function OverseerControlPanel({ state, onClearHistory, clearingHi
   };
 
   return (
-    <div className="space-y-0.5">
-      <div className="panel-muted text-xs uppercase">Overseer Control</div>
-      <div className="flex gap-0.5 text-xs">
-        <button
-          type="button"
-          onClick={onClearHistory}
-          disabled={Boolean(clearingHistory)}
-          className="button-danger disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {clearingHistory ? 'Clearing...' : 'Clear Overseer History'}
-        </button>
-      </div>
-      <div className="surface flex flex-wrap gap-0.5 text-xs">
-        <span className="surface-muted">running: {runtime.running ? 'yes' : 'no'}</span>
-        <span className="surface-muted">phase: {runtime.phase || '--'}</span>
-        <span className="surface-muted">tick: {runtime.tickCount ?? 0}</span>
-        <span className="surface-muted">trigger: {runtime.lastTriggerReason || '--'}</span>
-        <span className="surface-muted">name: {cfg.name || '--'}</span>
-        <span className="surface-muted">model: {cfg.model || '--'}</span>
-        <span className="surface-muted">observeOnly: {cfg.observeOnly ? 'yes' : 'no'}</span>
-        <span className="surface-muted">decision: {output.normalized || '--'}</span>
-        <span className="surface-muted">outcome: {output.outcome || '--'}</span>
-        <span className="surface-muted">reason: {output.reason || '--'}</span>
-        <span className="surface-muted">last gen: {timings.lastGenerationMs != null ? `${timings.lastGenerationMs}ms` : '--'}</span>
-      </div>
-
-      <details className="surface text-xs text-slate-200" open>
-        <summary className="cursor-pointer select-none text-slate-300">Latest Context</summary>
-        <pre className="mt-0.5 whitespace-pre-wrap wrap-break-word text-[0.72rem] text-slate-200">
-          {input.stateUpdate || '<none>'}
-        </pre>
-      </details>
-
-      <details className="surface text-xs text-slate-200" open>
-        <summary className="cursor-pointer select-none text-slate-300">Exact Model Input (messages[])</summary>
-        <pre className="mt-0.5 whitespace-pre-wrap wrap-break-word text-[0.72rem] text-slate-200">
-          {renderModelMessages()}
-        </pre>
-      </details>
-
-      <details className="surface text-xs text-slate-200">
-        <summary className="cursor-pointer select-none text-slate-300">Exact System Prompt</summary>
-        <pre className="mt-0.5 whitespace-pre-wrap wrap-break-word text-[0.72rem] text-slate-200">
-          {input.systemPrompt || '<none>'}
-        </pre>
-      </details>
-
-      <details className="surface text-xs text-slate-200">
-        <summary className="cursor-pointer select-none text-slate-300">Exact Transcript Rows</summary>
-        <pre className="mt-0.5 whitespace-pre-wrap wrap-break-word text-[0.72rem] text-slate-200">
-          {JSON.stringify(input.transcript || [], null, 2)}
-        </pre>
-      </details>
-
-      <details className="surface text-xs text-slate-200">
-        <summary className="cursor-pointer select-none text-slate-300">Tool Availability</summary>
-        <pre className="mt-0.5 whitespace-pre-wrap wrap-break-word text-[0.72rem] text-slate-200">
-          {JSON.stringify({ available: input.availableTools, blocked: input.blockedTools }, null, 2)}
-        </pre>
-      </details>
-
-      <details className="surface text-xs text-slate-200" open>
-        <summary className="cursor-pointer select-none text-slate-300">Exact Model Output</summary>
-        <pre className="mt-0.5 whitespace-pre-wrap wrap-break-word text-[0.72rem] text-slate-200">
-          {output.raw || '<none>'}
-        </pre>
-      </details>
-
-      <details className="surface text-xs text-slate-200" open>
-        <summary className="cursor-pointer select-none text-slate-300">Live Tool Calls</summary>
-        <pre className="mt-0.5 whitespace-pre-wrap wrap-break-word text-[0.72rem] text-slate-200">
-          {JSON.stringify(output.liveToolCalls || [], null, 2)}
-        </pre>
-      </details>
-
-      <div className="surface text-xs text-slate-200">
-        <div>Normalized decision: {output.normalized || '--'}</div>
-        <div>Model input at: {input.modelInputAt ? new Date(input.modelInputAt).toLocaleString() : 'n/a'}</div>
-        <div>Model output at: {output.outputAt ? new Date(output.outputAt).toLocaleString() : 'n/a'}</div>
-      </div>
-
-      {errors.message ? <div className="surface text-xs text-red-300">Error: {errors.message}</div> : null}
-
-      <details className="surface text-xs text-slate-200">
-        <summary className="cursor-pointer select-none text-slate-300">Recent Runs</summary>
-        <pre className="mt-0.5 whitespace-pre-wrap wrap-break-word text-[0.72rem] text-slate-200">
-          {JSON.stringify(state.history || [], null, 2)}
-        </pre>
-      </details>
-
-      <button type="button" className="button-dark text-xs" onClick={() => setShowPayload((v) => !v)}>
-        {showPayload ? 'Hide Full Payload' : 'Show Full Payload'}
+    <CardFrame title="Overseer control" bodyClassName="min-w-0 space-y-0.5 p-0.5 text-xs [&_pre]:max-h-64 [&_pre]:overflow-auto" actions={
+      <button type="button" onClick={onClearHistory} disabled={clearingHistory} className="button-danger text-xs">
+        {clearingHistory ? 'Clearing…' : 'Clear history'}
       </button>
-      {showPayload ? (
-        <pre className="surface whitespace-pre-wrap wrap-break-word text-[0.72rem] text-slate-200">{JSON.stringify(state, null, 2)}</pre>
-      ) : null}
-    </div>
+    }>
+      <p className="font-semibold">{output.normalized || output.outcome || runtime.phase || 'Waiting for a decision'}</p>
+      {output.reason && <p>{output.reason}</p>}
+      {errors.message && <p role="alert">{errors.message}</p>}
+      <MonitorInspector views={{
+        Runtime: () => <dl className="grid grid-cols-[auto_1fr] gap-x-0.5 gap-y-0.5">
+          {Object.entries({
+            Status: runtime.running ? 'Running' : 'Stopped', Phase: runtime.phase, Tick: runtime.tickCount,
+            Trigger: runtime.lastTriggerReason, Name: cfg.name, Model: cfg.model,
+            'Observe only': cfg.observeOnly ? 'Yes' : 'No', Outcome: output.outcome,
+            'Generation time': timings.lastGenerationMs != null && `${timings.lastGenerationMs} ms`,
+            'Model input': input.modelInputAt && new Date(input.modelInputAt).toLocaleString(),
+            'Model output': output.outputAt && new Date(output.outputAt).toLocaleString(),
+          }).map(([name, value]) => <div className="contents" key={name}><dt>{name}</dt><dd>{value || (value === 0 ? 0 : '—')}</dd></div>)}
+        </dl>,
+        Context: () => input.stateUpdate || '',
+        'Model input': renderModelMessages,
+        'System prompt': () => input.systemPrompt || '',
+        Transcript: () => JSON.stringify(input.transcript || [], null, 2),
+        Tools: () => JSON.stringify({ available: input.availableTools, blocked: input.blockedTools }, null, 2),
+        'Model output': () => output.raw || '',
+        'Tool calls': () => JSON.stringify(output.liveToolCalls || [], null, 2),
+        'Recent runs': () => JSON.stringify(state.history || [], null, 2),
+        'Full payload': () => JSON.stringify(state, null, 2),
+      }} />
+    </CardFrame>
   );
 }

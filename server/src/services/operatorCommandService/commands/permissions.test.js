@@ -13,10 +13,10 @@ const USER = {
   knownIps: [],
 };
 const PERMISSION = {
-  key: 'audio.personalAdjustment',
-  commandName: 'audio-adjustment',
-  label: 'Personal audio adjustment',
-  description: 'Allows personal volume adjustments.',
+  key: 'example.feature',
+  commandName: 'example-feature',
+  label: 'Example feature',
+  description: 'Allows access to the example feature.',
 };
 
 function harness({ isAdmin = true, granted = [] } = {}) {
@@ -48,17 +48,17 @@ test('non-admin users cannot inspect or change grants', async () => {
 
 test('grant resolves a user and writes the registered permission key', async () => {
   const { handler, message, changes, replies } = harness();
-  await handler(message, ['grant', 'audio-adjustment', 'alice']);
+  await handler(message, ['grant', 'example-feature', 'alice']);
 
   assert.equal(changes[0].userId, USER.id);
   assert.equal(changes[0].permissionKey, PERMISSION.key);
   assert.equal(changes[0].options.enabled, true);
-  assert.match(replies[0], /Granted Personal audio adjustment/);
+  assert.match(replies[0], /Granted Example feature/);
 });
 
 test('list shows users holding a permission', async () => {
   const { handler, message, replies } = harness({ granted: [USER] });
-  await handler(message, ['list', 'audio-adjustment']);
+  await handler(message, ['list', 'example-feature']);
   assert.match(replies[0], /alice/);
   assert.match(replies[0], new RegExp(USER.id));
 });

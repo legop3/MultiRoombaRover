@@ -123,7 +123,7 @@ function createRosterLifecycle(deps) {
   }
 
   function sendPrivateToggleTTS(roverId, open, reason) {
-    const { speakToRover } = require('../ttsService');
+    const { speakToRover } = require('../roverSpeakerService/sources/tts');
     let text = open ? 'Private rover is now open.' : 'Private rover is now closed.';
     if (!open && reason === 'auto_idle') text = 'Private rover closed due to inactivity.';
     else if (reason === 'button_hold') text = open ? 'Private rover opened locally.' : 'Private rover closed locally.';
@@ -230,7 +230,7 @@ function createRosterLifecycle(deps) {
       media: record.meta?.media,
       cameraServo: record.meta?.cameraServo,
       audio: record.meta?.audio,
-      horn: record.meta?.horn,
+      speaker: record.roverState?.speaker ?? record.meta?.speaker,
       // Generic peripheral metadata is already reduced by roverd to the fields
       // the browser needs: stable process-local IDs, display names, and ordered
       // controls. Preserve that order here instead of rebuilding the inventory,

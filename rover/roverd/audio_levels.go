@@ -1,108 +1,94 @@
 package roverd
 
 import (
+	"encoding/json"
 	"fmt"
-	"math"
+	"log"
+	"os"
 	"os/exec"
 )
 
-type AudioLevels struct {
-	HornGain    float64
-	TTSGain     float64
-	ForwardGain float64
+const speakerSettingsPath = "/var/lib/roverd/speaker.json"
+
+type SpeakerSettings struct {
+	Volume int  `json:"volume"`
+	Sync1  bool `json:"sync1"`
+	Sync2  bool `json:"sync2"`
 }
 
-func clampAudioGain(v float64) float64 {
-	if v < 0 {
-		return 0
+func loadSpeakerSettings(logger *log.Logger) SpeakerSettings {
+	settings := SpeakerSettings{Volume: 100}
+	if raw, err := os.ReadFile(speakerSettingsPath); err == nil {
+		if err := json.Unmarshal(raw, &settings); err != nil || settings.Volume < 0 || settings.Volume > 100 {
+			logger.Printf("invalid saved speaker settings: %v", err)
+			return SpeakerSettings{Volume: 100}
+		}
+	} else if !os.IsNotExist(err) {
+		logger.Printf("load speaker settings: %v", err)
 	}
-	if v > 4 {
-		return 4
-	}
-	return v
+	return settings
 }
 
-func normalizeAudioLevels(v AudioLevels) AudioLevels {
-	v.HornGain = clampAudioGain(v.HornGain)
-	v.TTSGain = clampAudioGain(v.TTSGain)
-	v.ForwardGain = clampAudioGain(v.ForwardGain)
-	return v
+func (c *WSClient) speakerSettings() SpeakerSettings {
+	c.stateMu.Lock()
+	defer c.stateMu.Unlock()
+	return c.roverState.Speaker
 }
 
-func (c *WSClient) getAudioLevels() AudioLevels {
-	c.audioMu.RLock()
-	defer c.audioMu.RUnlock()
-	return c.audioLevels
-}
-
-func (c *WSClient) setAudioLevels(next AudioLevels) {
-	normalized := normalizeAudioLevels(next)
-	c.audioMu.Lock()
-	c.audioLevels = normalized
-	c.audioMu.Unlock()
-	c.applyAudioLevelsToMixer(normalized)
-}
-
-func (c *WSClient) handleAudioLevels(payload *audioLevelsPayload) error {
-	if payload == nil {
-		return nil
+func applySpeakerVolume(card string, volume int) error {
+	output, err := exec.Command("amixer", "-q", "-c", card, "sset", "RoverSpeaker", fmt.Sprintf("%d%%", volume)).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("set speaker volume: %w (%s)", err, output)
 	}
-	levels := c.getAudioLevels()
-	if payload.HornGain != nil {
-		levels.HornGain = clampAudioGain(*payload.HornGain)
-	}
-	if payload.TTSGain != nil {
-		levels.TTSGain = clampAudioGain(*payload.TTSGain)
-	}
-	if payload.ForwardGain != nil {
-		levels.ForwardGain = clampAudioGain(*payload.ForwardGain)
-	}
-	c.setAudioLevels(levels)
 	return nil
 }
 
-func (c *WSClient) applyAudioLevelsToMixer(levels AudioLevels) {
-	c.applyMixerGain("HornMaster", levels.HornGain)
-	c.applyMixerGain("TTSMaster", levels.TTSGain)
-	c.applyMixerGain("ForwardMaster", levels.ForwardGain)
-}
-
-func (c *WSClient) applyMixerGain(control string, gain float64) {
-	normalized := clampAudioGain(gain)
-	if normalized <= 0 {
-		if err := c.trySetMixerControl(control, "0%"); err != nil {
-			c.log.Printf("audio-levels: amixer mute %s failed: %v", control, err)
-		}
-		return
+func (c *WSClient) handleSpeaker(payload *speakerPayload) error {
+	previous := c.speakerSettings()
+	next := previous
+	if payload.Volume != nil {
+		next.Volume = *payload.Volume
 	}
-
-	// Convert linear gain to dB, matching softvol max_dB=12.0 in the generated ALSA routing.
-	db := 20.0 * math.Log10(normalized)
-	if db > 12.0 {
-		db = 12.0
+	if payload.Sync1 != nil {
+		next.Sync1 = *payload.Sync1
 	}
-	if db < -60.0 {
-		db = -60.0
+	if payload.Sync2 != nil {
+		next.Sync2 = *payload.Sync2
 	}
-
-	// amixer treats a leading "-" value as an option; set via percent to avoid getopt ambiguity.
-	percent := int(math.Round((db + 60.0) / 72.0 * 100.0))
-	if percent < 0 {
-		percent = 0
+	if next.Volume < 0 || next.Volume > 100 {
+		return fmt.Errorf("speaker volume must be 0–100")
 	}
-	if percent > 100 {
-		percent = 100
+	if next == previous {
+		return nil
 	}
-	percentArg := fmt.Sprintf("%d%%", percent)
-	if err := c.trySetMixerControl(control, percentArg); err != nil {
-		c.log.Printf("audio-levels: amixer set %s=%s failed: %v", control, percentArg, err)
-	}
-}
-
-func (c *WSClient) trySetMixerControl(control, value string) error {
-	out, err := exec.Command("amixer", "-q", "-c", c.cfg.Audio.MixerCard, "sset", control, value).CombinedOutput()
+	data, err := json.Marshal(next)
 	if err != nil {
-		return fmt.Errorf("%w (%s)", err, string(out))
+		return err
+	}
+	temp := speakerSettingsPath + ".tmp"
+	defer os.Remove(temp)
+	if err := os.WriteFile(temp, data, 0600); err != nil {
+		return err
+	}
+	if next.Volume != previous.Volume {
+		if err := applySpeakerVolume(c.cfg.Audio.MixerCard, next.Volume); err != nil {
+			return err
+		}
+	}
+	if err := os.Rename(temp, speakerSettingsPath); err != nil {
+		if next.Volume != previous.Volume {
+			if restoreErr := applySpeakerVolume(c.cfg.Audio.MixerCard, previous.Volume); restoreErr != nil {
+				c.log.Printf("restore speaker volume: %v", restoreErr)
+			}
+		}
+		return err
+	}
+	c.stateMu.Lock()
+	c.roverState.Speaker = next
+	c.stateMu.Unlock()
+	select {
+	case c.stateChanged <- struct{}{}:
+	default:
 	}
 	return nil
 }

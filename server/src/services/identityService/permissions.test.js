@@ -56,23 +56,6 @@ test('legacy audio boost columns are removed and normalized permissions are crea
   assert.ok(db.prepare("select 1 from sqlite_master where type = 'table' and name = 'user_permissions'").get());
 });
 
-test('registered permissions can be granted, listed, queried, and revoked', () => {
-  const userId = identityService.resolveUserIdForIdentity({ cookieUserId: 'cu_11111111111111111111111111111111' });
-
-  assert.equal(identityService.hasUserPermission(userId, 'audio.personalAdjustment'), false);
-  identityService.setUserPermission(userId, 'audio-adjustment', { enabled: true, actor: 'test-admin', at: 1234 });
-  assert.equal(identityService.hasUserPermission(userId, 'audio.personalAdjustment'), true);
-  assert.deepEqual(identityService.getUserPermissions(userId), [{
-    key: 'audio.personalAdjustment',
-    grantedAt: 1234,
-    grantedBy: 'test-admin',
-  }]);
-  assert.equal(identityService.listUsersWithPermission('audio-adjustment')[0].id, userId);
-
-  identityService.setUserPermission(userId, 'audio.personalAdjustment', { enabled: false });
-  assert.equal(identityService.hasUserPermission(userId, 'audio.personalAdjustment'), false);
-});
-
 test('unknown permission keys cannot be persisted', () => {
   const userId = identityService.resolveUserIdForIdentity({ cookieUserId: 'cu_22222222222222222222222222222222' });
   assert.throws(

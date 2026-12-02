@@ -48,7 +48,7 @@ function HudChatInput({ compact = false, variant = 'legacy', open = true, onOpen
       ptz?.audio?.enabled &&
       (ptz?.turn?.ownsControl || ptz?.turn?.turnsAhead > 0),
   );
-  const ttsSupported = Boolean(rover?.media?.tts?.enabled || ptzTtsSupported);
+  const ttsSupported = Boolean(rover?.media?.audioPlayback?.enabled || ptzTtsSupported);
   const ttsPayload = ttsSupported ? speechPayload : null;
   const newDrivePresentation = variant === 'newdrive';
   const containerClass = newDrivePresentation

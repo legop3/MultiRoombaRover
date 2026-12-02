@@ -37,18 +37,16 @@ pcm.rover_mix {
  }
 }
 `, strconv.Quote(cfg.InputDevice), strconv.Quote(cfg.OutputDevice), cfg.OutputSampleRate, cfg.OutputChannels)
-	for _, pair := range [][2]string{{"tts", "TTSMaster"}, {"horn", "HornMaster"}, {"forward", "ForwardMaster"}} {
-		text += fmt.Sprintf(`pcm.rover_%s_volume {
+	text += fmt.Sprintf(`pcm.rover_speaker_volume {
  type softvol
  slave.pcm "rover_mix"
- control { name %s card %s }
+ control { name "RoverSpeaker" card %s }
  min_dB -60.0
- max_dB 12.0
+ max_dB 0.0
 }
-pcm.rover_%s { type plug slave.pcm "rover_%s_volume" }
-`, pair[0], strconv.Quote(pair[1]), strconv.Quote(cfg.MixerCard), pair[0], pair[0])
-	}
-	text += fmt.Sprintf(`pcm.!default { type asym playback.pcm "rover_tts" capture.pcm "rover_capture" }
+pcm.rover_speaker { type plug slave.pcm "rover_speaker_volume" }
+`, strconv.Quote(cfg.MixerCard))
+	text += fmt.Sprintf(`pcm.!default { type asym playback.pcm "rover_speaker" capture.pcm "rover_capture" }
 ctl.!default { type hw card %s }
 `, strconv.Quote(cfg.MixerCard))
 	return text

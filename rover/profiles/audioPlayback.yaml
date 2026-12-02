@@ -1,40 +1,27 @@
 - id: alsa
-  name: ALSA speaker (generic)
-  description: Uses the configured output alongside TTS and horn with independent volume controls.
+  name: ALSA speaker listener
+  description: Streams live mixed Opus audio to the ALSA speaker route.
   setup: |
-    if ! command -v ffmpeg >/dev/null || ! command -v aplay >/dev/null; then
-      apt-get update && apt-get install -y ffmpeg alsa-utils
+    have_speaker_plugins() {
+      command -v gst-launch-1.0 >/dev/null || return 1
+      for element in rtspsrc rtpopusdepay opusdec audioconvert audioresample watchdog alsasink; do
+        gst-inspect-1.0 "$element" >/dev/null 2>&1 || return 1
+      done
+    }
+    if ! have_speaker_plugins || ! command -v aplay >/dev/null || ! command -v amixer >/dev/null; then
+      apt-get update && apt-get install -y gstreamer1.0-tools gstreamer1.0-plugins-base \
+        gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-alsa alsa-utils
+    fi
+    # Opening the softvol route creates its control on first boot.
+    if ! amixer -q -c "$ROVER_AUDIO_MIXER_CARD" sset RoverSpeaker "${ROVER_SPEAKER_VOLUME}%"; then
+      head -c 320 /dev/zero | aplay -q -D "$ROVER_AUDIO_OUTPUT_DEVICE" -t raw -f S16_LE -r 16000 -c 1
+      amixer -q -c "$ROVER_AUDIO_MIXER_CARD" sset RoverSpeaker "${ROVER_SPEAKER_VOLUME}%"
     fi
   run: |
-    ffmpeg -nostdin -hide_banner -loglevel warning -fflags nobuffer -flags low_delay \
-      -analyzeduration 200k -probesize 32k -rtsp_transport tcp -i "$ROVER_AUDIO_PLAYBACK_URL" \
-      -vn -af "dynaudnorm=f=75:g=15:m=10:p=0.9,alimiter=limit=0.85:level=disabled" -ac 1 -ar 16000 -f s16le pipe:1 |
-      aplay -q -D "$ROVER_AUDIO_OUTPUT_DEVICE" -t raw -f S16_LE -r 16000 -c 1
-- id: aiy
-  name: Google AIY Voice HAT speaker (raspberry pi)
-  description: HAT playback with low-latency decoding and 16 kHz mono output through the configured audio route. Reboot once after initial setup.
-  setup: |
-    set -euo pipefail
-    boot=/boot/firmware/config.txt
-    [[ -f "$boot" ]] || boot=/boot/config.txt
-    [[ -f "$boot" ]] || { echo 'AIY setup needs a Raspberry Pi boot config.txt' >&2; exit 1; }
-    changed=0
-    for setting in dtparam=i2s=on dtoverlay=googlevoicehat-soundcard; do
-      if ! grep -Fxq "$setting" "$boot"; then
-        # Leave any model-specific section before adding shared HAT settings.
-        if [[ "$changed" == 0 ]]; then printf '\n[all]\n' >> "$boot"; fi
-        printf '%s\n' "$setting" >> "$boot"
-        changed=1
-      fi
-    done
-    if [[ "$changed" == 1 ]]; then
-      echo 'AIY hardware enabled. Reboot the host once before using this sound card.'
-    fi
-    if ! command -v ffmpeg >/dev/null || ! command -v aplay >/dev/null; then
-      apt-get update && apt-get install -y ffmpeg alsa-utils
-    fi
-  run: |
-    ffmpeg -nostdin -hide_banner -loglevel warning -fflags nobuffer -flags low_delay \
-      -analyzeduration 200k -probesize 32k -rtsp_transport tcp -i "$ROVER_AUDIO_PLAYBACK_URL" \
-      -vn -af "dynaudnorm=f=75:g=15:m=10:p=0.9,alimiter=limit=0.85:level=disabled" -ac 1 -ar 16000 -f s16le pipe:1 |
-      aplay -q -D "$ROVER_AUDIO_OUTPUT_DEVICE" -t raw -f S16_LE -r 16000 -c 1
+    exec gst-launch-1.0 -q \
+      rtspsrc location="$ROVER_AUDIO_PLAYBACK_URL" protocols=udp latency=130 drop-on-latency=true \
+        do-retransmission=false tcp-timeout=5000000 manager::do-lost=true \
+      ! application/x-rtp,media=audio,encoding-name=OPUS \
+      ! watchdog timeout=5000 ! rtpopusdepay ! opusdec plc=true \
+      ! audioconvert ! audioresample ! audio/x-raw,format=S16LE,channels=1,rate=16000 \
+      ! alsasink device="$ROVER_AUDIO_OUTPUT_DEVICE" buffer-time=80000 latency-time=10000
