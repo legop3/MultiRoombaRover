@@ -214,7 +214,7 @@ export default function ChatMessageRow({ message, variant = 'message' }) {
   useLayoutEffect(() => {
     const el = contentRef.current;
     if (!el || expanded || isTyping) return;
-    setOverflowing(el.scrollHeight > el.clientHeight + 1);
+    setOverflowing(el.scrollHeight > el.clientHeight + 4);
   }, [expanded, isTyping, rowText, isOpen]);
   return (
     <div className={`relative ${chatRowClass(message, variant)}`}>
