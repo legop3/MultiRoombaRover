@@ -511,6 +511,8 @@ export default function SettingsPanel() {
                 ))}
               </div>
             </CardFrame>
+            <AuthPanel />
+            <AdminPanel />
             <CardFrame title="Sensor stream" bodyClassName="space-y-0.5 text-sm">
               <div className="flex gap-0.5">
                 {sensorButtons.map((btn) => (
@@ -527,9 +529,7 @@ export default function SettingsPanel() {
               </div>
               {!canControl && <p className="text-xs text-slate-500">Assign a rover to toggle streams.</p>}
             </CardFrame>
-            <AuthPanel />
             <OvercurrentLimiterPanel />
-            <AdminPanel />
             <SessionSnapshot />
             <SocketLogPanel />
           </div>
