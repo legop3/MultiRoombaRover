@@ -43,17 +43,16 @@ export default function ServerDisplayContent() {
   }
 
   return (
-    <div className="display-page flex h-screen w-screen flex-col overflow-hidden bg-black text-slate-100">
-      <div className="flex h-[clamp(4rem,7.5vmin,6.5rem)] shrink-0 overflow-hidden pr-10">
-        <OnlinePeopleStrip users={session?.users || []} />
-        <DisplayPtzOperatorBadge />
-      </div>
-      {/* Compact, content-sized rovers capped so they can't eat the chat. Chat
-          stays pinned even if this strip's height changes (ChatMessageList
-          re-pins on resize). */}
-      <div className="max-h-[30%] shrink-0 overflow-y-auto">
-        <DisplayRoverGrid roster={session?.roster || []} session={session} />
-      </div>
+    <div className="display-page flex h-dvh w-full flex-col overflow-hidden bg-black text-slate-100">
+      {/* Match the width-based size of scaled text-sm chat messages. Keep status
+          readable on narrow panels even when chat needs a lower scale. */}
+      <header className="shrink-0 text-[clamp(1.65rem,4.4vw,3.85rem)]">
+        <div className="flex h-[1.15em] overflow-hidden pr-10">
+          <OnlinePeopleStrip users={session?.users || []} roster={session?.roster || []} />
+          <DisplayPtzOperatorBadge />
+        </div>
+        <DisplayRoverGrid roster={session?.roster || []} />
+      </header>
       <div className="min-h-0 flex-1">
         <DisplayChatFeed />
       </div>

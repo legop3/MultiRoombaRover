@@ -32,6 +32,24 @@ export function roverBadgeStyle(color, alpha = 0.2) {
   };
 }
 
+export function displayDriverNameStyle(color) {
+  const rgb = hexToRgb(color);
+  if (!rgb) return undefined;
+  const alpha = 0.9;
+  // Compute relative luminance after the tint is composited over the black strip.
+  const linear = channel => {
+    const value = channel * alpha / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = 0.2126 * linear(rgb.r) + 0.7152 * linear(rgb.g) + 0.0722 * linear(rgb.b);
+  const blackContrast = (luminance + 0.05) / 0.05;
+  const whiteContrast = 1.05 / (luminance + 0.05);
+  return {
+    backgroundColor: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`,
+    color: blackContrast >= whiteContrast ? '#000' : '#fff',
+  };
+}
+
 export function roverSwatchStyle(color) {
   const normalized = normalizeRoverColor(color);
   if (!normalized) return undefined;

@@ -12,8 +12,8 @@ export function formatUserName(user) {
   return String(user?.nickname || user?.socketId?.slice(0, 6) || 'unknown').trim();
 }
 
-export function findDriverForRover({ roverId, session }) {
-  const turn = session?.roster?.find((rover) => String(rover.id) === String(roverId))?.turn;
+export function findDriverForRover(rover) {
+  const turn = rover.turn;
   const driver = turn?.queue?.find((entry) => entry.socketId === turn.currentId);
   return driver ? { socketId: driver.socketId, label: driver.name } : null;
 }
@@ -53,21 +53,4 @@ export function formatBatteryText(visual) {
   if (visual.urgentActive) return `${visual.percentDisplay}% Low`;
   if (visual.warnActive) return `${visual.percentDisplay}% Low`;
   return `${visual.percentDisplay}%`;
-}
-
-export function buildRoverStateText(rover, visual) {
-  const states = [];
-  if (rover?.private?.enabled && rover?.private?.open) states.push('Private');
-  if (visual?.urgentActive || visual?.warnActive) states.push('Low');
-  // Only exceptional state belongs here. The normal driver/id/battery lines
-  // already consume the big readable space, and extra routine labels make this
-  // utility board harder to scan from across the room.
-  return states.join(' · ');
-}
-
-export function gridClassForRoverCount(count) {
-  if (count <= 1) return 'grid-cols-1';
-  if (count === 2) return 'grid-cols-2';
-  if (count === 4) return 'grid-cols-2';
-  return 'grid-cols-3';
 }

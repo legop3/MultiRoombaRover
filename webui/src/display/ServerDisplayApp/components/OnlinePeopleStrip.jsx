@@ -2,13 +2,14 @@
 // Purpose: Renders a one-line, label-free list of online people for the room display.
 // Scope: Owns overflow detection and marquee-style motion without changing shared user-list components.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { displayDriverNameStyle } from '../../../lib/roverColor.js';
 import { formatUserName } from '../utils.js';
 
 function classNames(...values) {
   return values.filter(Boolean).join(' ');
 }
 
-export default function OnlinePeopleStrip({ users = [] }) {
+export default function OnlinePeopleStrip({ users = [], roster = [] }) {
   const viewportRef = useRef(null);
   const trackRef = useRef(null);
   const contentRef = useRef(null);
@@ -21,9 +22,9 @@ export default function OnlinePeopleStrip({ users = [] }) {
         // spectators are usually not relevant to people physically in the room.
         // Filtering them keeps the top strip focused on active participants.
         .filter((user) => user?.role !== 'spectator')
-        .map(formatUserName)
-        .filter(Boolean)
-        .sort((a, b) => a.localeCompare(b)),
+        .map(user => ({ name: formatUserName(user), socketId: user.socketId }))
+        .filter(entry => entry.name)
+        .sort((a, b) => a.name.localeCompare(b.name)),
     [users],
   );
 
@@ -60,12 +61,18 @@ export default function OnlinePeopleStrip({ users = [] }) {
     return () => animation.cancel();
   }, [overflowing, names]);
 
-  const renderedNames = names.length ? names : ['No one online'];
-  const itemNodes = renderedNames.map((name, index) => (
-    <span key={`${name}-${index}`} className="shrink-0 px-[1.6vw] font-black tracking-normal text-slate-100">
-      {name}
+  const colors = new Map();
+  for (const rover of roster) {
+    if (rover.turn?.currentId) colors.set(rover.turn.currentId, rover.color);
+  }
+  const itemNodes = names.length ? names.map(({ name, socketId }) => (
+    <span key={socketId} className="shrink-0 px-[1.6vw] font-black tracking-normal text-slate-100">
+      <span className="block max-w-[12ch] truncate rounded-sm" title={name}
+        style={displayDriverNameStyle(colors.get(socketId))}>
+        {name}
+      </span>
     </span>
-  ));
+  )) : <span className="shrink-0 px-[1.6vw] font-black text-slate-100">No one online</span>;
 
   return (
     <div
@@ -75,7 +82,7 @@ export default function OnlinePeopleStrip({ users = [] }) {
       <div
         ref={trackRef}
         className={classNames(
-          'flex h-full w-max items-center whitespace-nowrap text-[clamp(2.25rem,5.5vmin,4.5rem)] leading-none',
+          'flex h-full w-max items-center whitespace-nowrap leading-none',
         )}
       >
         <div ref={contentRef} className="flex h-full items-center">
