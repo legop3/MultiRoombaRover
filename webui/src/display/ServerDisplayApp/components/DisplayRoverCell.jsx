@@ -28,6 +28,7 @@ export default function DisplayRoverCell({ rover, driver }) {
   const frame = { sensors: batteryTelemetry };
   const visual = getDisplayBatteryVisual({ rover, frame });
   const privateOpen = rover?.private?.enabled && rover.private.open;
+  const privateRing = privateOpen && 'ring-4 ring-inset ring-amber-400';
   const batteryText = formatBatteryText(visual);
   const batteryVoltage = frame?.sensors.batteryVoltage;
   const batteryCurrent = frame?.sensors.batteryCurrent;
@@ -59,7 +60,7 @@ export default function DisplayRoverCell({ rover, driver }) {
       <div className="flex min-w-0 flex-col items-center text-[1.35em] font-black">
         <RoverLabel
           rover={rover}
-          className={classNames('max-w-full truncate', privateOpen && 'ring-4 ring-inset ring-amber-400')}
+          className={classNames('max-w-full truncate', privateRing)}
           title={privateOpen ? 'Private access open' : undefined}
         />
         {privateOpen && <span className="sr-only">Private access open</span>}
@@ -68,7 +69,7 @@ export default function DisplayRoverCell({ rover, driver }) {
       {/* The names establish the row height. Measure the power stack inside
           that space so fitting its text cannot grow the row. */}
       <div className="relative min-w-0 self-stretch">
-        <div className="absolute inset-0">
+        <div className={classNames('absolute inset-0 rounded-sm', privateRing, privateOpen && 'p-1')}>
           <AutoFitText fitHeight minSize={1} className="flex w-max shrink-0 flex-col items-center font-bold tabular-nums">
             <span className={classNames('relative isolate overflow-hidden rounded-sm px-1', urgent || warn ? 'text-red-100' : 'text-white')}>
               <BatteryBar visual={visual} variant="background" />
