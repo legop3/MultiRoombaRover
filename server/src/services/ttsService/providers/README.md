@@ -51,7 +51,7 @@ Distinguish a stalled engine from a stream paused by playback backpressure.
 ## Supply audio
 
 Emit mono PCM16 little-endian in a WAV stream at 8–48 kHz. The shared decoder
-converts it to 16 kHz PCM. For a pipe, the WAV data length can be unspecified
+converts it to the destination PCM rate. For a pipe, the WAV data length can be unspecified
 (`0xffffffff`). End-of-stream marks the end of that utterance.
 
 Whenever the engine supports it, emit samples as they are synthesized so
@@ -63,8 +63,8 @@ completion, cancellation, or failure.
 
 ## Calibrate loudness
 
-Measure unscaled speech after the shared decoder converts it to mono 16 kHz
-PCM. Use the default synthesis settings and several phrases with ordinary
+Measure speech at the output of the shared decoder and limiter, using mono
+48 kHz PCM for rover playback. Use the default synthesis settings and several phrases with ordinary
 speech, a question, and an exclamation. Check the default voice and
 representative alternate voices, using text in each voice's language.
 
@@ -79,7 +79,8 @@ catalog value as the key. The reference applies to server PCM before speaker
 volume. Peak-limited voices may measure below the reference.
 
 Recheck the adjusted output whenever the engine or default voice changes.
-Apply only a fixed gain as samples arrive. Keep destination volume controls
+Apply calibration as a fixed gain as samples arrive and verify the level after
+the shared safety limiter. Keep destination volume controls
 separate and avoid buffering audio to estimate live loudness.
 
 ## Install and check

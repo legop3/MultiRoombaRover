@@ -1,12 +1,11 @@
 const PCM_PEAK = 32767;
-const SAMPLE_RATE = 16000;
 
-function createPcmLimiter({ gainDb = 0, levelDb = -22, peakDb = -3 } = {}) {
+function createPcmLimiter({ gainDb = 0, levelDb = -22, peakDb = -3, sampleRate = 16000, levelWindow = 0.06 } = {}) {
   const gain = 10 ** (gainDb / 20);
   const peakLimit = Math.floor(PCM_PEAK * 10 ** (peakDb / 20));
   const levelLimitSquared = (PCM_PEAK * 10 ** (levelDb / 20)) ** 2;
-  const levelWeight = 1 - Math.exp(-1 / (SAMPLE_RATE * 0.06));
-  const releaseWeight = 1 - Math.exp(-1 / (SAMPLE_RATE * 0.12));
+  const levelWeight = 1 - Math.exp(-1 / (sampleRate * levelWindow));
+  const releaseWeight = 1 - Math.exp(-1 / (sampleRate * 0.12));
   let levelSquared = 0;
   let attenuation = 1;
 

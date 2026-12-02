@@ -22,7 +22,7 @@ const defaultVoice = 'Paul';
 const letters = new Map(voices.map((voice) => [voice.name.toLowerCase(), voice.letter]));
 
 // WebSpeak (dectalk.de/webspeak) presets; emitted WAV is then resampled to
-// 16 kHz by the shared PCM decoder. `format` token -> label shown in the UI.
+// the destination rate by the shared PCM decoder. `format` token -> label shown in the UI.
 const presets = [
   { token: '11025hz', label: '11 kHz' },
   { token: '8000hz', label: '8 kHz' },
@@ -34,7 +34,7 @@ module.exports = {
   id: 'dectalk',
   label: 'DECtalk',
   aliases: ['dectalk', 'say'],
-  calibrationGainDb: -6.3,
+  calibrationGainDb: -5.5,
   voiceCalibrationGainDb: {
     Kit: -8.1,
   },

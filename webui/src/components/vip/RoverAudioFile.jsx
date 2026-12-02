@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSessionActions, useSessionSelector } from '../../context/SessionContext.jsx';
+import { useSocket } from '../../context/SocketContext.jsx';
 import CardFrame from '../CardFrame/index.jsx';
 import { fieldClass } from './constants.js';
 
 const MAX_UPLOAD_BYTES = 128 * 1024 * 1024;
 
 export default function RoverAudioFile({ roverId }) {
+  const socket = useSocket();
   const { playRoverFile, stopRoverFile } = useSessionActions();
   const playing = useSessionSelector(state => state.session?.roverFiles?.[roverId]);
   const available = useSessionSelector(state =>
@@ -13,6 +15,14 @@ export default function RoverAudioFile({ roverId }) {
   const [file, setFile] = useState(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    function onError(event) {
+      if (event.roverId === roverId) setError(event.reason);
+    }
+    socket?.on('roverFile:error', onError);
+    return () => socket?.off('roverFile:error', onError);
+  }, [socket, roverId]);
 
   async function run(action) {
     setPending(true);
@@ -44,7 +54,7 @@ export default function RoverAudioFile({ roverId }) {
         <button type="button" className="button-danger" disabled={!playing || pending}
           onClick={() => void run(() => stopRoverFile(roverId))}>Stop</button>
       </div>
-      {playing && <p role="status" className="break-all text-xs text-slate-400">Playing {playing.name}</p>}
+      {playing && <p role="status" className="break-all text-xs text-slate-400">{playing.analyzing ? 'Analyzing' : 'Playing'} {playing.name}</p>}
       {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
     </CardFrame>
   );

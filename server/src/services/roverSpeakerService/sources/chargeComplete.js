@@ -1,6 +1,6 @@
 const path = require('path');
 const { spawn } = require('child_process');
-const { attach, FRAME_BYTES, registerSourceChannel } = require('../playback');
+const { attach, FRAME_BYTES, SAMPLE_RATE, registerSourceChannel } = require('../playback');
 const logger = require('../../../globals/logger').child('speakerCue');
 
 const mixerChannel = registerSourceChannel({ id: 'cues', label: 'Cues', defaultGainDb: 0 });
@@ -20,7 +20,7 @@ function playCue(roverId) {
       },
       close() { decoder?.kill(); },
     });
-    decoder = spawn('ffmpeg', ['-nostdin', '-v', 'error', '-i', cue, '-ac', '1', '-ar', '16000',
+    decoder = spawn('ffmpeg', ['-nostdin', '-v', 'error', '-i', cue, '-ac', '1', '-ar', String(SAMPLE_RATE),
       '-f', 's16le', 'pipe:1'], { stdio: ['ignore', 'pipe', 'ignore'] });
     decoder.once('error', error => {
       logger.warn('Charge-complete cue failed', { roverId, error: error.message });

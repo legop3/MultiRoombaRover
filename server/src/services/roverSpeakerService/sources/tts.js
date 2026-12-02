@@ -1,4 +1,4 @@
-const { attach, FRAME_BYTES, registerSourceChannel } = require('../playback');
+const { attach, FRAME_BYTES, SAMPLE_RATE, registerSourceChannel } = require('../playback');
 const { getProvider, createSpeechStream, warmProviders, disposeProviders } = require('../../ttsService');
 const { parentPort } = require('node:worker_threads');
 const logger = require('../../../globals/logger').child('roverTts');
@@ -14,7 +14,7 @@ function finishSpeech(worker, roverId, outcome) {
   logger.info('TTS speech forwarded', {
     roverId, provider: speech.provider, socketId: speech.socketId, outcome, error: speech.error,
     providerFirstMs: speech.providerFirstMs, decoderFirstMs: speech.decoderFirstMs,
-    firstAudioMs: speech.firstAudioMs, audioMs: Math.round(speech.bytes / 32),
+    firstAudioMs: speech.firstAudioMs, audioMs: Math.round(speech.bytes / (FRAME_BYTES / 10)),
   });
 }
 
@@ -64,7 +64,7 @@ function ensureSpeechSource(roverId) {
 function startNextSpeech(roverId, worker) {
   const { payload, socketId } = worker.queue.shift();
   try {
-    worker.speech = createSpeechStream(payload, roverId);
+    worker.speech = createSpeechStream(payload, roverId, roverId, SAMPLE_RATE);
     worker.speech.socketId = socketId;
     parentPort.postMessage({ event: 'speech', roverId, payload });
   } catch (err) {

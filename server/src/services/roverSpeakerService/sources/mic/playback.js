@@ -1,6 +1,6 @@
 const { spawn } = require('child_process');
 const { createPcmLimiter } = require('../../../../helpers/pcmLimiter');
-const { attach, FRAME_BYTES, registerSourceChannel } = require('../../playback');
+const { attach, FRAME_BYTES, SAMPLE_RATE, registerSourceChannel } = require('../../playback');
 const { parentPort } = require('node:worker_threads');
 const logger = require('../../../../globals/logger').child('roverMicService');
 const mixerChannel = registerSourceChannel({ id: 'mic', label: 'Rover mic', defaultGainDb: 0 });
@@ -20,7 +20,7 @@ function play(id, token, pathId) {
   inputs.set(id, input);
   const url = `rtsp://127.0.0.1:8554/${encodeURIComponent(input.pathId)}`;
   let buffer = Buffer.alloc(0);
-  const limitPcm = createPcmLimiter({ levelDb: -20 });
+  const limitPcm = createPcmLimiter({ levelDb: -20, sampleRate: SAMPLE_RATE });
   input.detach = attach(input.id, {
     channel: mixerChannel,
     readFrame() {
@@ -33,7 +33,7 @@ function play(id, token, pathId) {
   });
   const child = spawn('ffmpeg', [
     '-hide_banner', '-loglevel', 'warning', '-rtsp_transport', 'tcp', '-timeout', '5000000',
-    '-probesize', '32', '-analyzeduration', '1', '-i', url, '-vn', '-ac', '1', '-ar', '16000',
+    '-probesize', '32', '-analyzeduration', '1', '-i', url, '-vn', '-ac', '1', '-ar', String(SAMPLE_RATE),
     '-c:a', 'pcm_s16le', '-flush_packets', '1', '-f', 's16le', 'pipe:1',
   ], { stdio: ['ignore', 'pipe', 'pipe'] });
   input.process = child;

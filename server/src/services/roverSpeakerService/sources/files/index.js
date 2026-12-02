@@ -9,7 +9,7 @@ const filePlaybackEvents = new EventEmitter();
 const inputs = new Map();
 
 function getFilePlaybackState() {
-  return Object.fromEntries([...inputs].map(([id, input]) => [id, { name: input.name }]));
+  return Object.fromEntries([...inputs].map(([id, input]) => [id, { name: input.name, analyzing: !input.ready }]));
 }
 
 function stop(input) {
@@ -50,6 +50,16 @@ io.on('connection', socket => {
 });
 
 watchInputAccess(inputs, stop);
+speaker.events.on('fileReady', ({ id, token }) => {
+  const input = inputs.get(id);
+  if (input?.token !== token) return;
+  input.ready = true;
+  filePlaybackEvents.emit('change');
+});
+speaker.events.on('fileError', ({ id, token, reason }) => {
+  const input = inputs.get(id);
+  if (input?.token === token) io.to(input.owner).emit('roverFile:error', { roverId: id, reason });
+});
 speaker.events.on('inputClosed', ({ kind, id, token }) => {
   const input = inputs.get(id);
   if (kind === 'files' && input?.token === token) stop(input);

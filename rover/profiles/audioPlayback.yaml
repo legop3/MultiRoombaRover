@@ -14,7 +14,7 @@
     fi
     # Opening the softvol route creates its control on first boot.
     if ! amixer -q -c "$ROVER_AUDIO_MIXER_CARD" sset RoverSpeaker "${ROVER_SPEAKER_VOLUME}%"; then
-      head -c 320 /dev/zero | aplay -q -D "$ROVER_AUDIO_OUTPUT_DEVICE" -t raw -f S16_LE -r 16000 -c 1
+      head -c 960 /dev/zero | aplay -q -D "$ROVER_AUDIO_OUTPUT_DEVICE" -t raw -f S16_LE -r 48000 -c 1
       amixer -q -c "$ROVER_AUDIO_MIXER_CARD" sset RoverSpeaker "${ROVER_SPEAKER_VOLUME}%"
     fi
   run: |
@@ -23,5 +23,5 @@
         do-retransmission=false tcp-timeout=5000000 manager::do-lost=true \
       ! application/x-rtp,media=audio,encoding-name=OPUS \
       ! watchdog timeout=5000 ! rtpopusdepay ! opusdec plc=true \
-      ! audioconvert ! audioresample ! audio/x-raw,format=S16LE,channels=1,rate=16000 \
+      ! audioconvert ! audioresample ! audio/x-raw,format=S16LE,channels=1,rate=48000 \
       ! alsasink device="$ROVER_AUDIO_OUTPUT_DEVICE" buffer-time=80000 latency-time=10000

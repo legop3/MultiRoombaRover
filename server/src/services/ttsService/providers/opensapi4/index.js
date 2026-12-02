@@ -41,7 +41,7 @@ module.exports = {
   id: 'opensapi4',
   label: 'SAPI 4 classic voices',
   aliases: ['opensapi4', 'sapi4'],
-  calibrationGainDb: -4.3,
+  calibrationGainDb: -3.7,
   voiceCalibrationGainDb: {
     Mary: -6.2,
     'Mary (for Telephone)': -6.1,

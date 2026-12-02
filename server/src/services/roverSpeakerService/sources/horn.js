@@ -1,9 +1,9 @@
-const { attach, FRAME_BYTES, registerSourceChannel } = require('../playback');
+const { attach, FRAME_BYTES, SAMPLE_RATE, registerSourceChannel } = require('../playback');
 
 const mixerChannel = registerSourceChannel({ id: 'horn', label: 'Horn', defaultGainDb: 0 });
 
 const horns = new Map();
-const RATE = 16000;
+const RATE = SAMPLE_RATE;
 const MAX_SAMPLES = RATE * 10;
 const ATTACK_SAMPLES = RATE * 0.02;
 const RELEASE_SAMPLES = RATE * 0.06;

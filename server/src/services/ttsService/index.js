@@ -37,7 +37,7 @@ function getCapabilities() {
   return providerDefinitions.map(({ id, label, options }) => ({ id, label, options }));
 }
 
-function createSpeechStream(payload, targetId, workerTarget = targetId) {
+function createSpeechStream(payload, targetId, workerTarget = targetId, outputRate) {
   const requestedAt = performance.now();
   const provider = getProvider(payload.engine);
   const source = provider.createStream?.(payload);
@@ -52,7 +52,7 @@ function createSpeechStream(payload, targetId, workerTarget = targetId) {
     : provider.calibrationGainDb;
   const output = createPcmDecoder(() => {
     speech.decoderFirstMs ??= Math.round(performance.now() - requestedAt);
-  }, recordFailure, gainDb);
+  }, recordFailure, gainDb, outputRate);
   const speech = { output, provider: provider.id, requestedAt, bytes: 0 };
 
   function recordFailure(error) {

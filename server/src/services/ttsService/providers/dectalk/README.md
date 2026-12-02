@@ -18,7 +18,7 @@ DecTalkMini; here the engine is `dectalk/dectalk`, nearly identical):
   PCM16 mono 44100 WAV (WebSpeak `improveTheAudio`; `moonbase.js`).
 - `phonemes` **on** (default, as on the site) prefixes `[:phone on]` for singing.
 
-Output PCM16 mono 8–48 kHz is resampled to 16 kHz by the shared PCM decoder.
+Output PCM16 mono 8–48 kHz is resampled to the destination rate by the shared PCM decoder.
 
 **Licensing.** Upstream ships a proprietary FONIX licence ("possession, use, or
 copying authorized only pursuant to a valid written license from FONIX or an

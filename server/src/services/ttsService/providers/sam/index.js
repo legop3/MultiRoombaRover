@@ -33,7 +33,7 @@ async function* render(text, options, signal) {
 
 module.exports = {
   id: 'sam', label: 'Software Automatic Mouth', aliases: ['sam'],
-  calibrationGainDb: -10.9,
+  calibrationGainDb: -11.2,
   options: [
     ...knobs.map(([id, label, defaultValue]) =>
       ({ id, label, type: 'number', min: 1, max: 255, step: 1, default: defaultValue })),

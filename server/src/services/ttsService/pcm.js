@@ -1,11 +1,10 @@
 const { Transform } = require('stream');
 const { createPcmLimiter } = require('../../helpers/pcmLimiter');
 
-const OUTPUT_RATE = 16000;
 // The built-in providers output mono PCM16 WAV. Consume the data chunk to
 // EOF because synthesis pipes cannot update their declared WAV lengths.
-function createPcmDecoder(onAudio, onTruncated = null, gainDb = 0) {
-  const limitPcm = createPcmLimiter({ gainDb });
+function createPcmDecoder(onAudio, onTruncated = null, gainDb = 0, outputRate = 16000) {
+  const limitPcm = createPcmLimiter({ gainDb, sampleRate: outputRate, levelWindow: 0.25 });
   let pending = Buffer.alloc(0);
   let remaining = 0;
   let state = 'riff';
@@ -60,15 +59,15 @@ function createPcmDecoder(onAudio, onTruncated = null, gainDb = 0) {
       const aligned = pending.length & ~1;
       const samples = pending.subarray(0, aligned);
       pending = pending.subarray(aligned);
-      if (sampleRate === OUTPUT_RATE) return emitAudio(callback, Buffer.from(samples));
+      if (sampleRate === outputRate) return emitAudio(callback, Buffer.from(samples));
 
       // Average each output interval over the input samples it overlaps.
       // Preserve the fractional interval across arbitrary pipe chunk boundaries.
-      const output = Buffer.allocUnsafe(2 * Math.ceil((aligned / 2) * OUTPUT_RATE / sampleRate));
+      const output = Buffer.allocUnsafe(2 * Math.ceil((aligned / 2) * outputRate / sampleRate));
       let offset = 0;
       for (let index = 0; index < aligned; index += 2) {
         const value = samples.readInt16LE(index);
-        let width = OUTPUT_RATE;
+        let width = outputRate;
         while (width) {
           const weight = Math.min(width, sampleRate - phase);
           width -= weight;

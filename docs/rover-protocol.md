@@ -565,7 +565,7 @@ Management carries these host stats, daemon notices, profile/config changes, log
 
 The default RTSP port is 8554. Video publishes at `/<name>` and microphone audio at `/<name>-audio`.
 
-Advertise `media.audioPlayback.enabled: true` and the rover's read URL in `media.audioPlayback.streamUrl`, normally `rtsp://<server>:8554/<name>-speaker`. The server mixes speech, horn, browser mic audio, audio files, and speaker cues into this one Opus track. Explicit Roomba song commands and firmware sounds use the Roomba's own beeper.
+Advertise `media.audioPlayback.enabled: true` and the rover's read URL in `media.audioPlayback.streamUrl`, normally `rtsp://<server>:8554/<name>-speaker`. The server mixes speech, horn, browser mic audio, audio files, and speaker cues into one mono Opus track with a 48 kHz clock. Explicit Roomba song commands and firmware sounds use the Roomba's own beeper.
 
 Keep the subscription open through idle silence and reconnect if it drops. RTSP control uses TCP and the reference receiver uses RTP/RTCP over UDP on server ports 8000 and 8001. Use bounded live playback buffering to keep old audio from accumulating. Apply the saved speaker volume locally. A rover without speaker playback can disable or omit the audio playback entry.
 

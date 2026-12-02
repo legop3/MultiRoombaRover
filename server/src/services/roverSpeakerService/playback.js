@@ -4,7 +4,8 @@ const { registerSourceChannel } = require('./sourceMixer');
 const { wavHeader } = require('../ttsService/pcmWorker');
 const logger = require('../../globals/logger').child('roverSpeakerService');
 
-const FRAME_BYTES = 320;
+const SAMPLE_RATE = 48000;
+const FRAME_BYTES = SAMPLE_RATE / 100 * 2;
 const silence = Buffer.alloc(FRAME_BYTES);
 const sessions = new Map();
 let gains = {};
@@ -13,7 +14,7 @@ function start(session) {
   const { roverId, url, sources } = session;
   const publisher = spawn('ffmpeg', [
     '-nostdin', '-hide_banner', '-loglevel', 'warning',
-    // The raw PCM demuxer batches 64 ms at this rate. A streaming WAV header
+    // The raw PCM demuxer batches multiple frames. A streaming WAV header
     // lets the WAV demuxer read one Opus frame at a time.
     '-f', 'wav', '-ignore_length', '1', '-max_size', String(FRAME_BYTES),
     '-probesize', '32', '-analyzeduration', '1',
@@ -26,7 +27,7 @@ function start(session) {
   publisher.on('error', warn);
   publisher.stdin.on('error', warn);
   publisher.stderr.on('data', warn);
-  publisher.stdin.write(wavHeader(16000));
+  publisher.stdin.write(wavHeader(SAMPLE_RATE));
   let nextFrameAt = performance.now();
   const startupDeadline = nextFrameAt + 8000;
   let blockedAt;
@@ -111,6 +112,6 @@ function attach(roverId, source) {
 }
 
 module.exports = {
-  attach, FRAME_BYTES, registerSourceChannel, ensure, stop,
+  attach, FRAME_BYTES, SAMPLE_RATE, registerSourceChannel, ensure, stop,
   setGains(next) { gains = next; },
 };

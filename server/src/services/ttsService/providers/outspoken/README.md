@@ -18,4 +18,4 @@ fan-inspired preset using the original Mac voices.
 
 The browser exposes the verified voices, speaking rate, pitch offset,
 inflection, and number pronunciation. Fixed calibration gain is applied
-after resampling to the server's 16 kHz PCM format.
+after resampling to the destination PCM rate.
