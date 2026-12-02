@@ -374,7 +374,7 @@ All native settings live under `piGpio`, whose parent switch defaults to disable
     "cameraServo": { "enabled": false },
     "headlight": { "enabled": true, "gpioPin": 22, "activeLow": true },
     "laser": { "enabled": false },
-    "brc": { "enabled": true, "gpioPin": 4, "pulseEvery": "1m", "pulseWidth": "1s" }
+    "brc": { "enabled": true, "output": "gpio", "gpioPin": 4, "pulseEvery": "1m", "pulseWidth": "1s" }
   }
 }
 ```
@@ -382,6 +382,8 @@ All native settings live under `piGpio`, whose parent switch defaults to disable
 This is a layout excerpt, not a complete configuration file. Use Fleet Management to edit the complete configuration, or `-print-default-config` to inspect all initial fields.
 
 While the parent is disabled, saved child settings cause no GPIO probing or initialization. When enabled, the internal peripheral appears as `pi-gpio` / “Pi GPIO” and offers its enabled roles. BRC runs as its automatic background function, not a user control. Pin, chip, servo calibration, and timing settings all remain inside this section. This applies to every architecture build. Configure these settings in the Fleet Management configuration editor.
+
+For USB-to-TTL BRC keepalive, set `piGpio.brc.enabled` to true and `piGpio.brc.output` to `rts` or `dtr`. Wire the matching active-low, logic-level output on the Roomba UART adapter to BRC with a common ground. This works with `piGpio.enabled` set to false. The default pulse is one second low every minute. Use `gpio` (the default) for the Pi pin.
 
 ### Shared controller interfaces
 

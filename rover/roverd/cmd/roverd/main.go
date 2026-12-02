@@ -106,6 +106,17 @@ func runHardware(ctx context.Context, cfg *roverd.Config, eventStream chan rover
 		return fmt.Errorf("open serial: %w", err)
 	}
 	defer serialPort.Close()
+	brc := cfg.PiGPIO.BRC
+	if brc.Enabled && brc.Output != "gpio" {
+		pulser, err := roverd.NewSerialBRCPulser(brc, serialPort, logger)
+		if err != nil {
+			console.Notify(fmt.Sprintf("BRC keepalive unavailable on %s: %v", brc.Output, err))
+		} else {
+			pulseCtx, stopPulse := context.WithCancel(ctx)
+			pulser.Start(pulseCtx)
+			defer func() { stopPulse(); pulser.Close() }()
+		}
+	}
 
 	// Peripheral discovery is intentionally a boot-time operation. The manager
 	// keeps successful USB ports open across server WebSocket reconnects and is

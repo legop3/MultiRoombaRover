@@ -14,7 +14,10 @@ func (dummyPort) Read(p []byte) (int, error)  { return 0, io.EOF }
 func (dummyPort) Write(p []byte) (int, error) { return len(p), nil }
 func (dummyPort) Close() error                { return nil }
 
-func OpenSerial(cfg SerialConfig) (io.ReadWriteCloser, error) {
+func (dummyPort) SetRTS(bool) error { return nil }
+func (dummyPort) SetDTR(bool) error { return nil }
+
+func OpenSerial(cfg SerialConfig) (dummyPort, error) {
 	return dummyPort{}, nil
 }
 

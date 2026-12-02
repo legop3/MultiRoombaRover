@@ -10,7 +10,7 @@ import (
 	"log"
 	"sync"
 
-	"github.com/tarm/serial"
+	"go.bug.st/serial"
 )
 
 type SerialAdapter struct {
@@ -20,12 +20,27 @@ type SerialAdapter struct {
 	log     *log.Logger
 }
 
-func OpenSerial(cfg SerialConfig) (*serial.Port, error) {
-	return serial.OpenPort(&serial.Config{
-		Name:        cfg.Device,
-		Baud:        cfg.Baud,
-		ReadTimeout: sensorReadTimeout,
-	})
+type roombaPort struct{ serial.Port }
+
+// Translate idle reads into EOF so the buffered sensor reader abandons partial frames.
+func (p roombaPort) Read(buf []byte) (int, error) {
+	n, err := p.Port.Read(buf)
+	if n == 0 && err == nil && len(buf) > 0 {
+		return 0, io.EOF
+	}
+	return n, err
+}
+
+func OpenSerial(cfg SerialConfig) (roombaPort, error) {
+	port, err := serial.Open(cfg.Device, &serial.Mode{BaudRate: cfg.Baud, DataBits: 8})
+	if err != nil {
+		return roombaPort{}, err
+	}
+	if err := port.SetReadTimeout(sensorReadTimeout); err != nil {
+		port.Close()
+		return roombaPort{}, err
+	}
+	return roombaPort{port}, nil
 }
 
 func NewSerialAdapter(port io.ReadWriteCloser, logger *log.Logger) *SerialAdapter {

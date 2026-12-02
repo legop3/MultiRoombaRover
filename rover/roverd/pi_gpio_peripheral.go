@@ -41,7 +41,7 @@ func (p *piGPIOPeripheral) toggle(role string, logger *log.Logger) (ToggleContro
 }
 
 func (p *piGPIOPeripheral) start(ctx context.Context, logger *log.Logger) error {
-	if !p.cfg.BRC.Enabled {
+	if !p.cfg.BRC.Enabled || p.cfg.BRC.Output != "gpio" {
 		return nil
 	}
 	pulser, err := NewBRCPulser(p.cfg.BRC, logger)

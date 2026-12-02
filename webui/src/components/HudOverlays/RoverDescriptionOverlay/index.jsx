@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSessionSelector } from '../../../context/SessionContext.jsx';
 
-const DISMISS_AFTER_INPUT_MS = 5000;
-const LARGE_FADE_MS = 700;
+const DISMISS_AFTER_INPUT_MS = 3000;
+const LARGE_FADE_MS = 400;
 
 export default function RoverDescriptionOverlay({
   roverId = null,
@@ -89,11 +89,7 @@ export default function RoverDescriptionOverlay({
           largeFading ? 'opacity-0' : 'opacity-100'
         } ${mobileHud ? 'text-[1rem] leading-tight' : 'text-[1.5rem] leading-tight'}`}
       >
-        {/* <p>Just so you know, this rover</p> */}
         <p>{resolvedDescription}</p>
-        <p className={`${mobileHud ? 'text-[0.58rem]' : 'text-[0.72rem]'} mt-0.5 font-normal text-slate-300`}>
-          This fades 5 seconds after your first control input.
-        </p>
       </div>
     </div>
   );

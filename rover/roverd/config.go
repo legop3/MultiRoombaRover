@@ -41,6 +41,7 @@ func (d *Duration) UnmarshalJSON(data []byte) error {
 func (d Duration) MarshalJSON() ([]byte, error) { return json.Marshal(d.Duration.String()) }
 
 type BRCConfig struct {
+	Output     string   `json:"output" jsonschema:"enum=gpio,enum=rts,enum=dtr"`
 	Enabled    bool     `json:"enabled"`
 	GPIOPin    int      `json:"gpioPin"`
 	GPIOChip   string   `json:"gpioChip"`
@@ -190,6 +191,7 @@ func DefaultConfig() Config {
 		Battery: BatteryConfig{Full: 2068, Warn: 1700, Urgent: 1650},
 		PiGPIO: PiGPIOConfig{
 			BRC: BRCConfig{
+				Output:   "gpio",
 				Enabled:  true,
 				GPIOPin:  4,
 				GPIOChip: "gpiochip0",
@@ -333,6 +335,19 @@ func validateConfig(cfg *Config) error {
 	if err := validateMediaConfig(&cfg.Media, cfg.ServerURL, cfg.Name); err != nil {
 		return fmt.Errorf("media: %w", err)
 	}
+	brc := cfg.PiGPIO.BRC
+	switch brc.Output {
+	case "gpio":
+		if cfg.PiGPIO.Enabled && brc.Enabled && brc.GPIOPin < 0 {
+			return errors.New("piGpio.brc: GPIO pin must be nonnegative")
+		}
+	case "rts", "dtr":
+	default:
+		return fmt.Errorf("piGpio.brc: unknown output %q", brc.Output)
+	}
+	if brc.Enabled && (brc.Output != "gpio" || cfg.PiGPIO.Enabled) && (brc.PulseWidth.Duration <= 0 || brc.PulseWidth.Duration >= brc.PulseEvery.Duration) {
+		return errors.New("piGpio.brc: pulse width must be positive and shorter than the interval")
+	}
 	if cfg.PiGPIO.Enabled {
 		if err := validateServoConfig(&cfg.PiGPIO.CameraServo); err != nil {
 			return fmt.Errorf("cameraServo: %w", err)
@@ -343,9 +358,7 @@ func validateConfig(cfg *Config) error {
 		if err := validateGPIOToggleConfig(&cfg.PiGPIO.Laser); err != nil {
 			return fmt.Errorf("laser: %w", err)
 		}
-		if cfg.PiGPIO.BRC.Enabled && (cfg.PiGPIO.BRC.GPIOPin < 0 || cfg.PiGPIO.BRC.PulseEvery.Duration <= 0 || cfg.PiGPIO.BRC.PulseWidth.Duration <= 0) {
-			return errors.New("piGpio.brc: nonnegative pin and positive pulse durations required")
-		}
+
 	}
 	validateAudioConfig(&cfg.Audio)
 	validateAutoSideBrushConfig(&cfg.AutoSideBrush)
