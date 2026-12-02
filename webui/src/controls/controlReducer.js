@@ -205,9 +205,13 @@ export function controlReducer(state, action) {
         ...state,
         mic: {
           ...(state.mic || createMicState()),
+          micRequest: action.payload.active ? (state.mic?.micRequest ?? 0) + 1 : state.mic?.micRequest,
           ...(action.payload.touchRoverId === undefined
             ? { pttActive: action.payload.active }
-            : { touchRoverId: action.payload.active ? action.payload.touchRoverId : null }),
+            : action.payload.active
+              ? { touchRoverId: action.payload.touchRoverId, lastTouchRoverId: action.payload.touchRoverId,
+                touchRequest: (state.mic?.touchRequest ?? 0) + 1 }
+              : { touchRoverId: null }),
         },
       };
     case 'control/set-peripheral-value': {

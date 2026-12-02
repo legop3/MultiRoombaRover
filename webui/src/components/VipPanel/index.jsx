@@ -39,8 +39,11 @@ export default function VipPanel() {
   const audioRoverId = isAdmin
     ? speakerRovers.find(rover => rover.id === targetRover)?.id || ''
     : ownRoverId;
-  const touchRoverId = useControlSelector(control => control.state.mic?.touchRoverId);
-  const micRoverId = touchRoverId || audioRoverId;
+  const touchRoverId = useControlSelector(control => control.state.mic?.lastTouchRoverId);
+  const touchRequest = useControlSelector(control => control.state.mic?.touchRequest ?? 0);
+  const [ignoredTouchRequest, setIgnoredTouchRequest] = useState(touchRequest);
+  const touchTarget = touchRequest !== ignoredTouchRequest && touchRoverId === ownRoverId;
+  const micRoverId = touchTarget ? touchRoverId : audioRoverId;
   const [message, setMessage] = useState('');
 
   const applyIdentityKey = async (nextRaw) => {
@@ -67,7 +70,10 @@ export default function VipPanel() {
               <label className="grid gap-0.5 text-sm">
                 <span>Rover audio</span>
                 <select className="field-input" value={audioRoverId}
-                  onChange={event => setSelectedRover(event.target.value)}>
+                  onChange={event => {
+                    setIgnoredTouchRequest(touchRequest);
+                    setSelectedRover(event.target.value);
+                  }}>
                   <option value="">Select a rover</option>
                   {speakerRovers.map(rover => (
                     <option key={rover.id} value={rover.id}>{rover.name || rover.id}</option>
@@ -75,7 +81,7 @@ export default function VipPanel() {
                 </select>
               </label>
             )}
-            <RoverMic key={`mic-${micRoverId}`} roverId={micRoverId} />
+            <RoverMic key={`mic-${micRoverId}`} roverId={micRoverId} warmOnMount={touchTarget} allowOpenMic={micRoverId === audioRoverId} />
             <RoverAudioFile key={`file-${audioRoverId}`} roverId={audioRoverId} />
           </div>
         )}

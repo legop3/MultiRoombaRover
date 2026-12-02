@@ -2,6 +2,7 @@
 // Purpose: Mirrors DriverVideo's ownership by composing media and rover HUD overlays in one stage.
 // Scope: Owns the current driver video surface; page columns remain layout concerns.
 import RoverMediaPlayer from '../RoverMediaPlayer/index.jsx';
+import MicConnectionNotice from '../HudOverlays/MicConnectionNotice.jsx';
 import OvercurrentOverlay from '../HudOverlays/OvercurrentOverlay/index.jsx';
 import RoverDescriptionOverlay from '../HudOverlays/RoverDescriptionOverlay/index.jsx';
 import CornerPods from '../HudOverlays/newgen/CornerPods/index.jsx';
@@ -73,6 +74,7 @@ export default function NewDriveVideo() {
           {/* Overcurrent remains a stage-wide safety condition. Battery warnings are intentionally
               owned by the top-right battery pod so they stay connected to their source and can
               account for whether the rover is driving, docking, or already charging. */}
+          <MicConnectionNotice />
           <OvercurrentOverlay roverId={roverId} compact={mobileHud} />
           <RoverDescriptionOverlay roverId={roverId} mobileHud={mobileHud} controlIntentAt={lastControlIntentAt} />
         </div>

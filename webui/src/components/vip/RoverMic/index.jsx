@@ -4,12 +4,13 @@ import { useSettingsNamespace } from '../../../settings/index.js';
 import { useSessionActions, useSessionSelector } from '../../../context/SessionContext.jsx';
 import useServerUrl from '../../../hooks/useServerUrl.js';
 import MediaMTXWebRTCPublisher from '../../../../.cache/mediamtx/publisher.js';
+import { showMicConnectionNotice } from './connectionNotice.js';
 import { waitForOutboundAudioFlow } from './whipTransport.js';
 import { useControlHintLabel } from '../../ControlHint/useControlHintLabel.js';
 import KeyPill from '../../KeyPill.jsx';
 import CardFrame from '../../CardFrame/index.jsx';
 
-export default function RoverMic({ roverId }) {
+export default function RoverMic({ roverId, warmOnMount = false, allowOpenMic = true }) {
   const { startRoverMic, readyRoverMic, stopRoverMic } = useSessionActions();
   const available = useSessionSelector(state => state.connected &&
     state.session?.roster?.some(rover => rover.id === roverId && rover.media?.audioPlayback?.enabled));
@@ -17,7 +18,10 @@ export default function RoverMic({ roverId }) {
   const binding = useControlHintLabel('micPtt');
   const ptt = useControlSelector(control => Boolean(control.state.mic?.pttActive || control.state.mic?.touchRoverId === roverId));
   const { value, save } = useSettingsNamespace('roverMic', { openMicEnabled: false });
-  const open = Boolean(value?.openMicEnabled);
+  const open = allowOpenMic && Boolean(value?.openMicEnabled);
+  const micRequest = useControlSelector(control => control.state.mic?.micRequest ?? 0);
+  const [localRequest, setLocalRequest] = useState(0);
+  const lastRequest = useRef(null);
   const [held, setHeld] = useState(false);
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState('');
@@ -30,6 +34,7 @@ export default function RoverMic({ roverId }) {
     const current = attempt.current;
     attempt.current = null;
     if (!current) return;
+    clearTimeout(current.deadline);
     current.stream?.getTracks().forEach(track => track.stop());
     current.publisher?.close();
     if (current.publisher?.sessionUrl) {
@@ -46,12 +51,19 @@ export default function RoverMic({ roverId }) {
   useEffect(() => stop, [stop]);
 
   useEffect(() => {
+    if (status !== 'idle') return showMicConnectionNotice(status, status === 'error' ? error : undefined);
+  }, [status, error]);
+
+  useEffect(() => {
     if (!available) {
       stop();
       setStatus('idle');
       return;
     }
-    if (!wanted || attempt.current) return;
+    const request = `${micRequest}:${localRequest}`;
+    const newPress = lastRequest.current === null ? warmOnMount : lastRequest.current !== request;
+    lastRequest.current = request;
+    if ((!wanted && !newPress) || attempt.current) return;
 
     const current = {};
     attempt.current = current;
@@ -60,9 +72,11 @@ export default function RoverMic({ roverId }) {
       if (!isCurrent()) return;
       stop();
       setStatus('error');
-      setError(failure?.message || 'Could not start the rover mic.');
+      setError(failure?.name === 'NotAllowedError' ? 'Microphone access was denied.'
+        : failure?.name === 'NotFoundError' ? 'No microphone was found.'
+        : failure?.message || 'Could not start the rover mic.');
     };
-    setStatus('connecting');
+    setStatus('permission');
     setError('');
 
     async function start() {
@@ -73,6 +87,8 @@ export default function RoverMic({ roverId }) {
         stream.getTracks().forEach(track => track.stop());
         return;
       }
+      setStatus('connecting');
+      current.deadline = setTimeout(() => fail(new Error('The mic connection timed out.')), 15000);
       current.stream = stream;
       current.track = stream.getAudioTracks()[0];
       current.track.enabled = talking.current;
@@ -91,26 +107,35 @@ export default function RoverMic({ roverId }) {
             await waitForOutboundAudioFlow(peer);
             if (!isCurrent() || current.publisher.pc !== peer) return;
             await readyRoverMic(roverId, token);
-            if (isCurrent()) setStatus('ready');
+            if (isCurrent()) {
+              clearTimeout(current.deadline);
+              current.deadline = null;
+              current.wasReady = true;
+              setError('');
+              setStatus('ready');
+            }
           } catch (failure) {
             if (current.publisher?.pc === peer) fail(failure);
           }
         },
-        onError: message => {
+        onError: () => {
           if (isCurrent()) {
-            setStatus('connecting');
-            setError(message);
+            if (current.wasReady) {
+              setStatus('reconnecting');
+              current.deadline ??= setTimeout(() => fail(new Error('The mic could not reconnect.')), 15000);
+            }
           }
         },
       });
     }
     void start().catch(fail);
-  }, [available, readyRoverMic, roverId, serverUrl, startRoverMic, stop, stopRoverMic, wanted]);
+  }, [available, localRequest, micRequest, readyRoverMic, roverId, serverUrl, startRoverMic, stop, stopRoverMic, wanted, warmOnMount]);
 
   useEffect(() => {
     if (status !== 'ready' || connected) return;
     stop();
-    setStatus('idle');
+    setError('The rover closed the mic session.');
+    setStatus('error');
   }, [connected, status, stop]);
 
   return (
@@ -119,22 +144,28 @@ export default function RoverMic({ roverId }) {
         <button type="button" className="button-dark inline-flex touch-none items-center gap-0.5" disabled={!available}
           onPointerDown={event => {
             event.currentTarget.setPointerCapture(event.pointerId);
+            setLocalRequest(value => value + 1);
             setHeld(true);
           }}
           onLostPointerCapture={() => setHeld(false)}
           onPointerUp={() => setHeld(false)}
           onPointerCancel={() => setHeld(false)}
-          onKeyDown={event => { if (event.key === ' ' || event.key === 'Enter') setHeld(true); }}
+          onKeyDown={event => {
+            if (event.key === ' ' || event.key === 'Enter') {
+              if (!event.repeat) setLocalRequest(value => value + 1);
+              setHeld(true);
+            }
+          }}
           onKeyUp={() => setHeld(false)} onBlur={() => setHeld(false)}>
           Hold to talk <KeyPill label={binding} />
         </button>
         <label className="surface-muted flex items-center gap-0.5 px-0.5 py-0.5 text-xs">
-          <input type="checkbox" className="accent-emerald-400" checked={open} disabled={!available}
+          <input type="checkbox" className="accent-emerald-400" checked={open} disabled={!available || !allowOpenMic}
             onChange={event => save({ openMicEnabled: event.target.checked })} /> Open mic
         </label>
       </div>
       {status === 'connecting' && <p role="status" className="text-xs text-slate-400">Connecting mic…</p>}
-      {connected && wanted && <p role="status" className="text-xs text-slate-400">Mic live</p>}
+      {status === 'ready' && connected && wanted && <p role="status" className="text-xs text-slate-400">Mic live</p>}
       {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
     </CardFrame>
   );
