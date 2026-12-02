@@ -49,8 +49,8 @@ def convert(old, defaults, alsa, laptop, is_pi):
     aiy = 'googlevoicehat' in alsa
     if 'profile' not in media.get('audioCapture', {}):
         result['media']['audioCapture']['profile'] = 'aiy' if aiy else 'alsa'
-    if result['media']['audioPlayback']['profile'] == 'aiy':
-        result['media']['audioPlayback']['profile'] = 'alsa'
+    if aiy and 'profile' not in media.get('audioPlayback', {}):
+        result['media']['audioPlayback']['profile'] = 'aiy'
     # Old URLs were overridden by the old daemon too; endpoints now derive from
     # name/serverUrl. Preserve a nonstandard RTSP port when it is unambiguous.
     ports = set()
@@ -113,13 +113,14 @@ def main():
     parser.add_argument('--output', type=Path, help='write validated conversion only; do not alter host services')
     args = parser.parse_args()
     binary = str(Path(args.binary).resolve())
+    repo = str(Path(__file__).resolve().parents[2])
     if args.alsa_config != Path('/etc/asound.conf') and not args.output:
         raise ValueError('--alsa-config overrides require --output (preview only)')
     source = args.source or next((p for p in (Path('/etc/roverd.json'), Path('/etc/roverd.yaml')) if p.exists()), None)
     if source is None:
         print('No existing rover configuration to migrate')
         return
-    current = subprocess.run([binary, '-config', str(source), '-check-config'], capture_output=True).returncode == 0
+    current = subprocess.run([binary, '-config', str(source), '-repo', repo, '-check-config'], capture_output=True).returncode == 0
     defaults = json.loads(run(binary, '-print-default-config'))
     alsa_path = args.alsa_config
     alsa = alsa_path.read_text() if alsa_path.exists() else ''
@@ -163,7 +164,7 @@ def main():
         candidate = Path(staging) / 'roverd.json'
         candidate.write_text(json.dumps(converted, indent=2) + '\n')
         os.chmod(candidate, 0o600)
-        run(binary, '-config', str(candidate), '-check-config')
+        run(binary, '-config', str(candidate), '-repo', repo, '-check-config')
         if args.output:
             shutil.copyfile(candidate, args.output)
             os.chmod(args.output, 0o600)

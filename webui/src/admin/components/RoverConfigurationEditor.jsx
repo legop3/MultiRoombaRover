@@ -85,7 +85,7 @@ function MediaProfiles({ socket, record, online, category, draft }) {
   async function save() {
     setBusy(true);
     try {
-      await request(socket, 'roverManagement:saveProfile', { roverId: record.roverId, category, profile, config: { ...draft, media: { ...draft.media, [category]: { ...draft.media[category], profile: 'custom' } } } });
+      await request(socket, 'roverManagement:saveProfile', { roverId: record.roverId, category, profile: { ...profile, setupSteps: (profile.setupSteps || []).map((step) => step.trim()).filter(Boolean) }, config: { ...draft, media: { ...draft.media, [category]: { ...draft.media[category], profile: 'custom' } } } });
       setMessage('Custom profile saved and selected. Rover is restarting.');
     } catch (error) { setMessage(error.message); }
     finally { setBusy(false); }
@@ -93,6 +93,7 @@ function MediaProfiles({ socket, record, online, category, draft }) {
   return <div className="space-y-0.5 text-xs">
     <p>{selected?.description || 'Selected profile is unavailable.'}</p>
     {selected && <>
+      {selected.setupSteps?.length > 0 && <p>Shared setup {selected.setupSteps.join(" → ")}</p>}
       <label className="block">Setup command<textarea className="field-input w-full font-mono" readOnly rows={4} value={selected.setup || ''} /></label>
       <label className="block">Run command<textarea className="field-input w-full font-mono" readOnly rows={8} value={selected.run} /></label>
       <button type="button" className="button-dark" disabled={!online || busy} onClick={() => {
@@ -103,6 +104,11 @@ function MediaProfiles({ socket, record, online, category, draft }) {
     <p>Status: {record.mediaStatus?.[category] || (online ? 'Waiting for status' : 'Offline')}</p>
     {editing && <div className="space-y-0.5">
     <fieldset disabled={!online || busy}>
+      <label className="block">Shared setup steps (one per line)
+        <textarea className="field-input block w-full font-mono" rows={3}
+          value={(profile.setupSteps || []).join("\n")}
+          onChange={(event) => setProfile((previous) => ({ ...previous, setupSteps: event.target.value.split("\n") }))} />
+      </label>
       {['name', 'description', 'setup', 'run'].map((key) => <label key={key} className="block">{key}
         <textarea className="field-input block w-full" rows={['setup', 'run'].includes(key) ? 4 : 1}
           value={profile[key]} onChange={(event) => setProfile((previous) => ({ ...previous, [key]: event.target.value }))} />

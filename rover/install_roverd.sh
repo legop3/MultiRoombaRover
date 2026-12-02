@@ -9,6 +9,27 @@ case "$(dpkg --print-architecture)" in
   armhf) case "$(uname -m)" in armv6*) arch=armv6 ;; *) arch=armv7 ;; esac ;;
   *) echo 'Unsupported OS architecture' >&2; exit 1 ;;
 esac
+# Move custom manifests before the new binary reads the profile directories.
+profile_root=/etc/roverd/profiles
+for category in video audioCapture audioPlayback; do
+  old="$profile_root/$category.yaml"
+  destination="$profile_root/$category/custom/profile.yaml"
+  if [[ -e "$old" && ( -e "$destination" || -L "$destination" ) && ! "$old" -ef "$destination" ]]; then
+    echo "Custom profile migration conflict: $old and $destination" >&2
+    exit 1
+  fi
+done
+for category in video audioCapture audioPlayback; do
+  old="$profile_root/$category.yaml"
+  destination="$profile_root/$category/custom/profile.yaml"
+  [[ -f "$old" ]] || continue
+  install -d "$(dirname "$destination")"
+  # A hard link preserves the original and refuses to overwrite a new file.
+  if [[ ! "$old" -ef "$destination" ]]; then
+    ln -T -- "$old" "$destination"
+  fi
+  rm -- "$old"
+done
 if [[ ${ROVERD_MIGRATE:-} == 1 ]]; then
   python3 rover/install/migrate.py --binary "dist/roverd-linux-$arch"
 fi
@@ -16,7 +37,7 @@ fi
 install -m 0755 "dist/roverd-linux-$arch" /usr/local/bin/roverd.new
 if [[ -f /etc/roverd.json ]]; then
   # A rejected config must leave the installed executable untouched.
-  /usr/local/bin/roverd.new -config /etc/roverd.json -check-config
+  /usr/local/bin/roverd.new -config /etc/roverd.json -repo "$REPO_ROOT" -check-config
 fi
 mv -f /usr/local/bin/roverd.new /usr/local/bin/roverd
 apt-get update
@@ -35,7 +56,7 @@ config['serverUrl'] = os.environ.get('ROVERD_INITIAL_SERVER', config['serverUrl'
 with open(path, 'w') as f:
     json.dump(config, f, indent=2)
 PYCONFIG
-  /usr/local/bin/roverd -config /etc/roverd.json.new -check-config
+  /usr/local/bin/roverd -config /etc/roverd.json.new -repo "$REPO_ROOT" -check-config
   mv /etc/roverd.json.new /etc/roverd.json
   echo 'Initial configuration created. Configure devices and enabled profiles through Fleet Management.'
 fi
@@ -51,7 +72,7 @@ install -D -o root -g root -m 0755 rover/bin/roverd-self-update.sh /usr/local/sb
 mv -f /usr/local/sbin/roverd-self-update.new /usr/local/sbin/roverd-self-update
 echo "Registered update checkout at $REPO_ROOT"
 # Refuse to report a successful installation with an unusable saved config.
-/usr/local/bin/roverd -config /etc/roverd.json -check-config
+/usr/local/bin/roverd -config /etc/roverd.json -repo "$REPO_ROOT" -check-config
 systemctl daemon-reload
 systemctl enable roverd.service
 echo 'Installation complete; caller can now restart roverd.'

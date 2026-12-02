@@ -1,0 +1,15 @@
+id: v4l2
+name: V4L2 camera (generic, NO hardware encoding, only use for testing...)
+description: USB or other Linux V4L2 camera, encoded with software H.264.
+setup: |
+  if ! command -v ffmpeg >/dev/null; then
+    apt-get update && apt-get install -y ffmpeg
+  fi
+run: |
+  exec ffmpeg -nostdin -hide_banner -loglevel warning -fflags nobuffer -flags low_delay \
+    -thread_queue_size 4096 -f v4l2 -input_format mjpeg -framerate 30 \
+    -video_size 640x480 -i /dev/video0 -an \
+    -c:v libx264 -preset veryfast -tune zerolatency -profile:v baseline -pix_fmt yuv420p \
+    -b:v 2000000 -maxrate 2000000 -bufsize 1000000 \
+    -g 30 -keyint_min 30 -sc_threshold 0 -flush_packets 1 -muxdelay 0 -muxpreload 0 \
+    -f rtsp -rtsp_transport tcp "$ROVER_VIDEO_PUBLISH_URL"

@@ -36,7 +36,7 @@ func (c *WSClient) speakerSettings() SpeakerSettings {
 }
 
 func applySpeakerVolume(card string, volume int) error {
-	output, err := exec.Command("amixer", "-q", "-c", card, "sset", "RoverSpeaker", fmt.Sprintf("%d%%", volume)).CombinedOutput()
+	output, err := exec.Command("amixer", "-q", "-D", "hw:"+card, "sset", "RoverSpeaker", fmt.Sprintf("%d%%", volume)).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("set speaker volume: %w (%s)", err, output)
 	}
@@ -70,14 +70,18 @@ func (c *WSClient) handleSpeaker(payload *speakerPayload) error {
 	if err := os.WriteFile(temp, data, 0600); err != nil {
 		return err
 	}
+	card := c.cfg.Audio.MixerCard
+	if c.media != nil {
+		card = c.media.Audio().MixerCard
+	}
 	if next.Volume != previous.Volume {
-		if err := applySpeakerVolume(c.cfg.Audio.MixerCard, next.Volume); err != nil {
+		if err := applySpeakerVolume(card, next.Volume); err != nil {
 			return err
 		}
 	}
 	if err := os.Rename(temp, speakerSettingsPath); err != nil {
 		if next.Volume != previous.Volume {
-			if restoreErr := applySpeakerVolume(c.cfg.Audio.MixerCard, previous.Volume); restoreErr != nil {
+			if restoreErr := applySpeakerVolume(card, previous.Volume); restoreErr != nil {
 				c.log.Printf("restore speaker volume: %v", restoreErr)
 			}
 		}

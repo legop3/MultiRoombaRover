@@ -347,9 +347,6 @@ func validateConfig(cfg *Config) error {
 			return errors.New("piGpio.brc: nonnegative pin and positive pulse durations required")
 		}
 	}
-	if err := validateAudioRouting(cfg.Audio); err != nil {
-		return err
-	}
 	validateAudioConfig(&cfg.Audio)
 	validateAutoSideBrushConfig(&cfg.AutoSideBrush)
 	return nil
@@ -436,10 +433,6 @@ func validateAudioCaptureConfig(cfg *AudioCaptureConfig, serverURL string, rover
 }
 
 func validateAudioPlaybackConfig(cfg *AudioPlaybackConfig, serverURL string, roverName string, rtspPort int) error {
-	// The shared profile uses the configured ALSA route for generic and AIY hardware.
-	if cfg.Profile == "aiy" {
-		cfg.Profile = "alsa"
-	}
 	derived, err := deriveReadURL(serverURL, roverName+"-speaker", rtspPort)
 	if err != nil {
 		return fmt.Errorf("derive streamUrl: %w", err)

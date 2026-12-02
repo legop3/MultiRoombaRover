@@ -18,6 +18,7 @@ type MediaSupervisor struct {
 	statusMu sync.Mutex
 	statuses map[string]string
 	cfg      *Config
+	audio    AudioConfig
 	repo     string
 	profiles map[string][]MediaProfile
 	events   chan RoverEvent
@@ -33,8 +34,13 @@ func NewMediaSupervisor(cfg *Config, repo string, events chan RoverEvent, logger
 	if err != nil {
 		return nil, err
 	}
-	return &MediaSupervisor{cfg: cfg, repo: repo, profiles: profiles, events: events, logger: logger, statuses: make(map[string]string)}, nil
+	audio, err := ResolveAudio(cfg, profiles)
+	if err != nil {
+		return nil, err
+	}
+	return &MediaSupervisor{cfg: cfg, audio: audio, repo: repo, profiles: profiles, events: events, logger: logger, statuses: make(map[string]string)}, nil
 }
+func (m *MediaSupervisor) Audio() AudioConfig                  { return m.audio }
 func (m *MediaSupervisor) Profiles() map[string][]MediaProfile { return m.profiles }
 func (m *MediaSupervisor) emit(kind, category, message string) {
 	if kind == "media.status" {
@@ -109,16 +115,10 @@ func (m *MediaSupervisor) supervise(ctx context.Context, category, id string) {
 		m.emit("media.status", category, err.Error())
 		return
 	}
-	env := m.environment(dir)
-	if profile.Setup != "" {
-		m.emit("media.status", category, "setup")
-		m.setupMu.Lock()
-		err := m.command(ctx, category, dir, env, profile.Setup)
-		m.setupMu.Unlock()
-		if err != nil {
-			m.emit("media.status", category, "setup failed: "+err.Error())
-			return
-		}
+	env := append(m.environment(dir), "ROVER_PROFILE_PACKAGE="+profile.packageDir)
+	if err := m.setup(ctx, category, dir, env, profile); err != nil {
+		m.emit("media.status", category, "setup failed: "+err.Error())
+		return
 	}
 	for ctx.Err() == nil {
 		m.emit("media.status", category, "running")
@@ -133,6 +133,27 @@ func (m *MediaSupervisor) supervise(ctx context.Context, category, id string) {
 		}
 	}
 	m.emit("media.status", category, "stopped")
+}
+
+func (m *MediaSupervisor) setup(ctx context.Context, category, dir string, env []string, profile *MediaProfile) error {
+	if len(profile.SetupSteps) == 0 && profile.Setup == "" {
+		return nil
+	}
+	m.setupMu.Lock()
+	defer m.setupMu.Unlock()
+	for _, step := range profile.SetupSteps {
+		m.emit("media.status", category, "setup: "+step)
+		// Step IDs are validated when the catalog loads.
+		command := `bash "$ROVER_REPO_DIR/rover/profiles/shared/` + step + `/setup.sh"`
+		if err := m.command(ctx, category, dir, env, command); err != nil {
+			return fmt.Errorf("%s: %w", step, err)
+		}
+	}
+	if profile.Setup != "" {
+		m.emit("media.status", category, "setup")
+		return m.command(ctx, category, dir, env, profile.Setup)
+	}
+	return nil
 }
 
 type mediaOutput struct {
@@ -174,11 +195,17 @@ func (m *MediaSupervisor) command(ctx context.Context, category, dir string, env
 func (m *MediaSupervisor) environment(dir string) []string {
 	cfg := m.cfg
 	host, _ := url.Parse(cfg.ServerURL)
+	audio := m.audio
 	values := map[string]string{
 		"ROVER_NAME": cfg.Name, "ROVER_SERVER_HOST": host.Hostname(), "ROVER_PROFILE_DIR": dir, "ROVER_REPO_DIR": m.repo,
 		"ROVER_VIDEO_PUBLISH_URL": cfg.Media.Video.PublishURL, "ROVER_AUDIO_PUBLISH_URL": cfg.Media.AudioCapture.PublishURL,
-		"ROVER_AUDIO_PLAYBACK_URL": cfg.Media.AudioPlayback.StreamURL,
-		"ROVER_SPEAKER_VOLUME":     strconv.Itoa(loadSpeakerSettings(m.logger).Volume), "ROVER_AUDIO_MIXER_CARD": cfg.Audio.MixerCard, "ROVER_AUDIO_INPUT_DEVICE": "rover_capture", "ROVER_AUDIO_OUTPUT_DEVICE": "rover_speaker",
+		"ROVER_AUDIO_PLAYBACK_URL":    cfg.Media.AudioPlayback.StreamURL,
+		"ROVER_SPEAKER_VOLUME":        strconv.Itoa(loadSpeakerSettings(m.logger).Volume),
+		"ROVER_AUDIO_MIXER_CARD":      audio.MixerCard,
+		"ROVER_AUDIO_INPUT_DEVICE":    audio.InputDevice,
+		"ROVER_AUDIO_OUTPUT_DEVICE":   audio.OutputDevice,
+		"ROVER_AUDIO_OUTPUT_RATE":     strconv.Itoa(audio.OutputSampleRate),
+		"ROVER_AUDIO_OUTPUT_CHANNELS": strconv.Itoa(audio.OutputChannels),
 	}
 	env := os.Environ()
 	for key, value := range values {

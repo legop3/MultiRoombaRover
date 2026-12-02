@@ -161,7 +161,7 @@ func (m *ManagementClient) execute(ctx context.Context, command managementComman
 				return nil, err
 			}
 		}
-		if err := SaveCustomProfile(command.Category, *command.Profile); err != nil {
+		if err := SaveCustomProfile(m.repo, command.Category, *command.Profile); err != nil {
 			return nil, err
 		}
 		if config != nil {

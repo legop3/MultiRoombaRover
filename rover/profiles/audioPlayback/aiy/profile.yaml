@@ -1,0 +1,21 @@
+id: aiy
+name: Google AIY Voice HAT speaker (raspberry pi)
+description: Streams the mixed speaker audio to the HAT. Reboot once after first enabling
+  its hardware.
+speaker:
+  device: hw:CARD=sndrpigooglevoi,DEV=0
+  mixerCard: sndrpigooglevoi
+  sampleRate: 16000
+  channels: 1
+setupSteps:
+- aiy-hardware
+- alsa-speaker
+run: |
+  export ALSA_CONFIG_PATH="$ROVER_PROFILE_DIR/asound.conf"
+  exec gst-launch-1.0 -q \
+    rtspsrc location="$ROVER_AUDIO_PLAYBACK_URL" protocols=udp latency=130 drop-on-latency=true \
+      do-retransmission=false tcp-timeout=5000000 manager::do-lost=true \
+    ! application/x-rtp,media=audio,encoding-name=OPUS \
+    ! watchdog timeout=5000 ! rtpopusdepay ! opusdec plc=true \
+    ! audioconvert ! audioresample ! audio/x-raw,format=S16LE,channels=1,rate=48000 \
+    ! alsasink device=rover_speaker buffer-time=80000 latency-time=10000

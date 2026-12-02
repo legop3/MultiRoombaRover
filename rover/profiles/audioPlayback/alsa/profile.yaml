@@ -1,0 +1,14 @@
+id: alsa
+name: ALSA speaker (generic)
+description: Streams live mixed Opus audio to the ALSA speaker route.
+setupSteps:
+- alsa-speaker
+run: |
+  export ALSA_CONFIG_PATH="$ROVER_PROFILE_DIR/asound.conf"
+  exec gst-launch-1.0 -q \
+    rtspsrc location="$ROVER_AUDIO_PLAYBACK_URL" protocols=udp latency=130 drop-on-latency=true \
+      do-retransmission=false tcp-timeout=5000000 manager::do-lost=true \
+    ! application/x-rtp,media=audio,encoding-name=OPUS \
+    ! watchdog timeout=5000 ! rtpopusdepay ! opusdec plc=true \
+    ! audioconvert ! audioresample ! audio/x-raw,format=S16LE,channels=1,rate=48000 \
+    ! alsasink device=rover_speaker buffer-time=80000 latency-time=10000
