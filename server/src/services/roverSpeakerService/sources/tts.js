@@ -1,6 +1,6 @@
-const { attach, FRAME_BYTES, registerSourceChannel } = require('..');
+const { attach, FRAME_BYTES, registerSourceChannel } = require('../playback');
 const { getProvider, createSpeechStream, warmProviders, disposeProviders } = require('../../ttsService');
-const roverManager = require('../../roverManager');
+const { parentPort } = require('node:worker_threads');
 const logger = require('../../../globals/logger').child('roverTts');
 
 const active = new Map();
@@ -61,19 +61,12 @@ function ensureSpeechSource(roverId) {
   return worker;
 }
 
-roverManager.managerEvents.on('rover', ({ roverId, action }) => {
-  if (action === 'upsert' && roverManager.rovers.get(roverId)?.meta?.media?.audioPlayback?.enabled) {
-    warmProviders(roverId);
-  }
-  if (action === 'removed') disposeProviders(roverId);
-});
-
 function startNextSpeech(roverId, worker) {
   const { payload, socketId } = worker.queue.shift();
   try {
     worker.speech = createSpeechStream(payload, roverId);
     worker.speech.socketId = socketId;
-    require('../../commandService').issueCommand(roverId, { type: 'tts', tts: { ...payload, serverGenerated: true, speak: true } });
+    parentPort.postMessage({ event: 'speech', roverId, payload });
   } catch (err) {
     stopSpeech(worker, roverId, 'start-failed');
     logger.warn('Rover speech could not start', { roverId, error: err.message });
@@ -92,4 +85,4 @@ function speakToRover(roverId, rawPayload, { socketId = null, interruptOwn = tru
   }
 }
 
-module.exports = { speakToRover };
+module.exports = { speakToRover, warmProviders, disposeProviders };

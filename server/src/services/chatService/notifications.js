@@ -6,7 +6,7 @@ const { getMode, MODES } = require('../modeManager');
 const { getRole } = require('../roleService');
 const roverManager = require('../roverManager');
 const { issueCommand } = require('../commandService');
-const { speakToRover } = require('../roverSpeakerService/sources/tts');
+const { speakToRover } = require('../roverSpeakerService');
 const { getAdminReason } = require('../adminReasonService');
 const ptzCameraService = require('../ptzCameraService');
 const {

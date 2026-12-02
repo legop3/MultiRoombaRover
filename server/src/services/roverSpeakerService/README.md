@@ -1,6 +1,6 @@
 # Rover speaker sources
 
-Rover speaker inputs live under `sources/`. Shared TTS providers and PCM synthesis live in `ttsService` for rover and PTZ playback.
+Rover speaker inputs live under `sources/`. One worker owns the decoders, rover synthesis queues, mixer, and publishers. The web thread owns permissions and sends playback commands and gain settings. Shared TTS providers and PCM synthesis live in `ttsService` for rover and PTZ playback.
 
 Attach a source to a connected rover with `attach(roverId, source)`. The mixer calls `source.readFrame(now)` on the existing publisher's 10 ms cadence. Return a Buffer containing up to 320 bytes of signed 16-bit little-endian mono PCM at 16 kHz, or return nothing when idle. The final short frame is padded automatically. Never wait for I/O in this callback.
 

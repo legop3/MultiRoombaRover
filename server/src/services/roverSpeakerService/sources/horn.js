@@ -1,4 +1,4 @@
-const { attach, FRAME_BYTES, registerSourceChannel } = require('..');
+const { attach, FRAME_BYTES, registerSourceChannel } = require('../playback');
 
 const mixerChannel = registerSourceChannel({ id: 'horn', label: 'Horn', defaultGainDb: 0 });
 

@@ -81,9 +81,11 @@ function issueCommand(roverId, payload) {
   const normalizedPayload = payload;
   const message = { ...normalizedPayload, id };
   if (payload.type === 'horn') {
-    require('../roverSpeakerService/sources/horn').handleHorn(roverId, payload.horn);
     observeCommand({ phase: 'dispatched', roverId, commandId: id, command: normalizedPayload });
-    queueMicrotask(() => io.emit('commandAck', { roverId, id, status: 'ok' }));
+    require('../roverSpeakerService').request('horn', roverId, payload.horn).then(
+      () => io.emit('commandAck', { roverId, id, status: 'ok' }),
+      error => io.emit('commandAck', { roverId, id, status: 'error', error: error.message }),
+    );
     return id;
   }
   record.ws.send(JSON.stringify(message));
