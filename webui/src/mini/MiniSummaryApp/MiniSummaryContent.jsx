@@ -7,7 +7,6 @@ import SpectatorReplayPopup from '../../components/SpectatorSettings/ReplayPopup
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from '../../context/SessionContext.jsx';
 import { useVisualTelemetryFrames } from '../../context/TelemetryContext.jsx';
-import { useVideoRequests } from '../../hooks/useVideoRequests.js';
 import { useRoverSnapshots } from '../../hooks/useRoverSnapshots.js';
 import { useSpectatorMode } from '../../hooks/useSpectatorMode.js';
 import useDefaultNickname from '../../hooks/useDefaultNickname.js';
@@ -15,16 +14,11 @@ import useUserIdentitySync from '../../hooks/useUserIdentitySync.js';
 import PtzLiveVideo from '../../components/PtzLiveVideo/index.jsx';
 import RoverMediaPlayer from '../../components/RoverMediaPlayer/index.jsx';
 import RoverHelpOverlay from '../../components/RoverHelpOverlay/index.jsx';
-import FitViewportFrame from './components/FitViewportFrame.jsx';
+import BatteryBar from '../../components/BatteryBar/index.jsx';
+import { displayDriverNameStyle, normalizeRoverColor } from '../../lib/roverColor.js';
 import InfoColumn from './components/InfoColumn.jsx';
 import { ROTATE_MS } from './constants.js';
-import { formatDriverLabel } from './utils.js';
-
-function hasRoverAudioCapture(rover) {
-  // Mini uses the same media contract as the full rover player: audio exists
-  // only when the nested microphone publisher block is enabled and publishable.
-  return Boolean(rover?.media?.audioCapture?.enabled && rover?.media?.audioCapture?.publishUrl);
-}
+import { formatDriverLabel, getBatteryVisual } from './utils.js';
 
 function AutoFitBoxText({ children, className = '', maxSize = 1000, minSize = 14 }) {
   const containerRef = useRef(null);
@@ -153,13 +147,16 @@ function MiniPtzUserColumn({ label }) {
   );
 }
 
-const VIEW_OPTIONS = [{ key: 'showReplayPopups', label: 'Replay popups' }];
+const VIEW_OPTIONS = [
+  { key: 'rotateCameras', label: 'Rotate cameras' },
+  { key: 'showReplayPopups', label: 'Replay popups' },
+];
 
 export default function MiniSummaryContent() {
   const { session } = useSession();
   const { value: viewPreferences, save: saveViewPreferences, status: settingsStatus } = useSettingsNamespace(
     'miniPage',
-    { showReplayPopups: true },
+    { rotateCameras: true, showReplayPopups: true },
   );
   const updateViewPreference = (key, enabled) => saveViewPreferences({ [key]: enabled });
   const spectatorReady = useSpectatorMode();
@@ -175,86 +172,76 @@ export default function MiniSummaryContent() {
   const ptz = session?.ptzCamera || null;
   const ptzOperatorLabel = String(ptz?.turn?.queue?.find((entry) => entry.socketId === ptz.turn.currentId)?.name || '').trim();
   const hasActivePtzOperator = Boolean(ptz?.enabled && ptzOperatorLabel);
-  const [index, setIndex] = useState(0);
-  const driverRoster = useMemo(
-    () => roster.filter((rover) => rover.turn?.currentId),
-    [roster],
-  );
   const mediaRovers = useMemo(
     () => roster.filter((rover) => rover?.id),
     [roster],
   );
 
+  const isUndocked = (rover) => (frames[rover.id]?.roverState ?? rover.roverState)?.docked === false;
+  const hasUndocked = mediaRovers.some(isUndocked);
+  const eligible = mediaRovers.filter((rover) =>
+    rover.needsHelp || (hasUndocked ? isUndocked(rover) : rover.turn?.currentId)
+  );
+  const rotateCameras = viewPreferences?.rotateCameras !== false;
+  const keys = rotateCameras ? eligible.map((rover) => `rover:${rover.id}`) : [];
+  if (rotateCameras && hasActivePtzOperator) keys.push('ptz');
+  const showFleet = keys.length === 0;
+  // Cap the fleet page so adding rovers never shrinks a preview below one sixth of the display.
+  const pageSize = 6;
+  if (showFleet) {
+    for (let start = 0; start < mediaRovers.length; start += pageSize) keys.push(`page:${start / pageSize}`);
+  }
+  const [selected, setSelected] = useState(null);
+  const current = keys.includes(selected) ? selected : keys[0];
+  const [alternate, setAlternate] = useState(null);
+  const following = keys[(keys.indexOf(current) + 1) % keys.length];
+  const next = alternate && alternate.after === current && keys.includes(alternate.key) ? alternate.key : following;
+  const afterNext = keys[(keys.indexOf(next) + 1) % keys.length];
+  const standbyRef = useRef(null);
+  const countdownRef = useRef(null);
+  useEffect(() => {
+    if (current !== selected) setSelected(current);
+    if (next === current) return undefined;
+    let timer;
+    const switchWhenReady = () => {
+      const pane = standbyRef.current;
+      const video = pane?.querySelector('video');
+      const image = pane?.querySelector('img');
+      if (showFleet || video?.readyState >= 2 || (image?.complete && image.naturalWidth > 0)) {
+        setAlternate(null);
+        setSelected(next);
+      } else if (afterNext !== current || following !== next) {
+        // Give another camera a turn if this one failed to produce a frame.
+        setAlternate({ after: current, key: afterNext === current ? following : afterNext });
+      } else {
+        timer = setTimeout(switchWhenReady, 500);
+      }
+    };
+    const countdown = countdownRef.current?.animate(
+      [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }],
+      { duration: ROTATE_MS, easing: 'linear', fill: 'forwards' },
+    );
+    timer = setTimeout(switchWhenReady, ROTATE_MS);
+    return () => {
+      clearTimeout(timer);
+      countdown?.cancel();
+    };
+  }, [current, selected, next, following, afterNext, showFleet]);
+
+  const pageStart = showFleet ? Math.max(0, keys.indexOf(current)) * pageSize : 0;
+  const pageCount = Math.min(pageSize, mediaRovers.length - pageStart);
+  const activeRover = eligible.find((rover) => current === `rover:${rover.id}`);
+  const activePtz = current === 'ptz';
+  const mountedRovers = showFleet
+    ? mediaRovers.slice(pageStart, pageStart + pageSize)
+    : eligible.filter((rover) => rover === activeRover || next === `rover:${rover.id}`);
+  // The Echo Show can display several JPEG previews without opening a video decoder per tile.
   const snapshotFeeds = useRoverSnapshots(
-    mediaRovers.map((rover) => rover.id),
-    { enabled: !inLockdown && !canSpectateVideo, version: session?.mode },
+    showFleet ? mountedRovers.map((rover) => rover.id) : [],
+    { enabled: showFleet && spectatorReady && !inLockdown, version: session?.mode },
   );
-  const videoEntries = useMemo(
-    () =>
-      canSpectateVideo
-        ? mediaRovers.map((rover) => ({ type: 'rover', id: rover.id, key: rover.id }))
-        : [],
-    [canSpectateVideo, mediaRovers],
-  );
-  const videoSources = useVideoRequests(videoEntries, {
-    enabled: !inLockdown && canSpectateVideo,
-    version: session?.mode,
-  });
-  const audioEntries = useMemo(
-    () =>
-      driverRoster.flatMap((rover) => {
-        if (!rover?.id || !hasRoverAudioCapture(rover)) return [];
-        const id = String(rover.id);
-        return [{ type: 'rover', id: `${id}-audio`, key: `${id}-audio` }];
-      }),
-    [driverRoster],
-  );
-  const audioSources = useVideoRequests(audioEntries, { enabled: !inLockdown, version: session?.mode });
-
-  const rotationPool = useMemo(() => {
-    /*
-      Rotation membership is intentionally based on human-controlled sources,
-      not on WHEP response timing. The mounted media players below are a
-      separate full-roster list, so a video token refresh, snapshot arrival, or
-      active-driver update changes which already-warm layer is visible instead
-      of tearing down the player components themselves.
-    */
-    const entries = driverRoster.map((rover) => ({ type: 'rover', rover }));
-    if (hasActivePtzOperator) entries.push({ type: 'ptz' });
-    return entries;
-  }, [driverRoster, hasActivePtzOperator]);
-
-  const rotationKey = useMemo(
-    () =>
-      rotationPool
-        .map((entry) => (entry.type === 'ptz' ? 'p:ptz-camera' : `r:${entry.rover.id}`))
-        .join('|'),
-    [rotationPool],
-  );
-
-  useEffect(() => {
-    setIndex(0);
-  }, [rotationKey]);
-
-  useEffect(() => {
-    if (!rotationPool.length) return undefined;
-    const timer = setInterval(() => {
-      setIndex((prev) => (prev + 1) % rotationPool.length);
-    }, ROTATE_MS);
-    return () => clearInterval(timer);
-  }, [rotationPool.length, rotationKey]);
-
-  const activeEntry = rotationPool.length ? rotationPool[index % rotationPool.length] : null;
-  const activeRover = activeEntry?.type === 'rover' ? activeEntry.rover : null;
-  const activePtz = activeEntry?.type === 'ptz';
-
-  const activeVideo = canSpectateVideo && activeRover ? videoSources[activeRover.id] || null : null;
-  const activeAudio = activeRover ? audioSources[`${activeRover.id}-audio`] || null : null;
   const activeFrame = activeRover ? frames[activeRover.id] || null : null;
   const driverLabel = activeRover ? formatDriverLabel({ roverId: activeRover.id, session }) : null;
-  const showSideBySideFallback = !driverRoster.length && !hasActivePtzOperator;
-  const hasMountedMediaSources = Boolean(mediaRovers.length || ptz?.enabled);
-
   if (inLockdown) {
     return (
       <div className="relative flex h-screen w-screen items-center justify-center bg-black text-slate-200">
@@ -267,114 +254,68 @@ export default function MiniSummaryContent() {
   }
 
   return (
-    <div className="relative flex h-screen w-screen overflow-hidden bg-black text-slate-100">
-      {showSideBySideFallback ? (
-        <section className="absolute inset-0 z-30 flex h-full w-full gap-x-3 bg-slate-900 px-0">
-          {roster.length ? (
-            roster.map((rover) => (
-              <InfoColumn
-                key={rover.id}
-                rover={rover}
-                frame={frames[rover.id] || null}
-                driverLabel={null}
-                sessionInfo={canSpectateVideo ? videoSources[rover.id] || null : null}
-                videoMode={canSpectateVideo ? 'whep' : 'snapshot'}
-                snapshotFeed={canSpectateVideo ? null : snapshotFeeds[rover.id] || null}
-                showPreview={true}
-                withDivider={false}
-              />
-            ))
-          ) : (
-            <div className="flex h-full w-full items-center justify-center text-sm text-slate-500">
-              No rovers available.
-            </div>
-          )}
-        </section>
-      ) : null}
+    <div className="relative flex h-screen w-screen overflow-hidden bg-black portrait:flex-col text-slate-100">
       <section
-        className={`relative flex h-full shrink-0 items-center justify-start overflow-hidden bg-black ${
-          /*
-            The no-driver view is still visually the old side-by-side roster,
-            but keeping this carousel layer mounted behind it prevents every
-            rover WHEP player from cold-starting when the first driver appears.
-          */
-          showSideBySideFallback ? 'opacity-0 pointer-events-none' : ''
-        }`}
-        style={{
-          /*
-            Rover cameras are framed by the existing 4:3 viewport helper below,
-            but the PTZ camera is a 16:9 source. Give PTZ a 16:9 full-height
-            media lane here so the actual camera image reaches the top and
-            bottom of the screen, then let the right-side blue column consume
-            whatever width remains.
-          */
-          width: activePtz ? 'min(100vw, calc(100vh * 16 / 9))' : 'min(100vw, calc(100vh * 4 / 3))',
-        }}
+        aria-label={showFleet ? 'Fleet overview' : 'Camera'}
+        className="relative h-full shrink-0 overflow-hidden bg-black portrait:min-h-0 portrait:flex-1"
+        style={{ width: showFleet ? '100%' : activePtz ? 'min(100vw, calc(100vh * 16 / 9))' : 'min(100vw, calc(100vh * 4 / 3))' }}
       >
-        {!spectatorReady ? (
-          <div className="flex h-full w-full items-center justify-center text-sm text-slate-500">
-            Switching to spectator…
-          </div>
-        ) : hasMountedMediaSources ? (
-          <div className="relative h-full w-full overflow-hidden bg-black">
-            {/*
-              Keep every mini media source mounted while the carousel rotates.
-              WHEP negotiation is the expensive part that caused the visible
-              blank gap, so inactive sources are hidden with opacity instead of
-              being removed from React's tree and forced to reconnect later.
-            */}
-            {mediaRovers.map((rover) => {
-              const isActive = activeRover?.id === rover.id;
+        {!mediaRovers.length && showFleet ? (
+          <div className="grid h-full place-items-center text-slate-400">No rovers available.</div>
+        ) : !spectatorReady ? (
+          <div className="grid h-full place-items-center text-slate-400">Switching to spectator…</div>
+        ) : (
+          <div className={showFleet ? 'grid h-full auto-rows-fr grid-cols-[repeat(var(--columns),minmax(0,1fr))] gap-0 bg-black portrait:grid-cols-[repeat(var(--portrait-columns),minmax(0,1fr))]' : 'relative h-full'}
+            style={showFleet ? { '--columns': pageCount > 4 ? 3 : Math.min(2, pageCount), '--portrait-columns': pageCount > 2 ? 2 : 1 } : undefined}
+          >
+            {mountedRovers.map((rover) => {
+              const isTile = showFleet;
+              const standby = !isTile && rover !== activeRover;
+              const preview = snapshotFeeds[rover.id];
+              const frame = frames[rover.id];
+              const battery = isTile ? getBatteryVisual({ rover, frame }) : null;
               return (
-                <div
-                  key={rover.id}
-                  className={`absolute inset-0 ${isActive ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+                <div key={rover.id} ref={standby ? standbyRef : null} aria-hidden={standby}
+                  className={isTile ? 'relative flex min-h-0 min-w-0 flex-col overflow-hidden border-4 bg-black' :
+                    standby ? 'pointer-events-none absolute inset-0 opacity-0' : 'absolute inset-0'}
+                  style={isTile ? { borderColor: normalizeRoverColor(rover.color) || '#262626' } : undefined}
                 >
-                  <FitViewportFrame>
-                    {canSpectateVideo ? (
-                      <RoverMediaPlayer
-                        roverId={rover.id}
-                        videoMode="whep"
-                        snapshotFeed={null}
-                        audioSessionInfo={isActive ? activeAudio : null}
-                        forceMute={!isActive}
-                        /*
-                          /mini intentionally keeps every carousel stream warm so
-                          rotation never waits for WHEP negotiation. Opting out
-                          preserves that behavior despite the shared player's
-                          normal offscreen-video bandwidth gate.
-                        */
-                        pauseVideoWhenHidden={false}
-                        label={rover.name || rover.id}
-                        sensors={frames[rover.id]?.sensors || null}
-                      />
+                  <div className="relative flex h-full min-h-0 flex-1 items-center justify-center overflow-hidden">
+                    {isTile ? (
+                      preview?.objectUrl ? (
+                        <img src={preview.objectUrl} alt={rover.name || rover.id} className="h-full w-full object-cover" />
+                      ) : (
+                        <span className="text-sm text-slate-300">{preview?.error ? 'Preview unavailable' : 'Waiting for frame…'}</span>
+                      )
                     ) : (
                       <RoverMediaPlayer
-                        sessionInfo={null}
-                        videoMode="snapshot"
-                        snapshotFeed={snapshotFeeds[rover.id] || null}
-                        audioSessionInfo={isActive ? activeAudio : null}
-                        forceMute={!isActive}
-                        /* Keep /mini snapshot rotation behavior identical to its live-video path. */
+                        roverId={rover.id}
+                        forceMute={standby}
                         pauseVideoWhenHidden={false}
+                        videoMode={canSpectateVideo ? 'whep' : 'snapshot'}
                         label={rover.name || rover.id}
-                        sensors={frames[rover.id]?.sensors || null}
+                        sensors={frame?.sensors || null}
                       />
                     )}
-                  </FitViewportFrame>
-                  <RoverHelpOverlay active={Boolean(rover.needsHelp)} />
+                    <RoverHelpOverlay active={Boolean(rover.needsHelp)} />
+                  </div>
+                  {isTile && (
+                    <div className="relative flex shrink-0 items-center justify-between gap-1 bg-black px-1 py-0.5 text-[clamp(16px,4.5vmin,36px)] font-bold leading-tight">
+                      {battery?.available && <BatteryBar visual={battery} variant="background" />}
+                      <span className="relative z-10 truncate rounded-sm px-1" style={displayDriverNameStyle(rover.color)}>
+                        {rover.name || rover.id}
+                      </span>
+                      <span className="relative z-10 shrink-0 px-1 tabular-nums">
+                        {battery?.available ? `${battery.percentDisplay}%` : '—'}
+                      </span>
+                    </div>
+                  )}
                 </div>
               );
             })}
-            {ptz?.enabled ? (
-              <div className={`absolute inset-0 ${activePtz ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
-                {/*
-                  PTZ bypasses FitViewportFrame because that helper intentionally
-                  enforces the rover camera's 4:3 shape. Keeping this component
-                  mounted preserves the PTZ WHEP session across rover/PTZ
-                  rotations while still letting the visible pane resize to 16:9
-                  when PTZ becomes active.
-                */}
+            {activePtz || next === 'ptz' ? (
+              <div ref={activePtz ? null : standbyRef} aria-hidden={!activePtz}
+                className={activePtz ? 'absolute inset-0' : 'pointer-events-none absolute inset-0 opacity-0'}>
                 <PtzLiveVideo
                   enabled={!inLockdown}
                   startMuted
@@ -384,16 +325,11 @@ export default function MiniSummaryContent() {
               </div>
             ) : null}
           </div>
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-sm text-slate-500">
-            {driverRoster.length ? 'No sources available.' : 'No active drivers.'}
-          </div>
         )}
       </section>
+      {!showFleet && (
       <aside
-        className={`flex h-full min-w-0 flex-1 flex-col border-l border-slate-800/60 bg-black ${
-          showSideBySideFallback ? 'opacity-0 pointer-events-none' : ''
-        }`}
+        className="flex h-full min-w-0 flex-1 flex-col border-l border-slate-800/60 bg-black portrait:h-[30%] portrait:flex-none"
       >
         {activePtz ? (
           <MiniPtzUserColumn label={ptzOperatorLabel} />
@@ -402,18 +338,19 @@ export default function MiniSummaryContent() {
             rover={activeRover}
             frame={activeFrame}
             driverLabel={driverLabel}
-            sessionInfo={canSpectateVideo ? activeVideo : null}
-            videoMode={canSpectateVideo ? 'whep' : 'snapshot'}
-            snapshotFeed={canSpectateVideo ? null : snapshotFeeds[activeRover.id] || null}
-            showPreview={false}
-            variant="active"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-sm text-slate-500">
             No active rover.
           </div>
         )}
+        {next !== current && (
+          <div aria-hidden="true" className="h-2 w-full shrink-0 overflow-hidden bg-neutral-800">
+            <div ref={countdownRef} className="h-full origin-left bg-white" />
+          </div>
+        )}
       </aside>
+      )}
       <SpectatorSettings options={VIEW_OPTIONS} preferences={viewPreferences} onToggle={updateViewPreference} />
       <SpectatorReplayPopup enabled={viewPreferences?.showReplayPopups !== false} ready={settingsStatus !== 'loading'} />
     </div>
