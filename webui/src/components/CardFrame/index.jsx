@@ -100,6 +100,9 @@ export default function CardFrame({
   minWidth = 0,
   minHeight = 0,
   defaultHeight = null,
+  defaultWidth = '100%',
+  maxWidth = '100%',
+  maxHeight,
   children,
 }) {
   const showHeader = !hideHeader && (title || meta != null || actions);
@@ -223,7 +226,7 @@ export default function CardFrame({
   // `width` is always `100%` here; only an actually width-resizable card with a
   // saved px width overrides it (still clamped by `maxWidth: '100%'`).
   const defaultSize = {
-    width: savedWidth ?? '100%',
+    width: savedWidth ?? defaultWidth,
     height: savedHeight ?? defaultHeight ?? 'auto',
   };
   // re-resizable handles are invisible by default; tag enabled handles so a
@@ -246,7 +249,8 @@ export default function CardFrame({
       style={cardStyle}
       enable={enable}
       defaultSize={defaultSize}
-      maxWidth="100%"
+      maxWidth={maxWidth}
+      maxHeight={maxHeight}
       minWidth={minWidth}
       minHeight={minHeight}
       handleClasses={handleClasses}

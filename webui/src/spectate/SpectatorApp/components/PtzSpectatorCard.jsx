@@ -2,16 +2,19 @@
 // Purpose: Adds the single room PTZ camera to the spectator rover grid.
 // Scope: Uses live WHEP only when the server authorizes this socket; otherwise
 // falls back to the PTZ snapshot feed that remote spectators are allowed to see.
+import SpectatorQueueHud from '../../../components/HudOverlays/SpectatorQueueHud.jsx';
+import { useSharedClock } from '../../../hooks/useSharedClock.js';
 import PtzLiveVideo from '../../../components/PtzLiveVideo/index.jsx';
 import { useSessionSelector } from '../../../context/SessionContext.jsx';
 import { PTZ_CAMERA_ID, usePtzCameraSnapshots } from '../../../hooks/usePtzCameraSnapshot.js';
 
-function formatRemaining(deadline) {
-  const remaining = Math.max(0, Math.ceil((Number(deadline || 0) - Date.now()) / 1000));
-  if (!remaining) return '--';
-  const minutes = Math.floor(remaining / 60);
-  const seconds = remaining % 60;
-  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+const playbackStatusClass = 'truncate bg-zinc-900 px-1 py-0.5 text-[0.65rem] text-slate-300';
+
+function TurnRemaining({ deadline }) {
+  const now = useSharedClock(1000, Boolean(deadline));
+  if (!deadline) return null;
+  const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
+  return <span className="tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>;
 }
 
 function isSpotlightOn(light = {}) {
@@ -57,21 +60,15 @@ function PtzSnapshotFallback({ label, source }) {
   const snapshotFeeds = usePtzCameraSnapshots([PTZ_CAMERA_ID], { enabled: true });
   const snapshot = snapshotFeeds[PTZ_CAMERA_ID] || null;
   return (
-    <div className="relative aspect-video w-full overflow-hidden rounded-sm bg-black">
+    <div className="contents">
       {snapshot?.objectUrl ? (
-        <img src={snapshot.objectUrl} alt={label} className="h-full w-full object-cover" />
+        <img src={snapshot.objectUrl} alt={label} className="h-full w-full object-contain" />
       ) : (
         <div className="flex h-full w-full items-center justify-center text-xs text-slate-400">
           {snapshot?.error || source?.error || 'Waiting for PTZ snapshot...'}
         </div>
       )}
-      {/*
-        Keep the PTZ snapshot fallback visually aligned with RoverMediaPlayer:
-        the video surface owns only playback health, while the card around it
-        owns identity/context. That prevents a second in-frame camera title and
-        keeps fallback mode from looking different than live WHEP mode.
-      */}
-      <div className="pointer-events-none absolute left-1 top-1 z-20 font-medium text-slate-100 text-[0.65rem]">
+      <div className={playbackStatusClass}>
         <div className="flex flex-col gap-0.5 leading-none">
           <span>Status: {snapshot?.status || 'snapshot'}</span>
         </div>
@@ -97,8 +94,9 @@ function PtzLiveOrSnapshot({ label }) {
   return (
     <PtzLiveVideo
       enabled
+      statusClassName={playbackStatusClass}
       startMuted
-      className="relative aspect-video w-full overflow-hidden rounded-sm bg-black"
+      className="contents"
       fallback={({ source }) => <PtzSnapshotFallback label={label} source={source} />}
     />
   );
@@ -115,25 +113,30 @@ export default function PtzSpectatorCard() {
       ? 'restarting'
       : publisher.lastEvent || 'stopped';
   const publisherProgress = formatPublisherProgress(publisher.progress);
-  const queueCount = Math.max(0, (ptz?.turn?.queueLength || 0) - (ptz?.turn?.currentId ? 1 : 0));
   const label = ptz?.name || 'PTZ Camera';
 
+  const operator = ptz.turn?.queue?.find(entry => entry.socketId === ptz.turn.currentId)?.name || 'Idle';
+  const spotlight = isSpotlightOn(ptz.light);
+  const infrared = normalizeInfraredMode(ptz.ir?.state);
+
   return (
-    <article className="flex min-h-64 flex-col rounded-sm bg-zinc-900 p-0 sm:min-h-72">
+    <article aria-label={label} className="grid aspect-4/3 w-full min-w-0 self-start grid-rows-[75%_auto_minmax(0,1fr)] overflow-hidden rounded-sm border-2 border-sky-700 bg-black">
+      {/* The widescreen picture uses three quarters of a 4:3 tile's height. Both
+          playback modes place their status in the next grid row, below the image. */}
       <PtzLiveOrSnapshot label={label} />
-      <div className="min-h-0 flex-1 space-y-0.5 overflow-hidden p-1 text-xs">
-        <InfoRow label="Operator" value={ptz?.turn?.queue?.find((entry) => entry.socketId === ptz.turn.currentId)?.name || 'none'} />
-        <InfoRow label="Remaining" value={formatRemaining(ptz?.turn?.deadline)} />
-        <InfoRow label="Queue" value={queueCount ? `${queueCount} waiting` : 'empty'} />
-        <InfoRow label="Spotlight" value={isSpotlightOn(ptz?.light) ? 'On' : 'Off'} />
-        <InfoRow label="Infrared" value={normalizeInfraredMode(ptz?.ir?.state)} />
-        <InfoRow label="Transcoder" value={publisherStatus} tone={publisher.running ? 'text-emerald-300' : 'text-amber-300'} />
-        {publisherProgress ? <InfoRow label="Progress" value={publisherProgress} /> : null}
-        {publisher.lastStderr ? (
-          <div className="line-clamp-2 wrap-break-word font-mono text-[0.65rem] leading-tight text-slate-400">
-            {publisher.lastStderr}
-          </div>
-        ) : null}
+      <div className="grid min-h-0 grid-cols-2 content-start items-start gap-x-2 overflow-y-auto bg-zinc-900 px-1 py-0.5 text-xs">
+        <div className="min-w-0">
+          <strong>{label}</strong>
+          <div className="flex justify-between gap-1"><span className="truncate">{operator}</span><TurnRemaining deadline={ptz.turn?.deadline} /></div>
+          <SpectatorQueueHud turn={ptz.turn} />
+        </div>
+        <div className="min-w-0">
+          <InfoRow label="Spotlight" value={spotlight ? 'On' : 'Off'} tone={spotlight ? 'text-amber-300' : 'text-slate-300'} />
+          <InfoRow label="Infrared" value={infrared} tone={infrared === 'On' ? 'text-emerald-300' : 'text-slate-300'} />
+          <InfoRow label="Transcoder" value={publisherStatus} tone={publisher.running ? 'text-emerald-300' : 'text-amber-300'} />
+          {publisherProgress && <p className="mt-1 text-slate-300">{publisherProgress}</p>}
+          {publisher.lastStderr && <p className="line-clamp-2 wrap-break-word font-mono text-[0.65rem] text-slate-300" title={publisher.lastStderr}>{publisher.lastStderr}</p>}
+        </div>
       </div>
     </article>
   );

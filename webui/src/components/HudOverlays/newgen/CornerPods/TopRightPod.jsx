@@ -78,9 +78,12 @@ function SpeedTile({ icon, label, value, colorClass }) {
   );
 }
 
-export default function TopRightPod({ roverId }) {
+export default function TopRightPod({ roverId, spectator = false }) {
   const [batteryOpen, setBatteryOpen] = usePodVisibility('battery', true);
-  const [powerOpen, setPowerOpen] = usePodVisibility('advancedPower', false);
+  const [powerOpen, setPowerOpen] = usePodVisibility(
+    spectator ? `spectatePower:${roverId}` : 'advancedPower',
+    spectator,
+  );
   const batteryState = useSessionSelector((state) => {
     const rover = (state.session?.roster || []).find((entry) => String(entry.id) === String(roverId));
     return rover?.batteryState || null;
@@ -126,7 +129,7 @@ export default function TopRightPod({ roverId }) {
 
   return (
     <>
-      <div className="pointer-events-auto absolute right-0 top-0 z-20 flex flex-col items-end">
+      <div className={`pointer-events-auto absolute right-0 top-0 z-20 flex flex-col items-end ${spectator ? 'origin-top-right scale-90' : ''}`}>
       {batteryOpen ? (
         <div className="relative flex h-34 w-34 items-center justify-center rounded-bl-[4.25rem] bg-black/60">
           {/* Let the gauge geometry define the visible inset so this pod does not carry an

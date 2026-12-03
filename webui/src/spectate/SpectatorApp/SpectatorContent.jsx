@@ -6,6 +6,7 @@ import { useSpectatorMode } from '../../hooks/useSpectatorMode.js';
 import { useSettingsNamespace } from '../../settings/index.js';
 import useDefaultNickname from '../../hooks/useDefaultNickname.js';
 import useUserIdentitySync from '../../hooks/useUserIdentitySync.js';
+import CardFrame from '../../components/CardFrame/index.jsx';
 import ChatPanel from '../../components/ChatPanel/index.jsx';
 import AlertFeed from '../../components/AlertFeed/index.jsx';
 import GlobalObjectiveBanner from '../../components/GlobalObjectiveBanner/index.jsx';
@@ -97,56 +98,42 @@ export default function SpectatorContent() {
     );
   }
 
-  const mainClass = isPortraitLayout
-    ? 'flex min-h-screen flex-col bg-black text-slate-100 md:h-screen md:overflow-hidden'
-    : showSidebar
-      ? 'grid min-h-screen grid-cols-1 gap-0.5 bg-black text-slate-100 md:h-full md:min-h-0 md:grid-cols-[minmax(0,1fr)_18rem] lg:grid-cols-[minmax(0,1fr)_20rem]'
-      : 'grid min-h-screen grid-cols-1 gap-0.5 bg-black text-slate-100 md:h-full md:min-h-0';
-  const contentClass = isPortraitLayout
-    ? 'order-2 flex min-h-0 min-w-0 flex-1 flex-col gap-0.5 overflow-y-auto'
-    : 'order-1 flex min-h-0 min-w-0 flex-col gap-0.5 md:overflow-y-auto';
-  const sidebarClass = isPortraitLayout
-    ? 'order-1 grid w-full min-h-0 items-stretch gap-0.5 border-b border-slate-800/60 bg-slate-950/90 p-0.5 grid-cols-[minmax(0,1fr)_minmax(0,0.7fr)_minmax(0,1.9fr)_minmax(0,0.7fr)]'
-    : 'order-2 flex min-h-0 min-w-0 flex-col gap-0.5 border-l border-slate-800/60 bg-slate-950/90 md:h-full md:overflow-y-auto';
-  const topBarItemClass = isPortraitLayout ? '' : '';
-  const portraitItemHeight = isPortraitLayout ? 'h-64' : '';
+  const sidebarBody = isPortraitLayout
+    ? 'grid h-full min-h-0 grid-cols-[minmax(12rem,1fr)_minmax(8rem,0.7fr)_minmax(22rem,1.9fr)_minmax(8rem,0.7fr)] gap-0.5 overflow-auto p-0.5'
+    : 'grid h-full min-h-0 grid-cols-2 grid-rows-[minmax(0,3fr)_minmax(0,6fr)_minmax(0,1.5fr)] gap-0.5 overflow-hidden p-0.5';
 
   return (
-    <div className="min-h-screen bg-black text-slate-100 md:h-screen md:overflow-hidden">
-      <main className={mainClass}>
-        {showSidebar ? <section className={sidebarClass}>
-          {isPortraitLayout ? (
-            <div className={`${topBarItemClass} ${portraitItemHeight} flex flex-col gap-0.5`}>
-              <GlobalObjectiveBanner layout="desktop" dismissable={false} className="text-sm" />
-              <ButtonBoxPanel />
-              <div className="min-h-0 flex-1">
-                <RawUserPilePanel hideNicknameForm hideHeader compact fillHeight className="h-full" />
-              </div>
-            </div>
-          ) : (
-            <div className={topBarItemClass}>
-              <GlobalObjectiveBanner layout="desktop" dismissable={false} className="text-sm" />
-              <ButtonBoxPanel />
-            </div>
-          )}
-          <div className={`${topBarItemClass} ${isPortraitLayout ? `${portraitItemHeight} overflow-y-auto` : ''}`}>
-            <div className="panel h-full">
-              <RoverQueuesPanel title="Rovers" />
-            </div>
+    <div className="h-dvh overflow-hidden bg-black text-slate-100">
+      <main className={`flex h-full gap-0.5 ${isPortraitLayout ? 'flex-col' : 'flex-row-reverse'}`}>
+        {showSidebar ? <CardFrame
+          key={isPortraitLayout ? 'top' : 'side'}
+          hideHeader
+          className="shrink-0"
+          clipOverflow={false}
+          bodyClassName={sidebarBody}
+          resizable={isPortraitLayout ? ['bottom'] : ['left']}
+          resizableKey={isPortraitLayout ? 'spectate-topbar' : 'spectate-sidebar'}
+          defaultHeight={isPortraitLayout ? 'min(14rem, 36dvh)' : '100%'}
+          defaultWidth={isPortraitLayout ? '100%' : '32vw'}
+          maxHeight={isPortraitLayout ? '55vh' : '100%'}
+          maxWidth={isPortraitLayout ? '100%' : '48vw'}
+          minHeight={isPortraitLayout ? 80 : 0}
+          minWidth={isPortraitLayout ? 0 : 180}
+        >
+          <div className="flex min-h-0 min-w-0 flex-col gap-0.5 overflow-auto">
+            <GlobalObjectiveBanner layout="desktop" dismissable={false} className="text-sm" />
+            <ButtonBoxPanel />
+            <RawUserPilePanel hideNicknameForm hideHeader compact />
           </div>
-          {!isPortraitLayout ? (
-            <div className={`${topBarItemClass} flex-1 min-h-0`}>
-              <RawUserPilePanel hideNicknameForm hideHeader compact fillHeight className="h-full" />
-            </div>
-          ) : null}
-          <div className={`${topBarItemClass} ${isPortraitLayout ? portraitItemHeight : 'flex-[1.1] min-h-0'}`}>
+          <div className="min-h-0 min-w-0 overflow-auto">
+            <RoverQueuesPanel title="Rovers" />
+          </div>
+          <div className={isPortraitLayout ? 'min-h-0 min-w-0' : 'col-span-2 min-h-0 min-w-0'}>
             <ChatPanel allowSpectatorInput hideSpectatorNotice fillHeight />
           </div>
-          <div className={`${topBarItemClass} ${isPortraitLayout ? portraitItemHeight : ''}`}>
-            <LogsRow className={`${isPortraitLayout ? 'h-full' : 'h-40'} overflow-hidden`} />
-          </div>
-        </section> : null}
-        <section className={contentClass}>
+          <LogsRow className={isPortraitLayout ? 'min-h-0 overflow-auto' : 'col-span-2 min-h-0 overflow-auto'} />
+        </CardFrame> : null}
+        <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-0.5 overflow-y-auto">
           {/*
             Conditional rendering is deliberate: CSS-only hiding would leave
             WHEP peer connections and snapshot socket subscriptions active.

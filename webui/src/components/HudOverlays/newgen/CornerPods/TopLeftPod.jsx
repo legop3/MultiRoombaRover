@@ -8,10 +8,14 @@ import CornerPodToggle from './CornerPodToggle.jsx';
 import ExpansionPanel from './ExpansionPanel.jsx';
 import usePodVisibility from './usePodVisibility.js';
 
-export default function TopLeftPod({ turns, compact = false }) {
+export default function TopLeftPod(props) {
+  const lastControlIntentAt = useControlSelector((control) => control.state.lastControlIntentAt);
+  return <TurnPod {...props} lastControlIntentAt={lastControlIntentAt} />;
+}
+
+export function TurnPod({ turns, compact = false, spectator = false, lastControlIntentAt = 0, children }) {
   const [timerOpen, setTimerOpen] = usePodVisibility('turnTimer', true);
   const [nameOpen, setNameOpen] = usePodVisibility('roverName', true);
-  const lastControlIntentAt = useControlSelector((control) => control.state.lastControlIntentAt);
   const { target, labels, enabled: turnActive, queueLength, turnsAhead, ownsControl: isCurrentTurn } = turns;
   const deadline = turns.deadline;
   const idleDeadline = turns.idleDeadline;
@@ -20,10 +24,10 @@ export default function TopLeftPod({ turns, compact = false }) {
   const now = useSharedClock(1000, hasTurnDeadline);
   const currentTurnSeconds = hasTurnDeadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : null;
   const idleSkipSeconds = idleDeadline ? Math.max(0, Math.ceil((idleDeadline - now) / 1000)) : null;
-  const seconds = currentTurnSeconds == null || turnsAhead == null
+  const seconds = spectator ? currentTurnSeconds : currentTurnSeconds == null || turnsAhead == null
     ? null
     : currentTurnSeconds + Math.max(0, turnsAhead - 1) * durationSeconds;
-  const isWaitingForTurn = turnActive && !isCurrentTurn;
+  const isWaitingForTurn = turnActive && !isCurrentTurn && !spectator;
   const [showTurnCue, setShowTurnCue] = useState(false);
   const [turnCueStartedAt, setTurnCueStartedAt] = useState(null);
   const previousCurrentRef = useRef(null);
@@ -33,7 +37,7 @@ export default function TopLeftPod({ turns, compact = false }) {
     previousCurrentRef.current = isCurrentTurn;
     let timer = 0;
 
-    if (turnActive && isCurrentTurn && wasCurrent !== true) {
+    if (!spectator && turnActive && isCurrentTurn && wasCurrent !== true) {
       const startedAt = Date.now();
       /*
         A direct-load current turn and a live ownership handoff both need the same cue. Defer
@@ -54,7 +58,7 @@ export default function TopLeftPod({ turns, compact = false }) {
     return () => {
       if (timer) clearTimeout(timer);
     };
-  }, [isCurrentTurn, showTurnCue, turnActive]);
+  }, [isCurrentTurn, showTurnCue, turnActive, spectator]);
 
   useEffect(() => {
     if (!showTurnCue || !turnCueStartedAt || lastControlIntentAt <= turnCueStartedAt) return undefined;
@@ -153,6 +157,7 @@ export default function TopLeftPod({ turns, compact = false }) {
         closeLabel={labels.hideName}
       >
           <RoverLabel name={target.name} color={target.color} fallback={target.fallback} className="px-2 py-1 text-base" />
+          {children}
       </ExpansionPanel>
     </div>
   );
