@@ -290,6 +290,7 @@ export default function MiniSummaryContent() {
                     ) : (
                       <RoverMediaPlayer
                         roverId={rover.id}
+                        monitorViewing={!standby}
                         forceMute={standby}
                         pauseVideoWhenHidden={false}
                         videoMode={canSpectateVideo ? 'whep' : 'snapshot'}
@@ -317,6 +318,7 @@ export default function MiniSummaryContent() {
               <div ref={activePtz ? null : standbyRef} aria-hidden={!activePtz}
                 className={activePtz ? 'absolute inset-0' : 'pointer-events-none absolute inset-0 opacity-0'}>
                 <PtzLiveVideo
+                  monitorViewing={activePtz}
                   enabled={!inLockdown}
                   startMuted
                   className="relative h-full w-full bg-black"

@@ -675,6 +675,7 @@ identityEvents.on('change', ({ userId, reason, previousUserId } = {}) => {
             runs the same disconnect cleanup and then lets the normal client
             reconnect path restore its chat-only session.
           */
+          socket.data.plannedTransportClose = true;
           socket.conn.close();
         }
       }, DETERRED_DISCONNECT_DELAY_MS);
