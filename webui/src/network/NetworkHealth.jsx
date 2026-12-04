@@ -1,31 +1,12 @@
 import { useEffect, useState } from 'react';
-import CardFrame from '../../components/CardFrame/index.jsx';
+import CardFrame from '../components/CardFrame/index.jsx';
+
+import NetworkChart from './NetworkChart.jsx';
 
 const time = ts => new Date(ts).toLocaleTimeString();
 const rate = n => n == null ? '—' : n.toFixed(1);
 
-function Timeline({ samples, capacity, events }) {
-  if (!samples.length) return <p>Waiting for the first measurement…</p>;
-  const max = Math.max(capacity, ...samples.map(s => s.mbps || 0));
-  const start = samples[0].ts;
-  const span = Math.max(1000, samples.at(-1).ts - start);
-  const x = s => 5 + (s.ts - start) / span * 990;
-  const y = value => 85 - value / max * 78;
-  let path = '';
-  samples.forEach((s, i) => {
-    if (s.mbps != null) path += (samples[i - 1]?.mbps == null ? 'M' : 'L') + x(s) + ',' + y(s.mbps) + ' ';
-  });
-  return <figure>
-    <svg viewBox="0 0 1000 104" className="w-full rounded bg-black/30" role="img" aria-label="WAN upload over time with viewer interruptions">
-      <line x1="0" x2="1000" y1={y(capacity * 0.85)} y2={y(capacity * 0.85)} stroke="#fbbf24" strokeDasharray="6 5" />
-      <path d={path} fill="none" stroke="#38bdf8" strokeWidth="2" />
-      {events.filter(e => (e.kind === 'drop' || e.kind === 'stall') && e.ts >= start && e.ts <= samples.at(-1).ts).map((e, i) => <circle key={i} cx={x(e)} cy="95" r="4" fill="#fb7185"><title>{time(e.ts)} · {e.kind} {e.source} {e.reason}</title></circle>)}
-    </svg>
-    <figcaption className="flex flex-wrap justify-between gap-2 text-xs text-slate-400"><span>{time(start)}</span><span>Upload · dashed line at 85% · red marks viewer interruptions</span><span>{time(samples.at(-1).ts)}</span></figcaption>
-  </figure>;
-}
-
-export default function NetworkHealth({ socket }) {
+export default function NetworkHealth({ socket, spectator = false }) {
   const [data, setData] = useState(null);
   const [selected, select] = useState(() => Number(new URLSearchParams(location.search).get('incident')) || null);
   const [online, setOnline] = useState(socket.connected);
@@ -52,21 +33,32 @@ export default function NetworkHealth({ socket }) {
   const last = data?.samples.at(-1);
   const incident = data?.incidents.find(i => i.id === selected);
   const markers = incident?.events || data?.events || [];
+  const recentActivity = spectator ? (data?.events || [])
+    .filter(event => ['drop', 'stall', 'reconnect', 'resume'].includes(event.kind))
+    .sort((a, b) => b.ts - a.ts).slice(0, 5) : [];
   return <CardFrame title="Network health" meta={online ? 'WAN upload' : 'Server disconnected'} bodyClassName="space-y-2 p-2 text-sm">
-    {!data ? <p>Waiting for server…</p> : !data.enabled ? <p>Network monitoring is disabled. Enable Network health in Configuration.</p> : <>
+    {!data ? <p>Waiting for server…</p> : !data.enabled ? <p>Network monitoring is disabled.</p> : <>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <strong className="text-lg">{rate(last?.mbps)} / {data.capacity} Mbps</strong>
-        <span>{last?.mbps != null ? Math.round(last.mbps / data.capacity * 100) + '% used · ' : ''}{last?.viewers || 0} live viewers</span>
+        <span>{last?.mbps != null ? Math.round(last.mbps / data.capacity * 100) + '% used · ' : ''}{last?.connected ?? '—'} connected · {last?.viewers ?? '—'} live viewers</span>
         <span className="text-slate-400">{last && time(last.ts)}</span>
       </div>
       {last?.error && <p className="text-amber-300">{last.error}</p>}
-      <label className="flex flex-wrap items-center gap-2">Timeline
+      {data.incidents[0] && !data.incidents[0].ended && <strong>{data.incidents[0].title}</strong>}
+      <NetworkChart samples={incident?.timeline || data.samples} capacity={incident?.capacity || data.capacity}
+        events={markers} incidents={data.incidents} onIncident={select} />
+      {spectator && <section>
+        <h2 className="font-semibold">Recent interruptions and recoveries</h2>
+        {recentActivity.length ? <ul>{recentActivity.map((e, index) => <li key={index}>
+          {time(e.ts)} · {{ drop: 'Disconnected', stall: 'Video stalled', reconnect: 'Reconnected', resume: 'Playback resumed' }[e.kind]} {e.source} {e.reason}
+        </li>)}</ul> : <p>No recent interruptions or recoveries.</p>}
+      </section>}
+      <label className="flex flex-wrap items-center gap-2">Recent incidents
         <select className="input-dark" value={incident?.id || ''} onChange={e => select(Number(e.target.value) || null)}>
-          <option value="">Live · last 30 minutes</option>
+          <option value="">Live timeline</option>
           {data.incidents.map(i => <option key={i.id} value={i.id}>{new Date(i.start).toLocaleString()} · {i.title}</option>)}
         </select>
       </label>
-      <Timeline events={markers} samples={incident?.timeline || data.samples} capacity={incident?.capacity || data.capacity} />
       {(incident || data.incidents[0]) && (() => {
         const i = incident || data.incidents[0];
         return <p><strong>{i.title}</strong> · {i.endReason || 'Active'} · peak {rate(i.peak)} Mbps · {i.affected} affected · {i.recovered} recovered · {i.viewers || 0} peak live viewers {i.sources.length ? '· ' + i.sources.join(', ') : ''}</p>;

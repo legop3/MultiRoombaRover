@@ -17,7 +17,7 @@ import { DEFAULT_PAGE_THEME_KEY, usePageThemeClass } from '../themes/index.js';
 import { confirmAdminPassword, getAdminSnapshot } from './api.js';
 import AdministratorAccounts from './components/AdministratorAccounts.jsx';
 import NetworkRouterSettings from './components/NetworkRouterSettings.jsx';
-import NetworkHealth from './components/NetworkHealth.jsx';
+import NetworkHealth from '../network/NetworkHealth.jsx';
 import AdminOverview from './components/AdminOverview.jsx';
 import BackupRestorePanel from './components/BackupRestorePanel.jsx';
 import ConfigurationEditor from './components/ConfigurationEditor.jsx';

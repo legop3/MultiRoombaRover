@@ -1,5 +1,4 @@
 const io = require('../../globals/io');
-const { getRole } = require('../roleService');
 const { loadConfig, registerConfigurationHandler } = require('../../configuration');
 const createRouter = require('./router');
 const history = require('./history');
@@ -104,7 +103,6 @@ const participants = new Map();
 function publicEvents(from) {
   return events.filter(e => e.ts > from).slice(-500).map(({ ts, kind, source, reason, tab }) => ({ ts, kind, source, reason, tab }));
 }
-function admin(socket) { return ['admin', 'lockdown'].includes(getRole(socket)); }
 
 function configure(next) {
   clearTimeout(timer);
@@ -135,12 +133,13 @@ function configure(next) {
       const markers = events.filter(e => e.serial > lastSerial).slice(-500)
         .map(({ ts, kind, reason, source, tab }) => ({ ts, kind, reason, source, tab }));
       lastSerial = changeSerial;
-      const viewers = new Set([...pages.values()].filter(p => p.socket && p.views.size).map(p => p.user)).size;
-      const sample = { ts, ...measurement, viewers, drops: markers.filter(e => e.kind === 'drop').length, stalls: markers.filter(e => e.kind === 'stall').length };
+      const onlinePages = [...pages.values()].filter(page => page.socket);
+      const connected = new Set(onlinePages.map(page => page.user)).size;
+      const viewers = new Set(onlinePages.filter(page => page.views.size).map(page => page.user)).size;
+      const sample = { ts, ...measurement, connected, viewers, drops: markers.filter(e => e.kind === 'drop').length, stalls: markers.filter(e => e.kind === 'stall').length };
       samples = [...samples.filter(s => s.ts > ts - WINDOW), sample];
       summarize(ts, markers);
       for (const socket of watching) {
-        if (!admin(socket)) { watching.delete(socket); continue; }
         socket.emit('network:update', { sample, events: markers, incident: (active || lastIncident)?.updated >= ts ? (active || lastIncident) : null });
       }
     } catch (error) { logger.warn('Network monitor sample failed', { error: error.message }); }
@@ -176,7 +175,7 @@ function attach(socket) {
 io.on('connection', socket => {
   attach(socket);
   socket.on('network:watch', () => {
-    if (!admin(socket)) return;
+    // Subscribing exposes observations only. Configuration has its own authorized gateway.
     watching.add(socket);
     socket.emit('network:init', { enabled: config.enabled, capacity: config.uploadMbps, samples, events: publicEvents(0), incidents: config.enabled ? history.recent() : [] });
   });
