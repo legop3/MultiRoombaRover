@@ -42,7 +42,11 @@ function createMediaMtxProxy({ target = INTERNAL_WEBRTC_ORIGIN, logger = console
     on: {
       proxyRes(proxyResponse) {
         const location = proxyResponse.headers.location;
-        if (location) proxyResponse.headers.location = rewriteSessionLocation(location, target);
+        if (location) {
+          proxyResponse.headers.location = rewriteSessionLocation(location, target);
+          const exposed = proxyResponse.headers['access-control-expose-headers'];
+          proxyResponse.headers['access-control-expose-headers'] = [exposed, 'Location'].filter(Boolean).join(', ');
+        }
       },
       error(error, request, response) {
         logger.warn?.('MediaMTX signaling proxy failed', {

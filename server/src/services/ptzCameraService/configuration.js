@@ -19,6 +19,8 @@ module.exports = {
     profileToken: '003',
     turnDurationMs: 300000,
     replayEnabled: false,
+    videoBitrateKbps: 0,
+    resolutionPercent: 100,
   },
   schema: strictObject({
     enabled: boolean({ description: 'Immediately connects to the configured ONVIF camera and exposes its controls.' }),
@@ -30,6 +32,8 @@ module.exports = {
     password: string({ description: 'Camera account password used for ONVIF authentication. The saved value is never returned to the browser.', examples: ['REPLACE_WITH_CAMERA_PASSWORD'], writeOnly: true, maxLength: 10000 }),
     profileToken: string({ description: 'ONVIF media profile token used for stream discovery, presets, status, and movement commands.', maxLength: 255 }),
     turnDurationMs: integer({ description: 'Milliseconds assigned to each queued user turn controlling the PTZ camera.', minimum: 1000, maximum: 86400000 }),
+    videoBitrateKbps: integer({ title: 'Video bitrate (kbps)', description: 'Target H.264 output bitrate. Zero uses encoder quality control.', minimum: 0, maximum: 100000 }),
+    resolutionPercent: integer({ title: 'Output resolution (%)', description: 'Percentage of source width and height.', minimum: 1, maximum: 100 }),
     replayEnabled: boolean({ description: 'Allows this camera to appear as an available replay source.' }),
   }, {
     title: 'PTZ camera',

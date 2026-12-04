@@ -31,10 +31,10 @@ function getSession(sessionId) {
   return sessions.get(sessionId);
 }
 
-function revokeSession(sessionId) {
+function revokeSession(sessionId, closeReaders = true) {
   const info = sessions.get(sessionId);
   if (!info) return;
-  mediaReaders.release(info);
+  mediaReaders.release(info, closeReaders);
   sessions.delete(sessionId);
   const bucket = socketSessions.get(info.socketId);
   if (bucket) {
@@ -45,11 +45,11 @@ function revokeSession(sessionId) {
   }
 }
 
-function revokeBySocket(socketId) {
+function revokeBySocket(socketId, closeReaders = true) {
   const bucket = socketSessions.get(socketId);
   if (!bucket) return;
   for (const sessionId of bucket) {
-    revokeSession(sessionId);
+    revokeSession(sessionId, closeReaders);
   }
   socketSessions.delete(socketId);
 }
@@ -63,7 +63,11 @@ function revokeWhere(predicate) {
 }
 
 io.on('connection', (socket) => {
-  socket.on('disconnect', () => revokeBySocket(socket.id));
+  socket.on('disconnect', reason => {
+    const exited = Date.now() - (socket.data.networkExitAt || 0) < 20000;
+    const planned = exited || socket.data.plannedTransportClose || reason === 'client namespace disconnect';
+    revokeBySocket(socket.id, Boolean(planned));
+  });
 });
 
 module.exports = {

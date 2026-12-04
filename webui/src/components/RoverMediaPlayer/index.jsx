@@ -423,6 +423,7 @@ export default function RoverMediaPlayer({
     }
     const resetMuteId = setTimeout(() => setMuted(true), 0);
     const stop = startWhepPlayback({
+      networkSource: effectiveRoverId,
       url: serverUrl(resolvedSessionInfo.url),
       token: resolvedSessionInfo.token,
       video: videoRef.current,
@@ -519,6 +520,7 @@ export default function RoverMediaPlayer({
       return undefined;
     }
     return startWhepPlayback({
+      networkSource: effectiveRoverId,
       url: serverUrl(resolvedAudioSessionInfo.url),
       token: resolvedAudioSessionInfo.token,
       video: audioRef.current,

@@ -13,6 +13,7 @@ function createSupervisor() {
   return createMediaMtxSupervisor({
     config: loadConfig(),
     serverPort: globalConfig.port,
+    onLogLine: require('../networkHealth/mediaReaders').observeLog,
     logger,
   });
 }

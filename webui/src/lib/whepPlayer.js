@@ -47,6 +47,7 @@ export class WhepPlayer {
     this.pc = null;
     this.abortController = null;
     this.onStatus = onStatus;
+    this.onPageHide = () => this.releaseSession();
   }
 
   notify(status, detail) {
@@ -133,6 +134,16 @@ export class WhepPlayer {
         const detail = body ? `: ${body.slice(0, 180)}` : '';
         throw new Error(`WHEP request failed: ${response.status}${detail}`);
       }
+      const location = response.headers.get('Location');
+      if (location) {
+        const session = new URL(location, response.url);
+        // Send the credential only to the signaling origin that issued it.
+        if (session.origin === new URL(this.url, window.location.href).origin) {
+          this.sessionUrl = session.href;
+          window.addEventListener('pagehide', this.onPageHide);
+          if (pc !== this.pc) { this.releaseSession(); return; }
+        }
+      }
       const answerSdp = await response.text();
       await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp });
       pc.getReceivers().forEach((receiver) => {
@@ -149,7 +160,16 @@ export class WhepPlayer {
     }
   }
 
+  releaseSession() {
+    window.removeEventListener('pagehide', this.onPageHide);
+    if (!this.sessionUrl) return;
+    const url = this.sessionUrl;
+    this.sessionUrl = null;
+    void fetch(url, { method: 'DELETE', headers: buildAuthHeader(this.token), keepalive: true }).catch(() => {});
+  }
+
   stop() {
+    this.releaseSession();
     if (this.abortController) {
       this.abortController.abort();
       this.abortController = null;

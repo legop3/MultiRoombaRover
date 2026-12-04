@@ -484,6 +484,8 @@ function createCameraRuntime({ cameraConfig, logger, events, onChange, getSocket
       '20',
       '-sc_threshold',
       '0',
+      ...(cameraConfig.videoBitrateKbps > 0 ? ['-b:v', cameraConfig.videoBitrateKbps + 'k', '-maxrate', cameraConfig.videoBitrateKbps + 'k', '-bufsize', cameraConfig.videoBitrateKbps * 2 + 'k'] : []),
+      ...(cameraConfig.resolutionPercent < 100 ? ['-vf', `scale='max(2,trunc(iw*${cameraConfig.resolutionPercent}/200)*2)':-2`] : []),
       '-pix_fmt',
       'yuv420p',
       '-c:a',

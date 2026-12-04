@@ -13,6 +13,7 @@ function createMediaMtxSupervisor(deps) {
     config,
     serverPort,
     logger,
+    onLogLine,
     mediaMtxBin = process.env.MEDIAMTX_BIN || '/usr/local/bin/mediamtx',
     configPath = resolveDataPath('mediamtx.yml'),
     snapshotWriterPath = process.env.ROVER_SNAPSHOT_WRITER_BIN || '/usr/local/bin/rover-snapshot-writer.sh',
@@ -25,15 +26,19 @@ function createMediaMtxSupervisor(deps) {
 
   function forwardLines(stream, level) {
     let pending = '';
+    function forward(line) {
+      logger[level](line);
+      onLogLine?.(line);
+    }
     stream.setEncoding('utf8');
     stream.on('data', (chunk) => {
       pending += chunk;
       const lines = pending.split(/\r?\n/);
       pending = lines.pop() || '';
-      lines.filter(Boolean).forEach((line) => logger[level](line));
+      lines.filter(Boolean).forEach(forward);
     });
     stream.on('end', () => {
-      if (pending) logger[level](pending);
+      if (pending) forward(pending);
     });
   }
 

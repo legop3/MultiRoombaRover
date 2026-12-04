@@ -51,6 +51,7 @@ export default function PtzLiveVideo({
     if (!enabled || shouldUseFallback || !source?.url || !videoRef.current) return undefined;
     const video = videoRef.current;
     const stop = startWhepPlayback({
+      networkSource: PTZ_CAMERA_ID,
       url: serverUrl(source.url),
       token: source.token,
       video: videoRef.current,

@@ -3,6 +3,7 @@ const { loadConfig, registerConfigurationHandler } = require('../../configuratio
 const createRouter = require('./router');
 const mediaReaders = require('./mediaReaders');
 const history = require('./history');
+const roverManager = require('../roverManager');
 const logger = require('../../globals/logger').child('networkHealth');
 
 const TIMELINE_INTERVAL_MS = 1000;
@@ -15,8 +16,11 @@ let observationStart = Date.now();
 const watching = new Set();
 
 function record(page, kind, ts = Date.now(), source = '', reason = '') {
-  events.push({ serial: ++changeSerial, ts, kind, source, reason, tab: page.tab, user: page.user, page: page.key });
+  events.push({ serial: ++changeSerial, ts, kind, source, reason, name: page.socket?.data.nickname || page.name || '', tab: page.tab, user: page.user, page: page.key });
 
+}
+function isInterruption(event) {
+  return event.kind === 'drop' || event.kind === 'stall' || event.kind.endsWith(':drop') || event.kind.endsWith(':timeout');
 }
 function summarize(now, newMarkers) {
   events = events.filter(e => now - e.ts < WINDOW);
@@ -27,13 +31,13 @@ function summarize(now, newMarkers) {
   const high = last.mbps != null && last.mbps >= config.uploadMbps * 0.85;
   highSince = high ? highSince || now : 0;
   const recent = events.filter(e => now - e.ts <= 60_000 && e.ts >= observationStart);
-  let symptoms = recent.filter(e => ['drop', 'stall'].includes(e.kind));
+  let symptoms = recent.filter(isInterruption);
   // A same-page reconnect can confirm an ambiguous transport close minutes later.
   // Evaluate the original failure times together, without merging unrelated outages.
-  if (newMarkers.some(e => e.kind === 'drop' || e.kind === 'stall') && new Set(symptoms.map(e => e.user)).size < 2) {
-    const failures = events.filter(e => e.ts >= observationStart && ['drop', 'stall'].includes(e.kind));
+  if (newMarkers.some(isInterruption) && new Set(symptoms.map(e => e.user)).size < 2) {
+    const failures = events.filter(e => e.ts >= observationStart && isInterruption(e));
     for (const marker of newMarkers) {
-      if (!['drop', 'stall'].includes(marker.kind) || now - marker.ts <= 60_000) continue;
+      if (!isInterruption(marker) || now - marker.ts <= 60_000) continue;
       const cluster = failures.filter(e => e.ts <= marker.ts && marker.ts - e.ts <= 60_000);
       if (new Set(cluster.map(e => e.user)).size >= 2) {
         symptoms = cluster;
@@ -53,8 +57,9 @@ function summarize(now, newMarkers) {
   const priorMedia = samples.find(s => now - s.ts <= 20000 && now - s.ts >= 10000 && mediaTotal(s) != null);
   // A drop in readers while people remain online deserves a report. On its own
   // it cannot distinguish planned stream changes from a media service failure.
+  const plannedDepartures = recent.filter(e => now - e.ts <= 20000 && e.kind.endsWith(':leave')).length;
   const mediaLoss = priorMedia && currentStreams != null && last.connected >= 2
-    && last.connected >= priorMedia.connected * .8 && mediaTotal(priorMedia) - currentStreams >= 3
+    && last.connected >= priorMedia.connected * .8 && mediaTotal(priorMedia) - currentStreams - plannedDepartures >= 3
     && currentStreams <= mediaTotal(priorMedia) * .25;
   const clustered = impacted.size >= 2 || uncertainCluster || mediaLoss;
   const advisory = highSince && now - highSince >= 30_000;
@@ -74,13 +79,13 @@ function summarize(now, newMarkers) {
   // Buffered browser observations can arrive after the server detected the loss.
   for (const e of symptoms) active.start = Math.min(active.start, e.ts);
   const related = events.filter(e => e.ts >= active.start);
-  const failures = related.filter(e => ['drop', 'stall'].includes(e.kind));
+  const failures = related.filter(isInterruption);
   // Retain participant state for long incidents even as raw events age out.
   for (const e of related) {
-    if (!['drop', 'stall', 'resume', 'reconnect'].includes(e.kind)) continue;
+    if (!isInterruption(e) && !['resume', 'reconnect'].includes(e.kind) && !e.kind.endsWith(':join')) continue;
     const key = JSON.stringify([e.user, e.page, e.source]);
     const state = participants.get(key);
-    const failure = e.kind === 'drop' || e.kind === 'stall';
+    const failure = isInterruption(e);
     if (failure || state) {
       if (!state || e.ts >= state.ts) participants.set(key, { user: e.user, ts: e.ts, recovered: !failure });
     }
@@ -111,7 +116,7 @@ function summarize(now, newMarkers) {
       assessment = 'The MediaMTX control API stopped responding around the time multiple WAN users reported interruptions. Media delivery failure is suspected.';
     } else if (mediaLoss && impacted.size < 2) {
       title = 'WAN media readership fell';
-      assessment = 'Established video and audio-only readers fell from ' + mediaTotal(priorMedia) + ' to ' + currentStreams + ' while ' + last.connected + ' users remained online. Cause unconfirmed.';
+      assessment = 'Established video and audio-only readers fell from ' + mediaTotal(priorMedia) + ' to ' + currentStreams + ' while ' + last.connected + ' tabs remained online. Cause unconfirmed.';
     } else if (sameFeed) {
       title = 'Shared stream interruption';
       assessment = 'Multiple WAN viewers stalled on ' + symptoms[0].source + '. The stream or its delivery path may be responsible.';
@@ -159,7 +164,7 @@ function summarize(now, newMarkers) {
 const participants = new Map();
 
 function publicEvents(from) {
-  return events.filter(e => e.ts > from).map(({ ts, kind, source, reason, tab }) => ({ ts, kind, source, reason, tab }));
+  return events.filter(e => e.ts > from).map(({ ts, kind, source, reason, tab, name }) => ({ ts, kind, source, reason, tab, name }));
 }
 
 function configure(next) {
@@ -185,30 +190,31 @@ function configure(next) {
   let lastSerial = changeSerial;
   const instance = router = createRouter(next);
   let measurement = { mbps: null, error: null, measuredAt: null };
-  let media = { videoStreams: null, audioStreams: null };
+  let media = { videoStreams: null, audioStreams: null, ptzStreams: null };
   let previousReaders = null;
   let nextMediaPoll = 0;
   async function pollMedia() {
     nextMediaPoll = Infinity;
     try {
-      const { established, videoStreams, audioStreams } = await mediaReaders.sample();
+      const { established, videoStreams, audioStreams, ptzStreams } = await mediaReaders.sample();
       if (router !== instance) return;
-      media = { videoStreams, audioStreams };
+      media = { videoStreams, audioStreams, ptzStreams };
       if (previousReaders) {
         for (const [id, reader] of established) {
-          if (!previousReaders.has(id) && reader.page) record(reader.page, reader.audio ? 'audio:join' : 'video:join', Date.now(), reader.source);
+          if (!previousReaders.has(id) && reader.page) record(reader.page, reader.lane + ':join', Date.now(), reader.source, reader.audio ? 'Audio reader' : 'Video reader');
         }
         for (const [id, reader] of previousReaders) {
           if (established.has(id) || !reader.page) continue;
           let kind = reader.endKind || 'unknown';
-          if (!reader.page.socket && reader.page.reason === 'Page exited') kind = 'leave';
-          else if (!reader.page.socket && ['ping timeout', 'transport error'].includes(reader.page.reason)) kind = 'drop';
-          record(reader.page, (reader.audio ? 'audio:' : 'video:') + kind, Date.now(), reader.source);
+          if (!reader.endKind && !reader.page.socket && reader.page.reason === 'Page exited') kind = 'leave';
+          else if (!reader.endKind && !reader.page.socket && ['ping timeout', 'transport error'].includes(reader.page.reason)) kind = 'drop';
+          if (kind !== 'leave' && reader.closeEvidence === 'timeout') kind = 'timeout';
+          record(reader.page, reader.lane + ':' + kind, Date.now(), reader.source, reader.closeEvidence || (reader.endKind ? 'Player reported ' + reader.endKind : reader.page.socket ? 'Reader disappeared' : reader.page.reason));
         }
       }
       previousReaders = established;
     }
-    catch { previousReaders = null; media = { videoStreams: null, audioStreams: null }; }
+    catch { previousReaders = null; media = { videoStreams: null, audioStreams: null, ptzStreams: null }; }
     finally { nextMediaPoll = performance.now() + 3000; }
   }
   async function pollRouter() {
@@ -229,13 +235,21 @@ function configure(next) {
     try {
       const ts = Date.now();
       const markers = events.filter(e => e.serial > lastSerial)
-        .map(({ ts, kind, reason, source, tab }) => ({ ts, kind, reason, source, tab }));
+        .map(({ ts, kind, reason, source, tab, name }) => ({ ts, kind, reason, source, tab, name }));
       lastSerial = changeSerial;
       const onlinePages = [...pages.values()].filter(page => page.socket);
+      for (const page of onlinePages) {
+        const assigned = roverManager.getPrimaryRoverForSocket(page.socket.id);
+        if (assigned && page.rover && assigned !== page.rover) record(page, 'switch', ts, assigned, page.rover);
+        if (assigned) {
+          page.rover = assigned;
+          page.lastAssigned = ts;
+        } else if (ts - page.lastAssigned > 10000) page.rover = null;
+        page.name = page.socket.data.nickname || page.name;
+      }
       if (started >= nextMediaPoll) void pollMedia();
-      const connected = new Set([...io.sockets.sockets.values()]
-        .filter(s => s.data.userId && mediaReaders.isWanSocket(s)).map(s => s.data.userId)).size;
-      const viewers = new Set(onlinePages.filter(page => page.views.size).map(page => page.user)).size;
+      const connected = onlinePages.length;
+      const viewers = onlinePages.filter(page => page.views.size).length;
       const sample = { ts, ...measurement, ...media, connected, viewers, drops: markers.filter(e => e.kind === 'drop').length, stalls: markers.filter(e => e.kind === 'stall').length };
       samples = [...samples.filter(s => s.ts > ts - WINDOW), sample];
       summarize(ts, markers);
@@ -258,6 +272,7 @@ function attach(socket) {
   if (typeof id !== 'string' || !/^[a-zA-Z0-9-]{8,80}$/.test(id) || !socket.data.userId) return;
   const key = JSON.stringify([socket.data.userId, id]);
   const page = pages.get(key) || { key, tab: id.slice(-8), user: socket.data.userId, views: new Map(), sequence: 0 };
+  page.name = socket.data.nickname || page.name;
   socket.emit('network:enabled', true, !pages.has(key));
   const returning = page.lost && !page.socket;
   const back = returning && page.established && ['transport close', 'transport error', 'ping timeout'].includes(page.reason);
@@ -296,11 +311,11 @@ io.on('connection', socket => {
     for (const row of rows) {
       if (!row || !Number.isSafeInteger(row.seq) || row.seq <= page.sequence || !Number.isFinite(row.age)) continue;
       page.sequence = row.seq;
-      if (!['view', 'end', 'stall', 'resume', 'retry', 'offline'].includes(row.kind)) continue;
+      if (!['view', 'end', 'stall', 'resume', 'retry', 'offline', 'startFailed'].includes(row.kind)) continue;
       const ts = now - Math.max(0, Math.min(WINDOW, row.age));
       const source = typeof row.source === 'string' ? row.source.slice(0, 80) : '';
       if (row.kind === 'end') page.views.delete(source);
-      else if (source && (page.views.has(source) || page.views.size < 32)) page.views.set(source, row.kind);
+      else if (row.kind !== 'startFailed' && source && (page.views.has(source) || page.views.size < 32)) page.views.set(source, row.kind);
       record(page, row.kind, ts, source);
     }
     if (typeof ack === 'function') ack(page.sequence);

@@ -1,22 +1,19 @@
-const { MessageFlags } = require('discord.js');
 const history = require('../../networkHealth/history');
 
 // Persist the Discord cursor alongside the incident. An outage can take down
 // the bot connection too, so event-only delivery would lose the useful report.
-module.exports = function startNetworkDelivery({ client, config, discordConfig, fetchChannel, logger }) {
+module.exports = function startNetworkDelivery({ client, config, getLockdownAdminIds, logger }) {
   let stopped = false, timer;
-  const channelId = discordConfig.channels?.adminAlerts;
+
   async function deliver() {
     try {
-      if (!channelId || !client.isReady()) return;
+      if (!client.isReady()) return;
+      const recipients = [...new Set(getLockdownAdminIds())];
+      if (!recipients.length) return;
       for (const row of history.pending()) {
         if (stopped) break;
         const incident = JSON.parse(row.record);
         const previous = JSON.parse(row.delivery);
-        const channel = await fetchChannel(channelId);
-        if (!channel || stopped) break;
-        const escalation = incident.impact && (!previous?.impact || (incident.wave || 0) > (previous.wave || 0));
-        const role = escalation && !incident.ended && discordConfig.roles?.adminPing;
         const summary = [
           incident.endReason, incident.peak == null ? 'WAN reading unavailable' : 'Peak upload ' + incident.peak.toFixed(1) + ' / ' + incident.capacity + ' Mbps',
           incident.affected + ' users with observed interruptions · ' + incident.recovered + ' recovered',
@@ -27,24 +24,31 @@ module.exports = function startNetworkDelivery({ client, config, discordConfig, 
           incident.ended && 'Duration ' + Math.ceil((incident.ended - incident.start) / 1000) + 's',
         ].filter(Boolean).join('\n');
         const embed = { title: incident.title, timestamp: new Date(incident.updated).toISOString(), description: summary.slice(0, 3500), color: incident.ended ? 0x64748b : incident.impact ? 0xef4444 : 0xf59e0b };
-        if (/^https?:\/\//i.test(config.publicUrl || '')) embed.url = config.publicUrl.replace(/\/$/, '') + '/admin?section=network&incident=' + incident.id;
-        const payload = { embeds: [embed], allowedMentions: { parse: [], roles: role ? [role] : [] } };
-        let messageId = previous?.channel === channelId && previous.messageId;
-        if (messageId && !escalation) {
-          try { await channel.messages.edit(messageId, payload); }
-          catch (error) { if (error.code !== 10008) throw error; messageId = null; }
+        if (/^https?:\/\//i.test(config.publicUrl || '')) embed.url = config.publicUrl.replace(/\/$/, '') + '/network?incident=' + incident.id;
+        const payload = { embeds: [embed], allowedMentions: { parse: [] } };
+        const deliveries = previous?.recipients || {};
+        for (const id of recipients) {
+          if (stopped) return;
+          const last = deliveries[id];
+          if (last?.updated === incident.updated && last.ended === incident.ended) continue;
+          try {
+            const user = await client.users.fetch(id);
+            const dm = await user.createDM();
+            const escalation = incident.impact && (!last?.impact || incident.wave > (last.wave || 0));
+            let messageId = last?.messageId;
+            if (messageId && !escalation) {
+              try { await dm.messages.edit(messageId, payload); }
+              catch (error) { if (error.code !== 10008) throw error; messageId = null; }
+            }
+            if (!messageId || escalation) messageId = (await dm.send(payload)).id;
+            deliveries[id] = { messageId, updated: incident.updated, ended: incident.ended, impact: incident.impact, wave: incident.wave };
+            // Advance each recipient independently so a closed DM cannot cause duplicate alerts.
+            history.delivered(incident.id, { updated: 0, recipients: deliveries });
+          } catch (error) { logger.warn('Network incident DM delayed', { adminId: id, error: error.message }); }
         }
-        if (!messageId || escalation) {
-          const message = await channel.send({ ...payload, content: role ? '<@&' + role + '>' : undefined,
-            flags: role ? undefined : MessageFlags.SuppressNotifications });
-          if (messageId && escalation) {
-            // The fresh message owns subsequent recovery edits and role mentions.
-            await channel.messages.edit(messageId, { content: 'Viewer impact reported: ' + message.url, embeds: [], allowedMentions: { parse: [] } })
-              .catch(error => logger.warn('Could not update earlier network advisory', { error: error.message }));
-          }
-          messageId = message.id;
+        if (recipients.every(id => deliveries[id]?.updated === incident.updated && deliveries[id].ended === incident.ended)) {
+          history.delivered(incident.id, { updated: incident.updated, ended: incident.ended, recipients: deliveries });
         }
-        history.delivered(incident.id, { updated: incident.updated, ended: incident.ended, impact: incident.impact, wave: incident.wave, channel: channelId, messageId });
       }
     } catch (error) { logger.warn('Network incident delivery delayed', { error: error.message }); }
     finally { if (!stopped) timer = setTimeout(deliver, 15000); }

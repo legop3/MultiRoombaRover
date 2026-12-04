@@ -22,6 +22,10 @@ function report(kind, source = '') {
   pending = pending.slice(-64);
   schedule();
 }
+export function reportPlaybackFailure(source) {
+  if (source) report('startFailed', String(source));
+}
+
 function schedule() {
   if (timer || sending || !client?.connected || !pending.length) return;
   timer = setTimeout(() => {
