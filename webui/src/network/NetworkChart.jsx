@@ -163,7 +163,7 @@ function Timeline({ width, height, samples: history, events, capacity, status, i
       {i === 0 && !short && <text y={head-2} fontSize={compact ? 14 : 18} fill="#b6c7da">/ {capacity} Mbps</text>}
     </g>)}
     <g clipPath={`url(#${clip})`}>
-      {/* Upload fill stays behind row backgrounds; only the line draws over rows. */}
+      {/* Upload fill rendered first so it stays underneath everything. */}
       {path.map((p,i) => <path key={i} d={p.area} fill={BLUE} opacity=".23"/>)}
       {/* Row backgrounds render underneath everything else so existing timeline appearance is preserved. */}
       {bands.map(band => <g key={band.label}>
@@ -180,7 +180,6 @@ function Timeline({ width, height, samples: history, events, capacity, status, i
         <title>Upload warning at 85% capacity</title>
       </path>
       <text x={(left+right)/2} y={y(capacity*.85)-4} textAnchor="middle" fontSize={compact ? 14 : 18} fill="#deb45c">85%</text>
-      {path.map((p,i) => <path key={i} d={p.line} stroke={BLUE} strokeWidth="4" strokeLinejoin="round" fill="none"/>)}
       {attendance.map(({ts,count,before}) => {
         if (count == null) return null;
         const px = x(ts), label = before == null ? count + ' online' : before + ' → ' + count;
@@ -231,6 +230,8 @@ function Timeline({ width, height, samples: history, events, capacity, status, i
       textAnchor="start" fontSize={labelFont} fontWeight="700" fill={band.color} stroke="#080808" strokeWidth="3" paintOrder="stroke">{band.label}</text>)}
     {times.filter(t => x(t) - textWidth(minute.format(t),timeFont)/2 >= inset && x(t) + textWidth(minute.format(t),timeFont)/2 < right-liveTimeWidth-8).map(t => <text key={t} x={x(t)} y={bottom+22} textAnchor="middle" fill="#aab3bd" fontSize={compact ? 15 : 19}>{minute.format(t)}</text>)}
     <text x={right} y={bottom+22} textAnchor="end" fill="#ddd" fontSize={compact ? 15 : 19}>{clock.format(end)}</text>
+    {/* Upload line rendered last so it draws overtop of everything. */}
+    <g clipPath={`url(#${clip})`}>{path.map((p,i) => <path key={i} d={p.line} stroke={BLUE} strokeWidth="4" strokeLinejoin="round" fill="none"/>)}</g>
   </svg>;
 }
 
