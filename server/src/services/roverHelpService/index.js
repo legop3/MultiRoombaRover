@@ -15,6 +15,7 @@ const hornNotifier = createHelpHornNotifier({
 });
 
 roverManager.managerEvents.on('state', ({ roverId, state, record }) => {
+  if (typeof state.help?.needed !== 'boolean' || typeof state.help.reason !== 'string') return;
   const { needed, reason } = state.help;
   if (!roverManager.setNeedsHelp(roverId, needed)) return;
   if (needed) {
