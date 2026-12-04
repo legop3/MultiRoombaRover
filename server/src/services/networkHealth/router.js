@@ -1,13 +1,29 @@
 const snmp = require('net-snmp');
 
+const interfaceTable = '1.3.6.1.2.1.31.1.1.1';
+const transmitCounters = interfaceTable + '.10';
+
+function openSession({ host, community, port }) {
+  return snmp.createSession(host, community, { version: snmp.Version2c, port, retries: 0, timeout: 2000 });
+}
+
+function readColumn(session, oid) {
+  return new Promise((resolve, reject) => {
+    const rows = new Map();
+    session.subtree(oid, 16, batch => {
+      for (const row of batch) {
+        if (!snmp.isVarbindError(row)) rows.set(Number(row.oid.slice(oid.length + 1)), row);
+      }
+      return rows.size >= 1024;
+    }, error => error ? reject(error) : resolve(rows));
+  });
+}
+
 // Counter discontinuity and agent uptime protect the delta across interface and router resets.
 module.exports = function createRouter(config) {
   let previous;
-  const session = config.host && config.community && snmp.createSession(config.host, config.community, {
-    version: snmp.Version2c, port: config.port, retries: 0, timeout: 2000,
-  });
-  const base = '1.3.6.1.2.1.31.1.1.1';
-  const oids = [base + '.10.' + config.interfaceIndex, '1.3.6.1.2.1.1.3.0', base + '.19.' + config.interfaceIndex];
+  const session = config.host && config.community && openSession(config);
+  const oids = [transmitCounters + '.' + config.interfaceIndex, '1.3.6.1.2.1.1.3.0', interfaceTable + '.19.' + config.interfaceIndex];
   return {
     close() { if (session) session.close(); },
     async sample() {
@@ -29,4 +45,35 @@ module.exports = function createRouter(config) {
       }
     },
   };
+};
+
+module.exports.discoverInterfaces = async function discoverInterfaces(config) {
+  const session = openSession(config);
+  const target = config.host + ':' + config.port;
+  let replied = false;
+  // Bound the entire walk even when a slow agent keeps replying to individual requests.
+  let expired = false;
+  const deadline = setTimeout(() => { expired = true; session.close(); }, 10000);
+  try {
+    const names = await readColumn(session, interfaceTable + '.1');
+    replied = true;
+    const counters = await readColumn(session, transmitCounters);
+    const interfaces = [];
+    for (const [index, row] of counters) {
+      if (row.type !== snmp.ObjectType.Counter64) continue;
+      const name = names.get(index)?.value?.toString() || 'Interface ' + index;
+      interfaces.push({ index, name });
+    }
+    return { target, interfaces };
+  } catch (error) {
+    if (expired) throw new Error('Interface discovery at ' + target + ' exceeded 10 seconds.');
+    if (error instanceof snmp.RequestTimedOutError) {
+      throw new Error(replied ? 'Router replied, but reading upload counters timed out at ' + target
+        : 'No SNMP reply from ' + target + '. Check the community, allowed source IP, and UDP firewall rule.');
+    }
+    throw new Error('SNMP discovery at ' + target + ' failed: ' + error.message);
+  } finally {
+    clearTimeout(deadline);
+    if (!expired) session.close();
+  }
 };

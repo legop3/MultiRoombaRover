@@ -16,6 +16,7 @@ import { useSettingsNamespace } from '../settings/index.js';
 import { DEFAULT_PAGE_THEME_KEY, usePageThemeClass } from '../themes/index.js';
 import { confirmAdminPassword, getAdminSnapshot } from './api.js';
 import AdministratorAccounts from './components/AdministratorAccounts.jsx';
+import NetworkRouterSettings from './components/NetworkRouterSettings.jsx';
 import NetworkHealth from './components/NetworkHealth.jsx';
 import AdminOverview from './components/AdminOverview.jsx';
 import BackupRestorePanel from './components/BackupRestorePanel.jsx';
@@ -126,7 +127,11 @@ export default function AdminApp() {
   if (!isAdmin) {
     content = <div className="mx-auto w-full max-w-md"><AuthPanel /></div>;
   } else if (activeSection === 'network') {
-    content = <NetworkHealth socket={socket} />;
+    content = <div className="space-y-1">
+      <NetworkHealth socket={socket} />
+      {isLockdown && snapshot && <NetworkRouterSettings key={snapshot.configuration.revision}
+        configuration={snapshot.configuration} socket={socket} runSensitive={runSensitive} onSnapshot={setSnapshot} />}
+    </div>;
   } else if (activeSection === 'fleet') {
     content = <AdminPanelContent />;
 
