@@ -15,15 +15,18 @@ module.exports = function startNetworkDelivery({ client, config, discordConfig, 
         const previous = JSON.parse(row.delivery);
         const channel = await fetchChannel(channelId);
         if (!channel || stopped) break;
-        const escalation = incident.impact && !previous?.impact;
+        const escalation = incident.impact && (!previous?.impact || (incident.wave || 0) > (previous.wave || 0));
         const role = escalation && !incident.ended && discordConfig.roles?.adminPing;
         const summary = [
           incident.endReason, incident.peak == null ? 'WAN reading unavailable' : 'Peak upload ' + incident.peak.toFixed(1) + ' / ' + incident.capacity + ' Mbps',
-          incident.affected + ' affected · ' + incident.recovered + ' recovered',
+          incident.affected + ' users with observed interruptions · ' + incident.recovered + ' recovered',
+          incident.assessment,
+          incident.clusterAt && 'Impact observed <t:' + Math.floor(incident.clusterAt / 1000) + ':T>',
+          incident.unconfirmed && incident.unconfirmed + ' WAN users with unconfirmed transport closures',
           incident.sources.join(', '),
           incident.ended && 'Duration ' + Math.ceil((incident.ended - incident.start) / 1000) + 's',
         ].filter(Boolean).join('\n');
-        const embed = { title: incident.title, description: summary.slice(0, 3500), color: incident.ended ? 0x64748b : incident.impact ? 0xef4444 : 0xf59e0b };
+        const embed = { title: incident.title, timestamp: new Date(incident.updated).toISOString(), description: summary.slice(0, 3500), color: incident.ended ? 0x64748b : incident.impact ? 0xef4444 : 0xf59e0b };
         if (/^https?:\/\//i.test(config.publicUrl || '')) embed.url = config.publicUrl.replace(/\/$/, '') + '/admin?section=network&incident=' + incident.id;
         const payload = { embeds: [embed], allowedMentions: { parse: [], roles: role ? [role] : [] } };
         let messageId = previous?.channel === channelId && previous.messageId;
@@ -41,7 +44,7 @@ module.exports = function startNetworkDelivery({ client, config, discordConfig, 
           }
           messageId = message.id;
         }
-        history.delivered(incident.id, { updated: incident.updated, ended: incident.ended, impact: incident.impact, channel: channelId, messageId });
+        history.delivered(incident.id, { updated: incident.updated, ended: incident.ended, impact: incident.impact, wave: incident.wave, channel: channelId, messageId });
       }
     } catch (error) { logger.warn('Network incident delivery delayed', { error: error.message }); }
     finally { if (!stopped) timer = setTimeout(deliver, 15000); }

@@ -14,10 +14,10 @@ export default function NetworkPage() {
   const lockdown = useSessionSelector(state => state.session?.mode === 'lockdown');
   const allowed = useSessionSelector(state => state.session?.bandwidthSavings?.canUseExternalSpectatorAccess !== false);
   const theme = usePageThemeClass(DEFAULT_PAGE_THEME_KEY);
-  return <main className={theme + ' min-h-screen p-1 text-slate-100'}>
+  return <main className={theme + ' min-h-screen text-slate-100'}>
     {lockdown ? <p>Spectating is disabled during lockdown.</p>
       : !allowed ? <p>Spectator access is restricted on this server.</p>
-      : ready ? <NetworkHealth socket={socket} spectator />
+      : ready ? <NetworkHealth socket={socket} />
       : <p>Connecting to spectator mode…</p>}
   </main>;
 }

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "predev": "node scripts/prepareMediaMtx.js",
-    "dev": "VITE_ROVERD_URL=https://rover.otter.land vite",
+    "dev": "VITE_ROVERD_URL=https://rovertest.otter.land vite",
     "prebuild": "node scripts/prepareMediaMtx.js",
     "build": "vite build",
     "lint": "eslint .",
@@ -30,7 +30,6 @@
     "react-player": "^3.4.0",
     "react-router-dom": "^7.9.6",
     "three": "^0.184.0",
-    "uplot": "^1.6.32",
     "web-haptics": "latest"
   },
   "devDependencies": {

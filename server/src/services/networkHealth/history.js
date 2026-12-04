@@ -15,11 +15,11 @@ function save(record) {
   db.prepare('DELETE FROM incidents WHERE id < (SELECT id FROM incidents ORDER BY id DESC LIMIT 1 OFFSET 49)').run();
 }
 function recent() {
-  return open().prepare('SELECT record FROM incidents ORDER BY id DESC LIMIT 50').all().map(row => JSON.parse(row.record));
+  return open().prepare("SELECT record FROM incidents WHERE json_extract(record, '$.scope')='wan' ORDER BY id DESC LIMIT 50").all().map(row => JSON.parse(row.record));
 }
 function pending() {
   if (!db) return [];
-  return db.prepare("SELECT record,delivery FROM incidents WHERE delivery IS NULL OR json_extract(record,'$.updated') != json_extract(delivery,'$.updated') OR (json_extract(record,'$.ended') IS NOT NULL AND json_extract(delivery,'$.ended') IS NULL) ORDER BY id").all();
+  return db.prepare("SELECT record,delivery FROM incidents WHERE json_extract(record,'$.scope')='wan' AND (delivery IS NULL OR json_extract(record,'$.updated') != json_extract(delivery,'$.updated') OR (json_extract(record,'$.ended') IS NOT NULL AND json_extract(delivery,'$.ended') IS NULL)) ORDER BY id").all();
 }
 function delivered(id, value) {
   db.prepare('UPDATE incidents SET delivery=? WHERE id=?').run(JSON.stringify(value), id);

@@ -1,6 +1,7 @@
 // video Sessions
 // Purpose: Defines the video Sessions module and the helpers/state used by this service unit.
 // Scope: Keeps runtime behavior unchanged while isolating responsibilities into a clear module boundary.
+const mediaReaders = require('../networkHealth/mediaReaders');
 const { v4: uuidv4 } = require('uuid');
 const io = require('../../globals/io');
 
@@ -33,6 +34,7 @@ function getSession(sessionId) {
 function revokeSession(sessionId) {
   const info = sessions.get(sessionId);
   if (!info) return;
+  mediaReaders.release(info);
   sessions.delete(sessionId);
   const bucket = socketSessions.get(info.socketId);
   if (bucket) {
@@ -47,7 +49,7 @@ function revokeBySocket(socketId) {
   const bucket = socketSessions.get(socketId);
   if (!bucket) return;
   for (const sessionId of bucket) {
-    sessions.delete(sessionId);
+    revokeSession(sessionId);
   }
   socketSessions.delete(socketId);
 }

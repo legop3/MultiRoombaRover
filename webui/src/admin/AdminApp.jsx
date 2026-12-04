@@ -162,7 +162,7 @@ export default function AdminApp() {
     <div className={`${pageBackgroundClass} min-h-screen text-slate-100`}>
       <SocketConnectionPill />
       <PasswordConfirmationDialog open={confirmationOpen} busy={confirmationBusy} error={confirmationError} onCancel={cancelPasswordConfirmation} onConfirm={submitPasswordConfirmation} />
-      <main className="mx-auto min-h-screen w-full max-w-[100rem] p-1">
+      <main className={`mx-auto min-h-screen w-full p-1 ${activeSection === 'network' ? '' : 'max-w-[100rem]'}`}>
         <CardFrame title="MultiRover administration" meta={connected ? role : 'offline'} bodyClassName="p-0.5 text-xs text-slate-400">
           <p>{snapshot ? `Active configuration revision ${snapshot.configuration.revision}. The running application has applied revision ${snapshot.appliedRevision}.` : 'Central server administration and configuration.'}</p>
         </CardFrame>

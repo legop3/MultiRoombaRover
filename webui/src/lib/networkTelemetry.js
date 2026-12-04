@@ -35,6 +35,9 @@ function schedule() {
 }
 export function bindNetworkTelemetry(socket) {
   client = socket;
+  // pagehide covers navigation and reload as well as closing a tab. Delivery is best effort.
+  window.addEventListener('pagehide', () => { if (enabled && client.connected) client.volatile.emit('network:pageExit'); });
+  window.addEventListener('pageshow', () => { if (enabled && client.connected) client.volatile.emit('network:pageReturn'); });
   socket.on('network:enabled', (value, fresh) => {
     enabled = value === true;
     if (!enabled) pending = [];

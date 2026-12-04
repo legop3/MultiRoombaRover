@@ -44,6 +44,7 @@ registerVideoAuthRoute({
   logAdminEvent,
   extractStreamInfoFromBody,
   canAccessStream,
+  trackNetworkReader: require('../networkHealth/mediaReaders').track,
   trackRoomAudioSession: roomAudioService.trackMediaSession,
   trackMicSession: (token, id) => require('../roverSpeakerService/sources/mic').trackMicSession(token, id),
 });
