@@ -4,10 +4,11 @@ const createRouter = require('./router');
 const history = require('./history');
 const logger = require('../../globals/logger').child('networkHealth');
 
-const POLL_INTERVAL_MS = 1000;
+const TIMELINE_INTERVAL_MS = 1000;
+const ROUTER_INTERVAL_MS = 3000;
 const WINDOW = 30 * 60_000;
 const pages = new Map();
-let events = [], samples = [], active, config, router, timer, highSince, quietSince;
+let events = [], samples = [], active, config, router, timer, routerTimer, highSince, quietSince;
 let lastIncident, changeSerial = 0;
 let observationStart = Date.now();
 const watching = new Set();
@@ -106,6 +107,7 @@ function publicEvents(from) {
 
 function configure(next) {
   clearTimeout(timer);
+  clearTimeout(routerTimer);
   router?.close();
   if (active) history.save({ ...active, updated: Date.now(), ended: Date.now(), endReason: 'Monitoring reconfigured' });
   active = null;
@@ -124,11 +126,23 @@ function configure(next) {
   lastIncident = history.recent()[0];
   let lastSerial = changeSerial;
   const instance = router = createRouter(next);
-  async function tick() {
+  let measurement = { mbps: null, error: null, measuredAt: null };
+  async function pollRouter() {
+    try {
+      const result = await instance.sample();
+      measurement = { ...result, measuredAt: Date.now() };
+    } catch (error) {
+      measurement = { mbps: null, error: error.message, measuredAt: Date.now() };
+    } finally {
+      // Wait from the reply so the next request lands after Net-SNMP's counter cache expires.
+      if (router === instance) routerTimer = setTimeout(pollRouter, ROUTER_INTERVAL_MS);
+    }
+  }
+  pollRouter();
+
+  function tick() {
     const started = performance.now();
     try {
-      const measurement = await instance.sample();
-      if (instance !== router) return;
       const ts = Date.now();
       const markers = events.filter(e => e.serial > lastSerial).slice(-500)
         .map(({ ts, kind, reason, source, tab }) => ({ ts, kind, reason, source, tab }));
@@ -144,8 +158,7 @@ function configure(next) {
       }
     } catch (error) { logger.warn('Network monitor sample failed', { error: error.message }); }
     finally {
-      // Include the request time in the cadence and wait for slow requests to finish.
-      if (router === instance) timer = setTimeout(tick, Math.max(0, POLL_INTERVAL_MS - (performance.now() - started)));
+      if (router === instance) timer = setTimeout(tick, Math.max(0, TIMELINE_INTERVAL_MS - (performance.now() - started)));
     }
   }
   tick();

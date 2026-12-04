@@ -41,7 +41,7 @@ export default function NetworkHealth({ socket, spectator = false }) {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <strong className="text-lg">{rate(last?.mbps)} / {data.capacity} Mbps</strong>
         <span>{last?.mbps != null ? Math.round(last.mbps / data.capacity * 100) + '% used · ' : ''}{last?.connected ?? '—'} connected · {last?.viewers ?? '—'} live viewers</span>
-        <span className="text-slate-400">{last && time(last.ts)}</span>
+        <span className="text-slate-400">{last?.measuredAt != null ? 'WAN sampled ' + time(last.measuredAt) : last?.measuredAt === undefined && last ? time(last.ts) : ''}</span>
       </div>
       {last?.error && <p className="text-amber-300">{last.error}</p>}
       {data.incidents[0] && !data.incidents[0].ended && <strong>{data.incidents[0].title}</strong>}
