@@ -8,7 +8,7 @@ function Timeline({ samples, capacity, events }) {
   if (!samples.length) return <p>Waiting for the first measurement…</p>;
   const max = Math.max(capacity, ...samples.map(s => s.mbps || 0));
   const start = samples[0].ts;
-  const span = Math.max(5000, samples.at(-1).ts - start);
+  const span = Math.max(1000, samples.at(-1).ts - start);
   const x = s => 5 + (s.ts - start) / span * 990;
   const y = value => 85 - value / max * 78;
   let path = '';
@@ -33,7 +33,7 @@ export default function NetworkHealth({ socket }) {
     function watch() { setOnline(socket.connected); if (socket.connected) socket.emit('network:watch'); }
     function offline() { setOnline(false); }
     function update({ sample, events, incident }) {
-      setData(prev => prev && ({ ...prev, samples: [...prev.samples.slice(-359), sample],
+      setData(prev => prev && ({ ...prev, samples: [...prev.samples.filter(s => s.ts > sample.ts - 30 * 60_000), sample],
         events: [...prev.events, ...events].slice(-500),
         incidents: incident ? [incident, ...prev.incidents.filter(i => i.id !== incident.id)].slice(0, 50) : prev.incidents }));
     }

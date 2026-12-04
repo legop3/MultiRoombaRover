@@ -5,6 +5,7 @@ const createRouter = require('./router');
 const history = require('./history');
 const logger = require('../../globals/logger').child('networkHealth');
 
+const POLL_INTERVAL_MS = 1000;
 const WINDOW = 30 * 60_000;
 const pages = new Map();
 let events = [], samples = [], active, config, router, timer, highSince, quietSince;
@@ -86,7 +87,7 @@ function summarize(now, newMarkers) {
   if (changed || active.ended || now - active.updated >= 60_000) {
     active.updated = now;
     active.saved = true;
-    active.timeline = samples.filter(s => s.ts >= active.start - 60_000).slice(-360);
+    active.timeline = samples.filter(s => s.ts >= active.start - 60_000);
     active.events = publicEvents(active.start - 60_000);
     history.save(active);
     lastIncident = active;
@@ -126,6 +127,7 @@ function configure(next) {
   let lastSerial = changeSerial;
   const instance = router = createRouter(next);
   async function tick() {
+    const started = performance.now();
     try {
       const measurement = await instance.sample();
       if (instance !== router) return;
@@ -135,14 +137,17 @@ function configure(next) {
       lastSerial = changeSerial;
       const viewers = new Set([...pages.values()].filter(p => p.socket && p.views.size).map(p => p.user)).size;
       const sample = { ts, ...measurement, viewers, drops: markers.filter(e => e.kind === 'drop').length, stalls: markers.filter(e => e.kind === 'stall').length };
-      samples = [...samples.slice(-359), sample];
+      samples = [...samples.filter(s => s.ts > ts - WINDOW), sample];
       summarize(ts, markers);
       for (const socket of watching) {
         if (!admin(socket)) { watching.delete(socket); continue; }
         socket.emit('network:update', { sample, events: markers, incident: (active || lastIncident)?.updated >= ts ? (active || lastIncident) : null });
       }
     } catch (error) { logger.warn('Network monitor sample failed', { error: error.message }); }
-    finally { if (router === instance) timer = setTimeout(tick, 5000); }
+    finally {
+      // Include the request time in the cadence and wait for slow requests to finish.
+      if (router === instance) timer = setTimeout(tick, Math.max(0, POLL_INTERVAL_MS - (performance.now() - started)));
+    }
   }
   tick();
 }
