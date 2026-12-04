@@ -128,6 +128,10 @@ function summarize(now, newMarkers) {
       assessment = 'Cause undetermined. ' + (uncertainCluster ? 'Several WAN transports closed together; browser exit was unconfirmed.' : 'Several WAN users reported interruptions.');
     }
     assessment += before == null ? ' No recent WAN reading before onset.' : ' Pre-impact upload: ' + before.toFixed(1) + ' / ' + config.uploadMbps + ' Mbps.';
+    if (active.firstImpactAt == null || onset < active.firstImpactAt) {
+      active.firstImpactAt = onset;
+      active.firstImpactMbps = before;
+    }
     if (newWave) active.clusterAt = onset;
     active.unconfirmed = Math.max(active.unconfirmed || 0, new Set(abrupt.map(e => e.user)).size);
   }

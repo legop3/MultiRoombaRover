@@ -52,8 +52,11 @@ export default function NetworkHealth({ socket, minutes = 30, onAlert }) {
   if (!data?.enabled) return <section className="h-dvh bg-black p-3 text-neutral-200">
     <h1 className="text-lg font-semibold">Network health</h1><p>{status}</p>
   </section>;
+  if (selected && !incident) return <section className="h-dvh bg-black p-3 text-neutral-200">
+    <p>This incident is no longer in the saved network history.</p>
+  </section>;
   return <section className="relative isolate h-dvh w-full bg-black font-sans text-neutral-100 tabular-nums">
-    <NetworkChart minutes={minutes} samples={incident?.timeline || data.samples} capacity={incident?.capacity || data.capacity}
-      events={markers} incidents={data.incidents} status={incident?.title || last?.error || status} />
+    <NetworkChart incident={incident} minutes={minutes} samples={incident?.timeline || data.samples} capacity={incident?.capacity || data.capacity}
+      events={markers} incidents={incident ? [incident] : data.incidents} status={incident?.title || last?.error || status} />
   </section>;
 }
