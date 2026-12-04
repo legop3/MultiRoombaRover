@@ -16,6 +16,8 @@ import { useSettingsNamespace } from '../settings/index.js';
 import { DEFAULT_PAGE_THEME_KEY, usePageThemeClass } from '../themes/index.js';
 import { confirmAdminPassword, getAdminSnapshot } from './api.js';
 import AdministratorAccounts from './components/AdministratorAccounts.jsx';
+import NetworkRouterSettings from './components/NetworkRouterSettings.jsx';
+import NetworkHealth from '../network/NetworkHealth.jsx';
 import AdminOverview from './components/AdminOverview.jsx';
 import BackupRestorePanel from './components/BackupRestorePanel.jsx';
 import ConfigurationEditor from './components/ConfigurationEditor.jsx';
@@ -25,6 +27,7 @@ import './styles.css';
 
 const TOP_LEVEL_SECTIONS = [
   { key: 'overview', label: 'Overview' },
+  { key: 'network', label: 'Network health' },
   { key: 'fleet', label: 'Fleet operations' },
   { key: 'users', label: 'Users and administrators', lockdownOnly: true },
   { key: 'configuration', label: 'Configuration', lockdownOnly: true },
@@ -123,6 +126,12 @@ export default function AdminApp() {
   let content;
   if (!isAdmin) {
     content = <div className="mx-auto w-full max-w-md"><AuthPanel /></div>;
+  } else if (activeSection === 'network') {
+    content = <div className="space-y-1">
+      <NetworkHealth socket={socket} />
+      {isLockdown && snapshot && <NetworkRouterSettings key={snapshot.configuration.revision}
+        configuration={snapshot.configuration} socket={socket} runSensitive={runSensitive} onSnapshot={setSnapshot} />}
+    </div>;
   } else if (activeSection === 'fleet') {
     content = <AdminPanelContent />;
 
@@ -153,7 +162,7 @@ export default function AdminApp() {
     <div className={`${pageBackgroundClass} min-h-screen text-slate-100`}>
       <SocketConnectionPill />
       <PasswordConfirmationDialog open={confirmationOpen} busy={confirmationBusy} error={confirmationError} onCancel={cancelPasswordConfirmation} onConfirm={submitPasswordConfirmation} />
-      <main className="mx-auto min-h-screen w-full max-w-[100rem] p-1">
+      <main className={`mx-auto min-h-screen w-full p-1 ${activeSection === 'network' ? '' : 'max-w-[100rem]'}`}>
         <CardFrame title="MultiRover administration" meta={connected ? role : 'offline'} bodyClassName="p-0.5 text-xs text-slate-400">
           <p>{snapshot ? `Active configuration revision ${snapshot.configuration.revision}. The running application has applied revision ${snapshot.appliedRevision}.` : 'Central server administration and configuration.'}</p>
         </CardFrame>

@@ -3,6 +3,7 @@
 // Scope: Owns browser-side WHEP playback/retry only; server authorization and snapshot fallback policy stay outside.
 import { useEffect, useRef, useState } from 'react';
 import { useVideoRequests } from '../../hooks/useVideoRequests.js';
+import { observeVideo } from '../../lib/networkTelemetry.js';
 import { startWhepPlayback } from '../../lib/whepPlayback.js';
 import useWhepRestart from '../../hooks/useWhepRestart.js';
 import useServerUrl from '../../hooks/useServerUrl.js';
@@ -18,6 +19,7 @@ function isAuthorizationError(error) {
 
 export default function PtzLiveVideo({
   enabled = true,
+  monitorViewing = true,
   startMuted = true,
   className = 'relative h-full w-full bg-black',
   videoClassName = 'h-full w-full object-contain',
@@ -36,6 +38,9 @@ export default function PtzLiveVideo({
   );
   const source = sources[PTZ_CAMERA_ID] || null;
   const shouldUseFallback = Boolean(source?.error && isAuthorizationError(source.error));
+  const monitorVideo = monitorViewing && enabled && !shouldUseFallback && Boolean(source?.url);
+  useEffect(() => monitorVideo ? observeVideo(videoRef.current, PTZ_CAMERA_ID) : undefined, [monitorVideo]);
+
 
   useEffect(() => {
     // An authorization denial switches to snapshots and cancels any queued retry.

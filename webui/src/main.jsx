@@ -30,6 +30,7 @@ import AppErrorBoundary from './components/AppErrorBoundary.jsx'
 // Loading each only on its own route keeps charting and JSON Schema tooling out
 // of ordinary rover-control sessions without changing either application's
 // internal ownership.
+const NetworkPage = lazy(() => import('./network/NetworkPage.jsx'))
 const AdminApp = lazy(() => import('./admin/AdminApp.jsx'))
 const SetupApp = lazy(() => import('./admin/SetupApp.jsx'))
 
@@ -55,6 +56,7 @@ const router = createBrowserRouter([{
             without duplicating the driver shell or changing canonical mobile layouts. */}
         <Route path="/old" element={<DriverPageRoot oldDesktop />} />
         <Route path="/spectate" element={<SpectatorApp />} />
+        <Route path="/network" element={lazyRoute(<NetworkPage />, 'network health')} />
         <Route path="/mini" element={<MiniSummaryApp />} />
         <Route path="/display" element={<ServerDisplayApp />} />
         <Route path="/mic" element={<MicApp />} />

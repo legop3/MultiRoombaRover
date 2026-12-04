@@ -2,6 +2,8 @@
 // Purpose: Implements browser playback utilities for WHEP/WebRTC media streams. Scope: Manages stream attach/detach, lifecycle cleanup, and error handling hooks.
 /* global Buffer */
 
+import { setVideoPeer } from './networkTelemetry.js';
+
 const RTC_CONFIG = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
@@ -76,6 +78,7 @@ export class WhepPlayer {
     this.abortController = new AbortController();
     const pc = new RTCPeerConnection(RTC_CONFIG);
     this.pc = pc;
+    setVideoPeer(this.video, pc);
     const stream = new MediaStream();
     pc.ontrack = (event) => {
       event.streams[0]?.getTracks().forEach((mediaTrack) => stream.addTrack(mediaTrack));

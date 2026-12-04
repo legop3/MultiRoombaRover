@@ -137,7 +137,7 @@ test('service definitions determine document order and write-only secret handlin
   */
   assert.deepEqual(Object.keys(defaultConfig), definitions.map(({ key }) => key));
   assert.deepEqual(Object.keys(rootSchema.properties), Object.keys(defaultConfig));
-  assert.deepEqual(secretPaths, ['homeAssistant.token', 'ptzCamera.password', 'discord.token']);
+  assert.deepEqual(secretPaths, ['networkHealth.community', 'homeAssistant.token', 'ptzCamera.password', 'discord.token']);
   assert.equal(rootSchema.properties.homeAssistant.properties.token.writeOnly, true);
   assert.equal(rootSchema.properties.ptzCamera.properties.password.writeOnly, true);
   assert.equal(rootSchema.properties.discord.properties.token.writeOnly, true);
@@ -170,6 +170,7 @@ test('service definitions generate public feature paths without a separate regis
   assert.deepEqual(featureDefinitions, [
     { key: 'interInstance', path: ['interInstance', 'enabled'] },
     { key: 'barcodeGames', path: ['barcodeGames', 'enabled'] },
+    { key: 'networkHealth', path: ['networkHealth', 'enabled'] },
     { key: 'homeAssistant', path: ['homeAssistant', 'enabled'] },
     { key: 'neato', path: ['homeAssistant', 'neato', 'enabled'] },
     { key: 'lift', path: ['homeAssistant', 'lift', 'enabled'] },

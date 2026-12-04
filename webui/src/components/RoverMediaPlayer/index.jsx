@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { observeVideo } from '../../lib/networkTelemetry.js';
 import { startWhepPlayback } from '../../lib/whepPlayback.js';
 import useWhepRestart from '../../hooks/useWhepRestart.js';
 import useServerUrl from '../../hooks/useServerUrl.js';
@@ -125,6 +126,7 @@ export default function RoverMediaPlayer({
   audioSessionInfo = null,
   videoMode = null,
   snapshotFeed = null,
+  monitorViewing = true,
   label,
   forceMute = false,
   sensors,
@@ -229,6 +231,10 @@ export default function RoverMediaPlayer({
   const [muted, setMuted] = useState(true);
   const hasDedicatedAudio = Boolean(resolvedAudioSessionInfo?.url);
   const usingSnapshot = videoMode === 'snapshot' || (!videoMode && !resolvedSessionInfo?.url);
+  const monitorVideo = monitorViewing && isVideoVisible && !usingSnapshot && Boolean(resolvedSessionInfo?.url);
+  useEffect(() => monitorVideo && effectiveRoverId
+    ? observeVideo(videoRef.current, String(effectiveRoverId)) : undefined, [monitorVideo, effectiveRoverId]);
+
   const { value: audioSettings } = useSettingsNamespace('audio', AUDIO_SETTINGS_DEFAULTS);
   const { value: videoSettings } = useSettingsNamespace('video', VIDEO_SETTINGS_DEFAULTS);
   const videoFilter = normalizeVideoFilter(videoSettings?.colorFilter);

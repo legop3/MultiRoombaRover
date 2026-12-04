@@ -25,6 +25,7 @@ function createIntegrations(deps) {
 
   function register() {
     let stopped = false;
+    const stopNetworkDelivery = require("./networkHealth")(deps);
     client.on('typingStart', (typing) => {
       chat.handleDiscordTypingStart(typing).catch((err) => logger.warn('Error handling Discord typing', err.message));
     });
@@ -57,6 +58,7 @@ function createIntegrations(deps) {
     return {
       stop() {
         stopped = true;
+        stopNetworkDelivery();
         unsubscribe.forEach((remove) => remove());
       },
       handleBridgeInbound: chat.handleBridgeInbound,

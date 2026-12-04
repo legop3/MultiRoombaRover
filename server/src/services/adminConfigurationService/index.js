@@ -99,6 +99,20 @@ function buildAdminSnapshot() {
 io.on('connection', (socket) => {
   ackHandler(socket, 'adminConfig:get', requireLockdownAdministrator, () => buildAdminSnapshot());
 
+  ackHandler(socket, 'adminConfig:testNetworkConnection', requireLockdownAdministrator, async ({ host, port, community }) => {
+    if (typeof host !== 'string' || !host.trim() || host.length > 253 || !Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new Error('Enter a router address and a valid UDP port.');
+    }
+    host = host.trim();
+    const saved = database.getActiveConfigurationRecord().config.networkHealth;
+    // A write-only community may be reused only against its saved destination.
+    if (community === undefined && host === saved.host.trim() && port === saved.port) community = saved.community;
+    if (typeof community !== 'string' || !community || community.length > 255) {
+      throw new Error('Enter the read-only community for this router using Replace.');
+    }
+    return require('../networkHealth/router').discoverInterfaces({ host, port, community });
+  });
+
   ackHandler(socket, 'adminConfig:confirmPassword', requireLockdownAdministrator, async ({ password }) => {
     const admin = database.findAdministratorForAuthentication(socket?.data?.user?.username);
     if (!admin || !(await bcrypt.compare(String(password || ''), admin.passwordHash))) {

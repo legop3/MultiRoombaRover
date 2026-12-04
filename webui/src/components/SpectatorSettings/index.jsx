@@ -2,6 +2,7 @@
 // Purpose: Provides a shared gear menu for page-defined spectator options.
 // Scope: Pages supply their options and own preference persistence.
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { FaCog } from 'react-icons/fa';
 import CardFrame from '../CardFrame/index.jsx';
 
@@ -53,6 +54,7 @@ export default function SpectatorSettings({ options, preferences, onToggle }) {
           clipOverflow={false}
         >
           <div id="spectator-view-controls" className="space-y-0.5">
+            <Link className="button-dark block" to="/network">Network health</Link>
             {options.map((option) => (
               <label
                 key={option.key}
