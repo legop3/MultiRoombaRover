@@ -316,7 +316,6 @@ function createSensorPipeline(deps) {
         passiveUndockedSince: null,
         active: false,
         reason: null,
-        startedAt: null,
         timer: null,
       });
     }
@@ -326,19 +325,12 @@ function createSensorPipeline(deps) {
   function stopDockGuard(roverId) {
     const state = dockGuardStates.get(roverId);
     if (!state) return;
-    const wasActive = state.active;
     if (state.timer) clearInterval(state.timer);
     state.active = false;
     state.reason = null;
-    state.startedAt = null;
     state.timer = null;
     state.idleUndockedSince = null;
     state.passiveUndockedSince = null;
-    // The help monitor must clear its docking timer at the same ownership
-    // boundary that stops dock guard. Inferring this from OI mode would be
-    // incorrect because a 600-series rover can enter passive mode for reasons
-    // other than the server's automatic docking workflow.
-    if (wasActive) managerEvents.emit('dockGuard', { roverId, active: false });
   }
 
   function attemptDockGuard(roverId) {
@@ -361,13 +353,6 @@ function createSensorPipeline(deps) {
     if (state.active) return;
     state.active = true;
     state.reason = reason;
-    state.startedAt = Date.now();
-    managerEvents.emit('dockGuard', {
-      roverId: record.id,
-      active: true,
-      reason,
-      startedAt: state.startedAt,
-    });
     const reasonText = reason === 'passive' ? 'passive mode' : 'idle and undocked';
     sendAlert({
       color: ALERT_COLOR,

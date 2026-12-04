@@ -15,6 +15,8 @@ var (
 )
 
 type SensorSample struct {
+	WheelDrop     bool
+	CliffPattern  byte
 	Timestamp     int64
 	ChargingState byte
 	ChargeSources byte

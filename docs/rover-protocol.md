@@ -69,13 +69,14 @@ Official roverd sends these objects from its configuration and discovered periph
 ## Operational state
 
 ```json
-{"type":"roverState","state":{"drivingMode":true,"dockAssist":false,"docking":false,"docked":false,"battery":{"percent":74,"charging":false,"low":false,"critical":false,"needsCharge":false},"headlightOn":true,"laserOn":null}}
+{"type":"roverState","state":{"help":{"needed":false,"reason":""},"drivingMode":true,"dockAssist":false,"docking":false,"docked":false,"battery":{"percent":74,"charging":false,"low":false,"critical":false,"needsCharge":false},"headlightOn":true,"laserOn":null}}
 ```
 
-Send the whole object on connection and when any field changes. It replaces the previous snapshot. All listed fields are required; each leaf may be `null` for unknown/unavailable. Do not report missing sensors as false or zero.
+Send the whole object on connection and when any field changes. It replaces the previous snapshot. All listed fields are required; except for the help fields, each leaf may be `null` for unknown/unavailable. Do not report missing sensors as false or zero.
 
 | Field | Meaning |
 | --- | --- |
+| `help.needed`, `help.reason` | Rover-decided help flag and a human-readable explanation. Send false and an empty string when clear. |
 | `drivingMode` | Hardware is drive-enabled; not a guarantee of server permission or actual wheel movement. |
 | `dockAssist` | Rover-controlled manual docking assistance is active. Null means unsupported/unknown. |
 | `docking` | Passive hardware mode, no dock contact, and measured encoder movement. This is an observed seeking indication; manual assistance is reported separately. |

@@ -124,6 +124,12 @@ func decodeSensorSample(frame []byte) (SensorSample, bool) {
 			// Match the original server decoder: use one coherent group-100
 			// snapshot, not later duplicate reads of charging/contact.
 			seenGroup = true
+			sample.WheelDrop = segment[0]&0x0c != 0
+			for i, active := range segment[2:6] {
+				if active != 0 {
+					sample.CliffPattern |= 1 << i
+				}
+			}
 			sample.ChargingState = segment[16]
 			sample.ChargeSources = segment[39]
 			sample.Mode = segment[40]

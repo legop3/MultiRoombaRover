@@ -25,6 +25,7 @@ type BatteryState struct {
 }
 
 type roverRuntime struct {
+	help        helpMonitor
 	sample      SensorSample
 	seen        time.Time
 	waiting     time.Time
@@ -114,6 +115,7 @@ func (c *WSClient) publishHardwareState(valid bool) {
 	c.stateMu.Lock()
 	old, _ := json.Marshal(c.roverState)
 	s := &c.roverState
+	s.Help = c.runtime.help.observe(c.runtime.sample, valid, c.observedSeeking(), time.Now())
 	s.DockingStatus = c.dockingSnapshot(valid)
 	s.DockAssist = boolValue(c.docking.assist)
 	if !valid {

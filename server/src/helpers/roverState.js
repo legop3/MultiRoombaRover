@@ -2,6 +2,7 @@ const flags = ['drivingMode', 'dockAssist', 'docking', 'docked', 'headlightOn', 
 const batteryFlags = ['charging', 'low', 'critical', 'needsCharge'];
 function validState(state) {
   if (!state || Array.isArray(state) || typeof state !== 'object') return false;
+  if (typeof state.help?.needed !== 'boolean' || typeof state.help.reason !== 'string') return false;
   const battery = state.battery;
   const flag = (obj, key) => Object.hasOwn(obj, key) && (obj[key] === null || typeof obj[key] === 'boolean');
   return flags.every(key => flag(state, key)) && battery && !Array.isArray(battery)

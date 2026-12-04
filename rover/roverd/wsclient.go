@@ -446,6 +446,7 @@ func (c *WSClient) forwardSensors(ctx context.Context, conn *websocket.Conn) {
 
 // RoverState is a complete operational snapshot; nil means the role is absent.
 type RoverState struct {
+	Help          HelpState       `json:"help"`
 	Speaker       SpeakerSettings `json:"speaker"`
 	DockingStatus dockingStatus   `json:"dockingStatus"`
 	DrivingMode   *bool           `json:"drivingMode"`
