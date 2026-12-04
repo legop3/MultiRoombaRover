@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import NetworkChart from './NetworkChart.jsx';
 
 
-export default function NetworkHealth({ socket }) {
+export default function NetworkHealth({ socket, minutes = 30 }) {
   const [data, setData] = useState(null);
   const [selected] = useState(() => Number(new URLSearchParams(location.search).get('incident')) || null);
   const [online, setOnline] = useState(socket.connected);
@@ -37,7 +37,7 @@ export default function NetworkHealth({ socket }) {
     <h1 className="text-lg font-semibold">Network health</h1><p>{status}</p>
   </section>;
   return <section className="relative isolate h-dvh w-full bg-black font-sans text-neutral-100 tabular-nums">
-    <NetworkChart samples={incident?.timeline || data.samples} capacity={incident?.capacity || data.capacity}
+    <NetworkChart minutes={minutes} samples={incident?.timeline || data.samples} capacity={incident?.capacity || data.capacity}
       events={markers} incidents={data.incidents} status={incident?.title || last?.error || status} />
   </section>;
 }

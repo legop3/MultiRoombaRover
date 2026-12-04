@@ -186,11 +186,29 @@ function configure(next) {
   const instance = router = createRouter(next);
   let measurement = { mbps: null, error: null, measuredAt: null };
   let media = { videoStreams: null, audioStreams: null };
+  let previousReaders = null;
   let nextMediaPoll = 0;
   async function pollMedia() {
     nextMediaPoll = Infinity;
-    try { media = await mediaReaders.sample(); }
-    catch { media = { videoStreams: null, audioStreams: null }; }
+    try {
+      const { established, videoStreams, audioStreams } = await mediaReaders.sample();
+      if (router !== instance) return;
+      media = { videoStreams, audioStreams };
+      if (previousReaders) {
+        for (const [id, reader] of established) {
+          if (!previousReaders.has(id) && reader.page) record(reader.page, reader.audio ? 'audio:join' : 'video:join', Date.now(), reader.source);
+        }
+        for (const [id, reader] of previousReaders) {
+          if (established.has(id) || !reader.page) continue;
+          let kind = reader.endKind || 'unknown';
+          if (!reader.page.socket && reader.page.reason === 'Page exited') kind = 'leave';
+          else if (!reader.page.socket && ['ping timeout', 'transport error'].includes(reader.page.reason)) kind = 'drop';
+          record(reader.page, (reader.audio ? 'audio:' : 'video:') + kind, Date.now(), reader.source);
+        }
+      }
+      previousReaders = established;
+    }
+    catch { previousReaders = null; media = { videoStreams: null, audioStreams: null }; }
     finally { nextMediaPoll = performance.now() + 3000; }
   }
   async function pollRouter() {
@@ -241,12 +259,15 @@ function attach(socket) {
   const key = JSON.stringify([socket.data.userId, id]);
   const page = pages.get(key) || { key, tab: id.slice(-8), user: socket.data.userId, views: new Map(), sequence: 0 };
   socket.emit('network:enabled', true, !pages.has(key));
-  if (page.lost && !page.socket) {
-    if (page.reason === 'transport close') record(page, 'drop', page.lost, '', 'Transport closed, same page returned');
-    if (['transport close', 'transport error', 'ping timeout'].includes(page.reason)) record(page, 'reconnect', Date.now(), '', page.reason + ' · ' + Math.round((Date.now() - page.lost) / 1000) + 's gap');
-  }
-  Object.assign(page, { socket, lost: 0 });
-  record(page, 'connect', Date.now(), '', socket.conn.transport.name);
+  const returning = page.lost && !page.socket;
+  const back = returning && page.established && ['transport close', 'transport error', 'ping timeout'].includes(page.reason);
+  if (back && page.reason === 'transport close') record(page, 'drop', page.lost, '', 'Transport closed, same page returned');
+  if (back) record(page, 'reconnect', Date.now(), '', page.reason);
+  else if (!returning || page.reason !== 'Startup retry') record(page, 'connect', Date.now(), '', socket.conn.transport.name);
+  Object.assign(page, { socket, lost: 0, established: false });
+  // Engine.IO emits heartbeat after a client pong. Initial transport churn
+  // before a working heartbeat isn't an established connection dropping.
+  socket.conn.once('heartbeat', () => { if (page.socket === socket) page.established = true; });
   socket.conn.once('upgrade', transport => {
     if (pages.get(key) === page && page.socket === socket) record(page, 'transport', Date.now(), '', transport.name);
   });
@@ -261,6 +282,7 @@ io.on('connection', socket => {
     socket.emit('network:init', { enabled: config.enabled, capacity: config.uploadMbps, samples, events: publicEvents(0), incidents: config.enabled ? history.recent() : [] });
   });
   socket.on('network:leave', () => watching.delete(socket));
+  socket.on('network:readerEnd', (instance, kind) => mediaReaders.markEnd(socket, instance, kind));
   socket.on('network:pageExit', () => {
     if (socket.data.networkPage) socket.data.networkExitAt = Date.now();
   });
@@ -291,6 +313,10 @@ io.on('connection', socket => {
     page.lost = Date.now();
     const leaving = Date.now() - (socket.data.networkExitAt || 0) < 20000;
     page.reason = socket.data.plannedTransportClose ? 'Planned closure' : leaving ? 'Page exited' : reason;
+    if (!page.established && ['transport close', 'transport error', 'ping timeout'].includes(page.reason)) {
+      page.reason = 'Startup retry';
+      return;
+    }
     if (['ping timeout', 'transport error'].includes(page.reason)) record(page, 'drop', page.lost, '', reason);
     else record(page, 'close', page.lost, '', page.reason);
   });

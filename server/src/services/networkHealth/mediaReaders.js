@@ -8,23 +8,25 @@ function isWanSocket(socket) {
   const ip = getSocketIp(socket);
   return Boolean(ip) && !isLocalNetwork(ip);
 }
-function track(id, socket, stream, session) {
+function track(id, socket, stream, session, instance) {
   if (!id || !isWanSocket(socket)) return;
   // Signaling reaches MediaMTX through loopback. Bind its reader ID to the
   // authorized socket before counting the established session from the Control API.
   const audio = stream.type === 'roomAudio' || (stream.type === 'rover' && (stream.id.endsWith('-audio') || stream.speaker));
   session.readerIds ??= new Set();
   session.readerIds.add(id);
-  readers.set(id, { audio, session, created: Date.now() });
+  readers.set(id, { audio, session, source: stream.id, page: socket.data.networkPage, instance, socketId: socket.id, created: Date.now() });
 }
 async function sample() {
   const sessions = await listItems('webrtcsessions');
   const present = new Set();
+  const established = new Map();
   let videoStreams = 0, audioStreams = 0;
   for (const s of sessions) {
     present.add(s.id);
     const reader = readers.get(s.id);
     if (!reader || s.state !== 'read' || !s.peerConnectionEstablished) continue;
+    established.set(s.id, reader);
     if (reader.audio) audioStreams++;
     else videoStreams++;
   }
@@ -34,7 +36,13 @@ async function sample() {
       readers.delete(id);
     }
   }
-  return { videoStreams, audioStreams };
+  return { videoStreams, audioStreams, established };
+}
+function markEnd(socket, instance, kind) {
+  if (!socket.data.networkPage || typeof instance !== 'string' || !['drop', 'leave'].includes(kind)) return;
+  for (const reader of readers.values()) {
+    if (reader.socketId === socket.id && reader.instance === instance) reader.endKind = kind;
+  }
 }
 function setPolling(enabled) {
   polling = enabled;
@@ -50,4 +58,4 @@ function release(session) {
     else readers.delete(id);
   }
 }
-module.exports = { track, sample, setPolling, release, isWanSocket };
+module.exports = { track, sample, markEnd, setPolling, release, isWanSocket };

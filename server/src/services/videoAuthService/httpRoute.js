@@ -86,7 +86,7 @@ function registerVideoAuthRoute(deps) {
       return res.status(401).end();
     }
 
-    if (protocol === 'webrtc' && action === 'read') trackNetworkReader?.(body.id, socket, streamInfo, info);
+    if (protocol === 'webrtc' && action === 'read') trackNetworkReader?.(body.id, socket, streamInfo, info, new URLSearchParams(body.query).get('networkReader'));
     if (streamInfo.speakerIngest && action === 'publish') trackMicSession?.(sessionId, body.id);
     if (streamInfo.type === 'roomAudio' && protocol === 'webrtc') trackRoomAudioSession(body.id, sessionId);
     return res.status(200).end();

@@ -1,3 +1,4 @@
+import { reportReaderEnd } from './networkTelemetry.js';
 import { WhepPlayer } from './whepPlayer.js';
 
 export const RESTART_DELAY_MS = 2000;
@@ -8,10 +9,20 @@ const TERMINAL_STATES = ['error', 'failed', 'disconnected', 'closed'];
 // stopping it so a late rejection or cleanup status cannot restart old media.
 export function startWhepPlayback({ onStatus, onError, scheduleRestart, terminalStates = TERMINAL_STATES, ...options }) {
   let active = true;
+  // A playback instance can share an authorization token with another player.
+  // Carry an instance ID through WHEP auth to correlate the exact reader's exit.
+  const instance = globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2);
+  const url = new URL(options.url, window.location.href);
+  url.searchParams.set('networkReader', instance);
+  let interrupted = false;
   const player = new WhepPlayer({
-    ...options,
+    ...options, url: url.href,
     onStatus: (status, detail) => {
       if (!active) return;
+      if (terminalStates.includes(String(status).toLowerCase())) {
+        interrupted = true;
+        reportReaderEnd(instance, 'drop');
+      }
       onStatus(status, detail);
       if (terminalStates.includes(String(status || '').toLowerCase())) scheduleRestart();
     },
@@ -23,6 +34,7 @@ export function startWhepPlayback({ onStatus, onError, scheduleRestart, terminal
   });
   return () => {
     active = false;
+    if (!interrupted) reportReaderEnd(instance, 'leave');
     player.stop();
   };
 }
