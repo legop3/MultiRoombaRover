@@ -1,0 +1,12 @@
+id: v4l2-hw
+name: V4L2 camera, Pi hardware H.264 (live bitrate)
+description: USB or other YUYV V4L2 camera on a Raspberry Pi, encoded by the Pi's hardware H.264 encoder. Supports live bitrate changes from Fleet Management.
+setupSteps:
+- live-h264
+run: |
+  python3 "$ROVER_REPO_DIR/rover/profiles/shared/live-h264/live_h264.py" \
+    --source v4l2 --device /dev/video0 --width 640 --height 480 --fps 30 --intra 60 |
+    ffmpeg -nostdin -hide_banner -loglevel warning -fflags nobuffer \
+      -use_wallclock_as_timestamps 1 -f h264 -i pipe:0 -c:v copy -an \
+      -flush_packets 1 -muxdelay 0 -muxpreload 0 \
+      -f rtsp -rtsp_transport tcp "$ROVER_VIDEO_PUBLISH_URL"

@@ -1,0 +1,16 @@
+id: rpicam-live
+name: Pi camera, live bitrate (experimental)
+description: Raspberry Pi camera through libcamera, encoded by the Pi's hardware H.264 encoder, rotated 180°. Supports live bitrate changes from Fleet Management. Not yet verified on rover hardware; the rpicam profile remains the reference.
+setupSteps:
+- live-h264
+setup: |
+  if ! gst-inspect-1.0 libcamerasrc >/dev/null 2>&1; then
+    apt-get update && apt-get install -y gstreamer1.0-libcamera
+  fi
+run: |
+  python3 "$ROVER_REPO_DIR/rover/profiles/shared/live-h264/live_h264.py" \
+    --source libcamera --rotate180 --width 640 --height 480 --fps 30 --intra 120 |
+    ffmpeg -nostdin -hide_banner -loglevel warning -fflags nobuffer \
+      -use_wallclock_as_timestamps 1 -f h264 -i pipe:0 -c:v copy -an \
+      -flush_packets 1 -muxdelay 0 -muxpreload 0 \
+      -f rtsp -rtsp_transport tcp "$ROVER_VIDEO_PUBLISH_URL"

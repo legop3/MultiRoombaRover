@@ -27,9 +27,18 @@ Variables are supplied through the environment. Quote expansions normally, for e
 | `ROVER_AUDIO_INPUT_DEVICE`, `ROVER_AUDIO_OUTPUT_DEVICE` | Resolved physical ALSA input and output devices |
 | `ROVER_AUDIO_OUTPUT_RATE`, `ROVER_AUDIO_OUTPUT_CHANNELS` | Hardware playback format |
 | `ROVER_SPEAKER_VOLUME`, `ROVER_AUDIO_MIXER_CARD` | Saved local speaker volume and ALSA control card |
+| `ROVER_VIDEO_BITRATE`, `ROVER_VIDEO_CONTROL` | Video profiles only: saved bitrate in bit/s, and the Unix datagram socket path for live bitrate changes |
 
 
 Fleet Management supports one custom profile per category, saved at `/etc/roverd/profiles/<category>/custom/profile.yaml`. The installer moves existing custom manifests there. Fleet Management shows shared setup steps and setup/run commands. Copy to custom preserves shared step references; Save and use custom saves the configuration and selects the custom command in one restart. Camera and encoder options belong in these commands, not generic config fields.
+
+## Live video bitrate
+
+A video profile supports live bitrate changes from Fleet Management when its encoder binds a Unix datagram socket at `$ROVER_VIDEO_CONTROL` and applies each `{"bitrate": N}` message to the running encoder. It should start at `$ROVER_VIDEO_BITRATE`, which roverd re-reads at every start so a restarted streamer keeps the last setting. roverd reports an error to the admin when nothing listens on the socket, so profiles without live support keep working unchanged.
+
+The shared `live-h264` component (`rover/profiles/shared/live-h264/live_h264.py`) implements this for Raspberry Pi hardware H.264: it captures from V4L2 or libcamera, encodes with `v4l2h264enc`, writes H.264 to stdout for the usual ffmpeg RTSP republisher, and listens on the control socket. The `v4l2-hw` and `rpicam-live` profiles use it. The Pi encoder accepts the change mid-stream: the new rate applies within about a second and no keyframe is forced. On a Pi Zero, ordinary changes dropped no frames; an 8× cut in one step (2 Mbit/s to 250 kbit/s) made the encoder skip two frames. `rpicam-vid` cannot change bitrate after start, so the `rpicam` profile does not support live changes.
+
+The encoder budgets bits per frame from the configured frame rate, so a camera that delivers fewer frames than requested (many USB webcams halve their frame rate in dim light with automatic exposure) streams proportionally below the target bitrate.
 
 ## Audio constraints
 
