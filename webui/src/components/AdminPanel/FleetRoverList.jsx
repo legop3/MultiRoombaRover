@@ -3,6 +3,7 @@ import { useSession } from '../../context/SessionContext.jsx';
 import CardFrame from '../CardFrame/index.jsx';
 import RoverLabel from '../RoverLabel/index.jsx';
 import SpeakerControls from './SpeakerControls.jsx';
+import VideoBitrateControls from './VideoBitrateControls.jsx';
 
 import PrivateRoverSettings from './PrivateRoverSettings.jsx';
 
@@ -13,7 +14,7 @@ function rowBackground(rover) {
 }
 
 export default function FleetRoverList({ roster, fleet, records, managementError, selectedId, onSelect, isLockdownAdmin }) {
-  const { lockRover, requestControl, rebootRover, updateRover, updateAllRovers, setSpeaker } = useSession();
+  const { lockRover, requestControl, rebootRover, updateRover, updateAllRovers, setSpeaker, setVideoBitrate } = useSession();
   const [rebootStates, setRebootStates] = useState({});
   const [updateStates, setUpdateStates] = useState({});
 
@@ -118,6 +119,7 @@ export default function FleetRoverList({ roster, fleet, records, managementError
             </dl> : <p>{records[id].online ? 'Management only' : 'Offline'}</p>}
             {rover?.private?.enabled && <PrivateRoverSettings rover={rover} editable={isLockdownAdmin} toggleAccess={handleLockToggle} />}
             {rover?.speaker && <SpeakerControls rover={rover} setSpeaker={setSpeaker} />}
+            {rover?.video?.bitrate && <VideoBitrateControls rover={rover} setVideoBitrate={setVideoBitrate} />}
           </li>
         ))}
       </ul>

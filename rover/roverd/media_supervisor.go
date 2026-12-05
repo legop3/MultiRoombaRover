@@ -122,7 +122,12 @@ func (m *MediaSupervisor) supervise(ctx context.Context, category, id string) {
 	}
 	for ctx.Err() == nil {
 		m.emit("media.status", category, "running")
-		err := m.command(ctx, category, dir, env, profile.Run)
+		runEnv := env
+		if category == "video" {
+			// Re-read at every start so a restarted streamer keeps the live bitrate.
+			runEnv = append(append([]string{}, env...), videoEnvironment(m.logger)...)
+		}
+		err := m.command(ctx, category, dir, runEnv, profile.Run)
 		if ctx.Err() != nil {
 			break
 		}

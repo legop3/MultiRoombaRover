@@ -68,6 +68,7 @@ func NewWSClient(cfg *Config, adapter *SerialAdapter, frames <-chan []byte, even
 		console:      console,
 	}
 	client.roverState.Speaker = loadSpeakerSettings(logger)
+	client.roverState.Video = loadVideoSettings(logger)
 	return client
 }
 
@@ -144,6 +145,7 @@ func (c *WSClient) sendHello(ctx context.Context, conn *websocket.Conn) error {
 		CameraServo:   cameraServoConfig,
 		Audio:         c.cfg.Audio,
 		Speaker:       c.speakerSettings(),
+		Video:         c.videoSettings(),
 		Headlight:     headlightConfig,
 		Laser:         laserConfig,
 		Peripherals:   c.peripherals.Inventory(),
@@ -194,6 +196,9 @@ func (c *WSClient) dispatch(ctx context.Context, msg *inboundMessage) error {
 	}
 	if msg.Type == "speaker" && msg.Speaker != nil {
 		return c.handleSpeaker(msg.Speaker)
+	}
+	if msg.Type == "videoBitrate" && msg.VideoBitrate != nil {
+		return c.handleVideoBitrate(msg.VideoBitrate)
 	}
 	// Once accepted, undocking owns the rover until contact is lost or its
 	// three-second reverse timeout expires. This includes neutral joystick
@@ -448,6 +453,7 @@ func (c *WSClient) forwardSensors(ctx context.Context, conn *websocket.Conn) {
 type RoverState struct {
 	Help          HelpState       `json:"help"`
 	Speaker       SpeakerSettings `json:"speaker"`
+	Video         VideoSettings   `json:"video"`
 	DockingStatus dockingStatus   `json:"dockingStatus"`
 	DrivingMode   *bool           `json:"drivingMode"`
 	DockAssist    *bool           `json:"dockAssist"`

@@ -423,6 +423,7 @@ export function SessionProvider({ children }) {
       stopRoverMic: (roverId, token) => emitWithAck('roverMic:stop', { roverId, token }),
       setSpeakerSourceGains: (gains) => emitWithAck('speaker:sourceGains', gains),
       setSpeaker: (roverId, settings) => emitWithAck('speaker:set', { roverId, ...settings }),
+      setVideoBitrate: (roverId, bitrate) => emitWithAck('video:setBitrate', { roverId, bitrate }),
       setPrivateSafety: (roverId, safety = {}) =>
         emitWithAck('session:privateSafety:set', { roverId, safety }),
       setOperatingMode: (operatingMode) => emitWithAck('session:setOperatingMode', { operatingMode }),
