@@ -45,7 +45,7 @@ The core connection needs `type` and `name`. Optional presentation/control metad
 | `private` | Rover private-access and safety settings. |
 | `media` | Configured media metadata. |
 | `speaker` | Saved speaker volume and volume-sync flags. |
-| `video` | Saved live video bitrate. Omit it if the rover cannot change bitrate while streaming. |
+| `video` | Saved live video bitrate. Clients that cannot change bitrate at all may omit it. |
 | `battery` | Rover calibration metadata; never a substitute for reported operational battery state. |
 
 ### Hello object fields
@@ -59,7 +59,7 @@ The following tables describe the nested objects carried by official roverd. Con
 | `headlight`, `laser` | Boolean `enabled`, `initialOn`, `activeLow`; integer `gpioPin`; string `gpioChip`. Current state comes from roverState, not initialOn. |
 | `audio` | Strings `inputDevice`, `outputDevice`, `mixerCard`; integer `outputSampleRate` (8000–192000 Hz), `outputChannels` (1–8). Linux device names are local configuration, not sensor values. Speech synthesis is server-side. |
 | `speaker` | Integer `volume` (0–100) and boolean `sync1`, `sync2`. Save all three values on the rover and report them in every hello and in `roverState.speaker`. |
-| `video` | Integer `bitrate` in bit/s (100000–8000000). Report it in every hello and in `roverState.video`. The admin bitrate control appears only for rovers that report it. |
+| `video` | Integer `bitrate` in bit/s (100000–8000000). Report it in every hello and in `roverState.video`. The admin bitrate control appears only for rovers that report it; roverd always reports it and answers changes with an error when the active video profile lacks live support. |
 | `media` | Integer `rtspPort` (1–65535); `video`, `audioCapture`, and `audioPlayback` objects, each with boolean `enabled` and string `profile`. Control hello also includes derived string `video.publishUrl`, `audioCapture.publishUrl`, and `audioPlayback.streamUrl`; these URLs are not editable config fields. |
 | `private` | Boolean `enabled` and `safety` object below. |
 | `peripherals` | Ordered array described in [Accessories](#accessories). |

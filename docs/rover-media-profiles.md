@@ -36,7 +36,9 @@ Fleet Management supports one custom profile per category, saved at `/etc/roverd
 
 A video profile supports live bitrate changes from Fleet Management when its encoder binds a Unix datagram socket at `$ROVER_VIDEO_CONTROL` and applies each `{"bitrate": N}` message to the running encoder. It should start at `$ROVER_VIDEO_BITRATE`, which roverd re-reads at every start so a restarted streamer keeps the last setting. roverd reports an error to the admin when nothing listens on the socket, so profiles without live support keep working unchanged.
 
-The shared `live-h264` component (`rover/profiles/shared/live-h264/live_h264.py`) implements this for Raspberry Pi hardware H.264: it captures from V4L2 or libcamera, encodes with `v4l2h264enc`, writes H.264 to stdout for the usual ffmpeg RTSP republisher, and listens on the control socket. The `v4l2-hw` and `rpicam-live` profiles use it. The Pi encoder accepts the change mid-stream, so no frames are dropped and no keyframe is forced. `rpicam-vid` cannot change bitrate after start, so the `rpicam` profile does not support live changes.
+The shared `live-h264` component (`rover/profiles/shared/live-h264/live_h264.py`) implements this for Raspberry Pi hardware H.264: it captures from V4L2 or libcamera, encodes with `v4l2h264enc`, writes H.264 to stdout for the usual ffmpeg RTSP republisher, and listens on the control socket. The `v4l2-hw` and `rpicam-live` profiles use it. The Pi encoder accepts the change mid-stream: the new rate applies within about a second and no keyframe is forced. On a Pi Zero, ordinary changes dropped no frames; an 8× cut in one step (2 Mbit/s to 250 kbit/s) made the encoder skip two frames. `rpicam-vid` cannot change bitrate after start, so the `rpicam` profile does not support live changes.
+
+The encoder budgets bits per frame from the configured frame rate, so a camera that delivers fewer frames than requested (many USB webcams halve their frame rate in dim light with automatic exposure) streams proportionally below the target bitrate.
 
 ## Audio constraints
 
