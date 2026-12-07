@@ -7,6 +7,7 @@ Wants=network-online.target
 Type=simple
 User=root
 Group=root
+ExacStartPre=/bin/sleep 3
 ExecStart=/usr/local/bin/roverd -config /etc/roverd.json
 # roverd cannot report an unexpected exit after its process is already gone.
 # ExecStopPost fills only that gap; ordinary lifecycle messages remain owned by
