@@ -13,6 +13,7 @@ type helloMessage struct {
 	CameraServo   CameraServoConfig         `json:"cameraServo"`
 	Audio         AudioConfig               `json:"audio"`
 	Speaker       SpeakerSettings           `json:"speaker"`
+	Video         VideoSettings             `json:"video"`
 	Headlight     GPIOToggleConfig          `json:"headlight"`
 	Laser         GPIOToggleConfig          `json:"laser"`
 	Peripherals   []RoverPeripheralMetadata `json:"peripherals,omitempty"`
@@ -45,6 +46,7 @@ type inboundMessage struct {
 	Servo        *servoPayload        `json:"servo,omitempty"`
 	TTS          *ttsPayload          `json:"tts,omitempty"`
 	Speaker      *speakerPayload      `json:"speaker,omitempty"`
+	VideoBitrate *videoBitratePayload `json:"videoBitrate,omitempty"`
 	Headlight    *togglePayload       `json:"headlight,omitempty"`
 	Laser        *togglePayload       `json:"laser,omitempty"`
 	Peripheral   *peripheralPayload   `json:"peripheral,omitempty"`

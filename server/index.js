@@ -58,6 +58,7 @@ require('./src/services/idleService');
 require('./src/services/neatoService');
 require('./src/services/liftService');
 require('./src/services/roverSpeakerService/admin');
+require('./src/services/roverVideoService');
 require('./src/services/roverSpeakerService/sources/mic');
 require('./src/services/roverSpeakerService/sources/files');
 require('./src/services/buttonBoxService');
