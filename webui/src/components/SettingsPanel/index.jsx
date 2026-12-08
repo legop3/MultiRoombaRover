@@ -90,22 +90,22 @@ function ThemePreviewCard({ title, className = '' }) {
   );
 }
 
-function RangeSetting({ label, value, disabled = false, onChange }) {
+function RangeSetting({ label, value, min = 0, max = 1, step = 0.01, displayValue, disabled = false, onChange }) {
   // Range settings need enough horizontal room for accurate pointer input, so the slider spans
-  // the row while the percentage value stays beside the label for quick feedback.
+  // the row while the current value stays beside the label for quick feedback.
   return (
     <label className="mx-auto block w-full max-w-lg rounded-sm bg-neutral-800/80 px-1.5 py-1 text-sm text-white">
       <div className="flex items-center justify-between gap-1.5">
         <span className="min-w-0 font-semibold text-white">{label}</span>
         <span className="rounded-sm bg-neutral-900 px-1 py-0.5 text-xs text-white">
-          {Math.round(value * 100)}%
+          {displayValue ?? `${Math.round(value * 100)}%`}
         </span>
       </div>
       <input
         type="range"
-        min="0"
-        max="1"
-        step="0.01"
+        min={min}
+        max={max}
+        step={step}
         value={value}
         onChange={onChange}
         className="mt-1 w-full accent-emerald-500 disabled:opacity-50"
@@ -137,7 +137,7 @@ export default function SettingsPanel() {
     hudMapDesktop: false,
     connectionTransport: 'websocket',
     swapMobileControlColumns: false,
-    driveMacroBackoffEnabled: true,
+    undockSpeed: null,
     interInstanceTransferSettings: true,
     backgroundTheme: DEFAULT_PAGE_THEME_KEY,
   });
@@ -145,10 +145,6 @@ export default function SettingsPanel() {
   const { value: videoSettings, save: saveVideoSettings } = useSettingsNamespace('video', VIDEO_SETTINGS_DEFAULTS);
   const connectionTransport = pageSettings?.connectionTransport || 'websocket';
   const swapMobileControlColumns = Boolean(pageSettings?.swapMobileControlColumns);
-  const driveMacroBackoffEnabled =
-    typeof pageSettings?.driveMacroBackoffEnabled === 'boolean'
-      ? pageSettings.driveMacroBackoffEnabled
-      : true;
   const interInstanceTransferSettings = pageSettings?.interInstanceTransferSettings !== false;
   const savedPageThemeKey = normalizePageThemeKey(pageSettings?.backgroundTheme);
   const [previewPageThemeKey, setPreviewPageThemeKey] = useState(savedPageThemeKey);
@@ -211,11 +207,6 @@ export default function SettingsPanel() {
   const handleSwapMobileControlColumns = (event) => {
     const checked = Boolean(event.target.checked);
     savePageSettings((current) => ({ ...(current ?? {}), swapMobileControlColumns: checked }));
-  };
-
-  const handleDriveMacroBackoffEnabled = (event) => {
-    const checked = Boolean(event.target.checked);
-    savePageSettings((current) => ({ ...(current ?? {}), driveMacroBackoffEnabled: checked }));
   };
 
   const handleInterInstanceTransferSettings = (event) => {
@@ -412,15 +403,18 @@ export default function SettingsPanel() {
               </SettingRow>
             </CardFrame>
             <CardFrame title="Driving" bodyClassName="space-y-1 p-1 text-sm">
-              <SettingRow inline>
-                <input
-                  type="checkbox"
-                  className="h-3.5 w-3.5 accent-emerald-500"
-                  checked={driveMacroBackoffEnabled}
-                  onChange={handleDriveMacroBackoffEnabled}
-                />
-                <span className="font-semibold text-white">Back away from the dock when undocking</span>
-              </SettingRow>
+              <RangeSetting
+                label="Undocking speed"
+                min={1}
+                max={500}
+                step={1}
+                value={pageSettings?.undockSpeed ?? 500}
+                displayValue={pageSettings?.undockSpeed == null ? 'Max' : `${pageSettings.undockSpeed} mm/s`}
+                onChange={(event) => {
+                  const speed = Number(event.target.value);
+                  savePageSettings({ undockSpeed: speed === 500 ? null : speed });
+                }}
+              />
             </CardFrame>
             <CardFrame title="Audio" className="col-span-full" bodyClassName="space-y-1 p-1 text-sm">
               {/* Audio sliders are stacked inside the wider card so the value chip, label, and

@@ -36,7 +36,7 @@ type hostStatsMessage struct {
 
 type inboundMessage struct {
 	Type         string               `json:"type"`
-	Backoff      *bool                `json:"backoff,omitempty"`
+	Speed        *int                 `json:"speed,omitempty"`
 	ID           string               `json:"id"`
 	DriveDirect  *driveDirectPayload  `json:"driveDirect,omitempty"`
 	MotorPWM     *motorPWMPayload     `json:"motorPwm,omitempty"`

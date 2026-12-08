@@ -141,12 +141,9 @@ export function ControlSystemProvider({ children }) {
     value: controlSettings,
     save: saveControlSettings,
   } = useSettingsNamespace('controls', { keymap: DEFAULT_KEYMAP });
-  const { value: pageSettings } = useSettingsNamespace('page', { driveMacroBackoffEnabled: true });
+  const { value: pageSettings } = useSettingsNamespace('page', { undockSpeed: null });
   const { value: hornSettings } = useSettingsNamespace('horn', HORN_SETTINGS_DEFAULTS);
-  const driveMacroBackoffEnabled =
-    typeof pageSettings?.driveMacroBackoffEnabled === 'boolean'
-      ? pageSettings.driveMacroBackoffEnabled
-      : true;
+  const undockSpeed = pageSettings?.undockSpeed;
   const roverId = useSessionSelector((state) => state.session?.assignment?.roverId ?? null);
   const dockTelemetry = useTelemetrySelector(roverId, selectDockTelemetry, dockTelemetryEqual);
   const cameraLocked = Boolean(dockTelemetry.cameraLocked);
@@ -432,8 +429,8 @@ export function ControlSystemProvider({ children }) {
     dispatch({ type: 'control/set-mode', payload: 'drive' });
     turnOnAllLights();
     if (!homeAssistantEntities?.length) pendingLightsRef.current = true;
-    sendCommand('undock', { backoff: driveMacroBackoffEnabled });
-  }, [driveMacroBackoffEnabled, homeAssistantEntities, turnOnAllLights, sendCommand]);
+    sendCommand('undock', { speed: undockSpeed ?? undefined });
+  }, [undockSpeed, homeAssistantEntities, turnOnAllLights, sendCommand]);
 
   const stopAllMotion = useCallback(() => {
     dispatch({

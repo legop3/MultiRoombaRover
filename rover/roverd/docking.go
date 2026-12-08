@@ -11,7 +11,6 @@ type undockOperation struct {
 	id              string
 	next, reversing time.Time
 	stage           int
-	backoff         bool
 }
 
 // Docking state is separate from the roverState snapshot sent to the server.
@@ -139,9 +138,12 @@ func (c *WSClient) dockingCommand(msg *inboundMessage) error {
 			return err
 		}
 		speed := c.cfg.MaxWheelMMs
-		c.log.Printf("undock starting: backoff=%v speed=%d mode=%d sources=%d", msg.Backoff == nil || *msg.Backoff, speed, c.runtime.sample.Mode, c.runtime.sample.ChargeSources)
+		if msg.Speed != nil {
+			speed = clamp(*msg.Speed, 1, c.cfg.MaxWheelMMs)
+		}
+		c.log.Printf("undock starting: speed=%d mode=%d sources=%d", speed, c.runtime.sample.Mode, c.runtime.sample.ChargeSources)
 		c.docking.contactDockPending = false
-		c.docking.operation = &undockOperation{speed: speed, id: msg.ID, next: time.Now().Add(100 * time.Millisecond), backoff: msg.Backoff == nil || *msg.Backoff}
+		c.docking.operation = &undockOperation{speed: speed, id: msg.ID, next: time.Now().Add(100 * time.Millisecond)}
 	}
 	return nil
 }
@@ -162,7 +164,7 @@ func (c *WSClient) advanceUndock() {
 		op.stage = 2
 		op.next = time.Now().Add(300 * time.Millisecond)
 	default:
-		if !op.backoff || (time.Since(c.runtime.seen) <= 1500*time.Millisecond && c.runtime.sample.ChargeSources&sourceHomeBase == 0) {
+		if time.Since(c.runtime.seen) <= 1500*time.Millisecond && c.runtime.sample.ChargeSources&sourceHomeBase == 0 {
 			c.finishUndock("ok", "")
 			return
 		}

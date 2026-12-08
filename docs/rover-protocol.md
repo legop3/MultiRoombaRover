@@ -255,7 +255,7 @@ On rejection: `{"type":"ack","id":"command-id","status":"error","error":"reason"
 | Command | Payload / behavior |
 | --- | --- |
 | `drive` | `driveDirect: {left, right}`; signed mm/s. Zero speeds stop ordinary driving. |
-| `undock` | Optional `backoff` boolean (default true). Perform Start → Seek Dock → Full, then reverse at configured maxWheelSpeed until contact is lost or three seconds of reversing elapse. With backoff false, finish after preparation without reversing. |
+| `undock` | Optional integer `speed` in mm/s (defaults to maxWheelSpeed). Perform Start → Seek Dock → Full, then reverse at that speed until contact is lost or three seconds of reversing elapse. |
 | `dockAssist` | Prepare user-driven docking; stop on contact and arrange charging locally. Rover manages camera positioning and assist speed limiting; server only requests the action and displays reported state. Already docked is a no-op. |
 | `autoDock` | Send Seek Dock regardless of mode, contact, remembered commands, or telemetry freshness. Ignored only during an active undock. |
 | `cancelDocking` | Stop docking assistance; ignored during an active undock. |
@@ -274,7 +274,7 @@ On rejection: `{"type":"ack","id":"command-id","status":"error","error":"reason"
 Send one command payload per message. Most ordinary handlers dispatch by the populated payload member; do not combine unrelated payloads and rely on handler order. Commands without an ID are ignored by official roverd.
 
 - **Drive:** integer left/right wheel speeds are clamped to ±configured maxWheelSpeed (official configuration 1…500 mm/s). Positive moves forward. Example: `{"type":"drive","id":"d1","driveDirect":{"left":100,"right":100}}`.
-- **Undock:** backoff defaults true. Optional integer speed is a reverse magnitude, clamped by roverd to 1…maxWheelSpeed. The server supplies a protection-limited speed. backoff false performs preparation without backing away. Other docking commands have no nested payload.
+- **Undock:** Optional integer speed is a reverse magnitude in mm/s, clamped by roverd to 1…maxWheelSpeed and defaulting to maxWheelSpeed. Other docking commands have no nested payload.
 - **Servo:** numeric angle is an absolute angle, nudge a signed relative change, pulseUs an integer raw pulse duration. Send exactly one. If more are supplied, handling prefers angle, then nudge, then pulseUs. The selected controller applies configured limits; raw pulses require allowRawPulse.
 - **Headlight/laser:** action is `on`, `off`, or `toggle`. Disabled roles return an error. State updates follow successful changes.
 - **Motors:** integer main and side clamp to -127…127, vacuum to 0…127. These are PWM settings, not RPM or percentages.
@@ -287,7 +287,7 @@ Send one command payload per message. Most ordinary handlers dispatch by the pop
 Examples:
 
 ```json
-{"type":"undock","id":"u1","backoff":true}
+{"type":"undock","id":"u1","speed":100}
 {"type":"dockAssist","id":"a1"}
 {"type":"autoDock","id":"a2"}
 {"type":"cancelDocking","id":"a3"}
@@ -311,7 +311,7 @@ Undock sends a final result on the control connection:
 {"type":"commandResult","id":"command-id","status":"ok"}
 ```
 
-Failure/cancellation uses `status: "error"` or `"cancelled"` and `error`. The physical state still comes from `roverState`. Official roverd ignores incoming control commands while undocking, including joystick release, protection output, raw commands, and cancellation. Control-connection loss does not cancel the sequence. After preparation it reverses at the configured maximum wheel speed, stopping on confirmed loss of dock contact or after three seconds of reversing. The timeout runs locally even without telemetry. Serial write failures still report an error. Management changes are rejected while undocking. Auto-dock completion is represented by docked state; official roverd stops wheels and auxiliary motors on contact, then requests charging on a later contact sample only when both encoder-derived wheel speeds are zero and charging has not already started. Manual assistance ends when charging is confirmed. The local docking controller uses the original 50 ms telemetry cadence. There is no generic accessory feedback stream.
+Failure/cancellation uses `status: "error"` or `"cancelled"` and `error`. The physical state still comes from `roverState`. Official roverd ignores incoming control commands while undocking, including joystick release, protection output, raw commands, and cancellation. Control-connection loss does not cancel the sequence. After preparation it reverses at the selected backoff speed, stopping on confirmed loss of dock contact or after three seconds of reversing. The timeout runs locally even without telemetry. Serial write failures still report an error. Management changes are rejected while undocking. Auto-dock completion is represented by docked state; official roverd stops wheels and auxiliary motors on contact, then requests charging on a later contact sample only when both encoder-derived wheel speeds are zero and charging has not already started. Manual assistance ends when charging is confirmed. The local docking controller uses the original 50 ms telemetry cadence. There is no generic accessory feedback stream.
 
 Official roverd limits assisted driving to 60 mm/s, aims the camera at its configured minimum angle, and returns the camera to zero when assistance ends. Cancellation, undocking, auto-docking, explicit OI mode changes, and control-connection loss also end assistance. Assist entry/exit and contact/contact-loss play the original OI beeps. Motor commands are held while dock contact is reported, without a persistent contact latch. Contact loss releases that contact-based hold and does not issue mode changes or automatically restart docking; manual assistance remains active until charging is confirmed or cancelled. Held drive/motor commands cannot override the contact stop. These behaviors belong to roverd; other rover implementations may provide different assistance. The server does not issue camera-position commands, impose an assist-specific speed limit, or block drive commands based on docking state. Roverd enforces the physical movement lock.
 
