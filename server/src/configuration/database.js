@@ -261,6 +261,24 @@ function createConfigurationDatabase({ databasePath = DEFAULT_DATABASE_PATH } = 
     };
   }
 
+  const createAdminSession = db.transaction((tokenHash, administratorId, expiresAt) => {
+    db.prepare('DELETE FROM admin_sessions WHERE expires_at <= ?').run(Date.now());
+    db.prepare('INSERT INTO admin_sessions (token_hash, administrator_id, expires_at) VALUES (?, ?, ?)')
+      .run(tokenHash, administratorId, expiresAt);
+  });
+
+  function findAdminSession(tokenHash) {
+    return db.prepare(`
+      SELECT a.id, a.username, a.discord_id AS discordId, a.role, s.expires_at AS expiresAt
+      FROM admin_sessions s JOIN administrators a ON a.id = s.administrator_id
+      WHERE s.token_hash = ? AND s.expires_at > ?
+    `).get(tokenHash, Date.now());
+  }
+
+  function revokeAdminSession(tokenHash) {
+    db.prepare('DELETE FROM admin_sessions WHERE token_hash = ?').run(tokenHash);
+  }
+
   function countLockdownAdministrators() {
     return Number(db.prepare("SELECT COUNT(*) AS count FROM administrators WHERE role = 'lockdown'").get().count);
   }
@@ -300,6 +318,9 @@ function createConfigurationDatabase({ databasePath = DEFAULT_DATABASE_PATH } = 
       SET username = ?, password_hash = ?, discord_id = ?, role = ?, updated_at = ?
       WHERE id = ?
     `).run(username, passwordHash, discordId, role, Date.now(), Number(id));
+    if (passwordHash !== current.password_hash) {
+      db.prepare('DELETE FROM admin_sessions WHERE administrator_id = ?').run(Number(id));
+    }
     writeAudit(actor, 'administrator.updated', { administratorId: Number(id), username, role, passwordChanged: changes.passwordHash != null });
   });
 
@@ -388,6 +409,9 @@ function createConfigurationDatabase({ databasePath = DEFAULT_DATABASE_PATH } = 
     updateConfiguration,
     listConfigurationRevisions,
     restoreConfigurationRevision,
+    createAdminSession,
+    findAdminSession,
+    revokeAdminSession,
     listAdministrators,
     findAdministratorForAuthentication,
     createAdministrator,

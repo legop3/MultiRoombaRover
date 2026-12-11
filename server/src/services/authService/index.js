@@ -1,6 +1,7 @@
 // auth Service
 // Purpose: Defines the auth Service module and the helpers/state used by this service unit.
 // Scope: Keeps runtime behavior unchanged while isolating responsibilities into a clear module boundary.
+const { createHash, randomBytes } = require('node:crypto');
 const bcrypt = require('bcrypt');
 const io = require('../../globals/io');
 const logger = require('../../globals/logger').child('authService');
@@ -123,6 +124,57 @@ function grantExternalSpectatorAccessAfterAdminLogin(socket) {
   return true;
 }
 
+const SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+
+function tokenHash(token) {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+function endSession(socket) {
+  clearTimeout(socket.data.adminSession?.timer);
+  delete socket.data.adminSession;
+  delete socket.data.adminPasswordConfirmedAt;
+  delete socket.data.user;
+  if (isAdmin(socket)) {
+    setRole(socket, 'user');
+    socket.emit('auth:role', { role: 'user' });
+  }
+}
+
+function revokeBrowserSession(hash) {
+  configurationDatabase.revokeAdminSession(hash);
+  for (const peer of io.sockets.sockets.values()) {
+    if (peer.data.adminSession?.hash === hash) endSession(peer);
+  }
+}
+
+function refreshAdministratorSockets(id, admin = null) {
+  for (const peer of io.sockets.sockets.values()) {
+    const session = peer.data.adminSession;
+    if (session?.administratorId !== Number(id)) continue;
+    if (!admin || (getMode() === MODES.LOCKDOWN && admin.role !== 'lockdown')) {
+      endSession(peer);
+    } else {
+      peer.data.user = { username: admin.username, discordId: admin.discordId };
+      if (isAdmin(peer)) setRole(peer, admin.role);
+    }
+  }
+}
+
+function attachSession(socket, admin, hash, expiresAt) {
+  const session = { hash, administratorId: admin.id };
+  socket.data.adminSession = session;
+  socket.data.user = { username: admin.username, discordId: admin.discordId };
+  if (!hash) return;
+  function scheduleExpiry() {
+    const remaining = expiresAt - Date.now();
+    if (remaining <= 0) return endSession(socket);
+    // Node timers accept at most a signed 32-bit millisecond delay.
+    session.timer = setTimeout(scheduleExpiry, Math.min(remaining, 0x7fffffff)).unref();
+  }
+  scheduleExpiry();
+}
+
 io.on('connection', (socket) => {
   const requestedRole = socket.handshake?.auth?.role || socket.handshake?.query?.role;
   /*
@@ -130,18 +182,40 @@ io.on('connection', (socket) => {
     For admin-gated external spectators, fail closed here; the spectator page can
     identify the socket and then retry session:setRole once the grant exists.
   */
-  const initialRole = requestedRole === 'spectator' && canBecomeSpectator(socket) ? 'spectator' : 'user';
+  const savedToken = socket.handshake.auth?.adminSessionToken;
+  const hash = typeof savedToken === 'string' && /^[a-f0-9]{64}$/.test(savedToken) ? tokenHash(savedToken) : null;
+  const savedAdmin = hash && configurationDatabase.findAdminSession(hash);
+  let initialRole = requestedRole === 'spectator' && canBecomeSpectator(socket) ? 'spectator' : 'user';
+  if (savedAdmin && (getMode() !== MODES.LOCKDOWN || savedAdmin.role === 'lockdown')) {
+    attachSession(socket, savedAdmin, hash, savedAdmin.expiresAt);
+    initialRole = requestedRole === 'spectator' ? 'spectator' : savedAdmin.role;
+    clearLockdownTimer(socket);
+  }
   setRole(socket, initialRole);
   logger.info('Socket connected with role', socket.id, initialRole);
   socket.emit('auth:role', { role: initialRole });
-  socket.on('auth:login', async ({ username, password }, cb = () => {}) => {
+  socket.on('auth:login', async ({ username, password, remember }, cb = () => {}) => {
     try {
       const admin = await authenticate(username, password);
       if (getMode() === MODES.LOCKDOWN && admin.role !== 'lockdown') {
         throw new Error('Lockdown admins only');
       }
+      // Account edits can commit while bcrypt is verifying the old password.
+      const current = findAdmin(username);
+      if (!current || current.id !== admin.id || current.passwordHash !== admin.passwordHash
+          || current.role !== admin.role || !socket.connected) throw new Error('Sign in again');
+      let token;
+      let hash;
+      let expiresAt;
+      if (remember === true) {
+        token = randomBytes(32).toString('hex');
+        hash = tokenHash(token);
+        expiresAt = Date.now() + SESSION_DURATION_MS;
+        configurationDatabase.createAdminSession(hash, admin.id, expiresAt);
+      }
+      if (socket.data.adminSession?.hash) revokeBrowserSession(socket.data.adminSession.hash);
+      attachSession(socket, current, hash, expiresAt);
       const role = admin.role;
-      socket.data.user = { username: admin.username, discordId: admin.discordId };
       // A successful login is also recent proof of the account password. The
       // admin service expires this timestamp before allowing sensitive writes.
       socket.data.adminPasswordConfirmedAt = Date.now();
@@ -156,11 +230,18 @@ io.on('connection', (socket) => {
       socket.emit('auth:role', { role });
       clearLockdownTimer(socket);
       logger.info('Login success', socket.id, role);
-      cb({ success: true, role: socket.data.role });
+      cb({ success: true, role: socket.data.role, adminSessionToken: token });
     } catch (err) {
       logger.warn('Login failed', socket.id, err.message);
       cb({ success: false, error: err.message });
     }
+  });
+
+  socket.once('disconnect', () => clearTimeout(socket.data.adminSession?.timer));
+  socket.on('auth:logout', (_payload, cb = () => {}) => {
+    if (socket.data.adminSession?.hash) revokeBrowserSession(socket.data.adminSession.hash);
+    else endSession(socket);
+    cb({ success: true });
   });
 
   function handleRoleChange({ role } = {}, cb = () => {}) {
@@ -185,6 +266,7 @@ io.on('connection', (socket) => {
 });
 
 module.exports = {
+  refreshAdministratorSockets,
   isAdmin,
   isLockdownAdmin,
   authenticate,

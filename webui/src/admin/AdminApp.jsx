@@ -3,7 +3,7 @@
 // Scope: Reuses existing admin/identity components while shared infrastructure owns revisions and sensitive-action behavior.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import AuthPanel from '../components/AuthPanel/index.jsx';
+import AuthPanel, { AdminSignOut } from '../components/AuthPanel/index.jsx';
 import AdminPanelContent from '../components/AdminPanel/AdminPanelContent.jsx';
 import CardFrame from '../components/CardFrame/index.jsx';
 import SocketConnectionPill from '../components/SocketConnectionPill/index.jsx';
@@ -164,6 +164,7 @@ export default function AdminApp() {
       <PasswordConfirmationDialog open={confirmationOpen} busy={confirmationBusy} error={confirmationError} onCancel={cancelPasswordConfirmation} onConfirm={submitPasswordConfirmation} />
       <main className={`mx-auto min-h-screen w-full p-1 ${activeSection === 'network' ? '' : 'max-w-[100rem]'}`}>
         <CardFrame title="MultiRover administration" meta={connected ? role : 'offline'} bodyClassName="p-0.5 text-xs text-slate-400">
+          {isAdmin && <AdminSignOut />}
           <p>{snapshot ? `Active configuration revision ${snapshot.configuration.revision}. The running application has applied revision ${snapshot.appliedRevision}.` : 'Central server administration and configuration.'}</p>
         </CardFrame>
         {isAdmin ? (

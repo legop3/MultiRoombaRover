@@ -112,6 +112,16 @@ const migrations = [
       }
     },
   },
+  {
+    version: 5,
+    sql: `
+      CREATE TABLE admin_sessions (
+        token_hash TEXT PRIMARY KEY,
+        administrator_id INTEGER NOT NULL REFERENCES administrators(id) ON DELETE CASCADE,
+        expires_at INTEGER NOT NULL
+      );
+    `,
+  },
 ];
 
 function applySchemaMigrations(db) {

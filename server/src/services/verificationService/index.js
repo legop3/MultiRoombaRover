@@ -52,6 +52,7 @@ const DETERRED_DISCONNECT_DELAY_MS = 250;
 */
 const DETERRED_ALLOWED_SOCKET_EVENTS = new Set([
   'auth:login',
+  'auth:logout',
   'session:identify',
   'nickname:set',
   'chat:send',

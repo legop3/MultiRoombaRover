@@ -25,6 +25,23 @@ function getIdentitySurface() {
     : window.location.pathname === '/ptz' ? 'ptz' : 'passive';
 }
 
+export function readAdminSessionToken() {
+  try {
+    return window.localStorage.getItem('adminSessionToken');
+  } catch {
+    return null;
+  }
+}
+
+export function saveAdminSessionToken(token) {
+  try {
+    if (token) window.localStorage.setItem('adminSessionToken', token);
+    else window.localStorage.removeItem('adminSessionToken');
+  } catch {
+    console.warn('Browser storage is unavailable for the admin session');
+  }
+}
+
 async function buildSocketIdentity() {
   /*
     Socket.IO invokes this auth callback again for every reconnection. Reading
@@ -36,6 +53,7 @@ async function buildSocketIdentity() {
   const fingerprintId = await getBrowserFingerprintId();
   return {
     networkPage,
+    adminSessionToken: readAdminSessionToken(),
     cookieUserId: String(currentSettings?.identity?.cookieUserId || '').trim(),
     fingerprintId,
     nickname: String(currentSettings?.profile?.nickname || '').trim(),

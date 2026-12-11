@@ -2,20 +2,28 @@
 // Purpose: Defines the Auth Panel module and the local helpers/components used in this file.
 // Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
 import { useState } from 'react';
-import { useSessionActions } from '../../context/SessionContext.jsx';
+import { useSessionActions, useSessionSelector } from '../../context/SessionContext.jsx';
 import CardFrame from '../CardFrame/index.jsx';
 
+export function AdminSignOut() {
+  const { logout } = useSessionActions();
+  return <button type="button" className="button-dark" onClick={() => logout().catch((err) => alert(err.message))}>Sign out</button>;
+}
+
 export default function AuthPanel() {
+  const role = useSessionSelector((state) => state.session?.role);
   const { login } = useSessionActions();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [remember, setRemember] = useState(false);
   const [loading, setLoading] = useState(false);
 
   async function handleLogin(event) {
     event.preventDefault();
     setLoading(true);
     try {
-      await login(username, password);
+      await login(username, password, remember);
+      setRemember(false);
       setUsername('');
       setPassword('');
     } catch (err) {
@@ -41,10 +49,15 @@ export default function AuthPanel() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
+        <label className="flex items-center gap-1">
+          <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
+          Remember me for 30 days
+        </label>
         <button type="submit" disabled={loading} className="button-dark w-full disabled:opacity-50">
           {loading ? 'Logging in…' : 'Login'}
         </button>
       </form>
+      {(role === 'admin' || role === 'lockdown') && <AdminSignOut />}
       {/* <div className="flex gap-0.5 text-sm">
         <button type="button" onClick={() => setRole('user')} className="flex-1 button-dark">
           Driver

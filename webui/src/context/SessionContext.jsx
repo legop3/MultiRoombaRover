@@ -4,6 +4,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { immutableJSONPatch } from 'immutable-json-patch';
+import { readAdminSessionToken, saveAdminSessionToken } from '../lib/socket.js';
 import { useSocket } from './SocketContext.jsx';
 
 const INITIAL_STATE = {
@@ -358,7 +359,16 @@ export function SessionProvider({ children }) {
 
   const actions = useMemo(
     () => ({
-      login: (username, password) => emitWithAck('auth:login', { username, password }),
+      login: async (username, password, remember = false) => {
+        const result = await emitWithAck('auth:login', { username, password, remember });
+        saveAdminSessionToken(result.adminSessionToken);
+        return result;
+      },
+      logout: async () => {
+        const token = readAdminSessionToken();
+        await emitWithAck('auth:logout');
+        if (readAdminSessionToken() === token) saveAdminSessionToken(null);
+      },
       identifySession: ({ cookieUserId, fingerprintId, nickname, overseerEnabled, identitySurface } = {}) =>
         emitWithAck('session:identify', { cookieUserId, fingerprintId, nickname, overseerEnabled, identitySurface }),
       setRole: (role) => emitWithAck('session:setRole', { role }),

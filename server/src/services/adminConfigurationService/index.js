@@ -16,6 +16,7 @@ const {
   parseConfigurationFile,
   buildSecretOperationsForImport,
 } = require('../../configuration/configurationFileImporter');
+const { refreshAdministratorSockets } = require('../authService');
 const { getRole } = require('../roleService');
 
 const PASSWORD_CONFIRMATION_WINDOW_MS = 5 * 60 * 1000;
@@ -187,7 +188,6 @@ io.on('connection', (socket) => {
   });
 
   ackHandler(socket, 'adminConfig:updateAdministrator', requireRecentPassword, async (payload) => {
-    const authenticatedAdministrator = database.findAdministratorForAuthentication(socket?.data?.user?.username);
     const changes = {
       username: payload.username,
       discordId: payload.discordId,
@@ -198,23 +198,13 @@ io.on('connection', (socket) => {
       changes.passwordHash = await bcrypt.hash(String(payload.password), 12);
     }
     const administrator = database.updateAdministrator(payload.id, changes, actorFor(socket));
-    if (authenticatedAdministrator?.id === administrator.id) {
-      /*
-        Keep the current authenticated identity aligned after a self-edit. If
-        the username changed but the socket retained the old name, its next
-        password confirmation could never find the account it just updated.
-      */
-      socket.data.user = {
-        ...(socket.data.user || {}),
-        username: administrator.username,
-        discordId: administrator.discordId,
-      };
-    }
+    refreshAdministratorSockets(administrator.id, changes.passwordHash ? null : administrator);
     return { administrator, snapshot: buildAdminSnapshot() };
   });
 
   ackHandler(socket, 'adminConfig:deleteAdministrator', requireRecentPassword, ({ id }) => {
     database.deleteAdministrator(id, actorFor(socket));
+    refreshAdministratorSockets(id);
     return { snapshot: buildAdminSnapshot() };
   });
 });
