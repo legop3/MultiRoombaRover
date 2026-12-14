@@ -95,16 +95,6 @@ RUN curl --fail --location --retry 3 \
     && test -n "${neolink_binary}" \
     && install -D -m 0755 "${neolink_binary}" /output/usr/local/bin/neolink
 
-FROM architecture-check AS learning-dependencies
-# CPU-only learning dependencies are built once. Disabled installations never
-# launch Python or install packages as a side effect of starting Node.
-RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-learning-dependencies,target=/var/cache/libdnf5,sharing=locked \
-    dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True python3 python3-pip
-COPY server/src/services/roverLearningService/workers/requirements.txt /tmp/learning-requirements.txt
-RUN --mount=type=cache,target=/root/.cache/pip \
-    python3 -m venv /opt/rover-learning \
-    && /opt/rover-learning/bin/pip install -r /tmp/learning-requirements.txt
-
 FROM fedora:${FEDORA_VERSION} AS runtime
 ARG FEDORA_VERSION
 ARG TARGETARCH
@@ -151,7 +141,6 @@ COPY --from=server-dependencies /build/server/node_modules ./node_modules
 COPY --from=native-workers /build/kinect/kinect_worker ./src/services/kinectService/native/kinect_worker
 COPY --from=native-workers /build/balance-board/balance_board_worker ./src/services/balanceBoardService/native/balance_board_worker
 COPY --from=packaged-tools /output/ /
-COPY --from=learning-dependencies /opt/rover-learning /opt/rover-learning
 COPY --chmod=0755 server/mediamtx/rover-snapshot-writer.sh /usr/local/bin/rover-snapshot-writer.sh
 
 # Only the audited Balance Board bridge receives its two required socket

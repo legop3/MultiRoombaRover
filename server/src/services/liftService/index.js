@@ -1,3 +1,4 @@
+const { canUse } = require('../identityService');
 // Lift Service
 // Purpose: Provides a single global lift controller with serialized interlocked motion.
 // Scope: Owns lift command sequencing, anti-spam controls, HA wiring, and shared state publication for UI sync.
@@ -181,6 +182,7 @@ homeAssistantEvents.on('status', emitUpdate);
 
 io.on('connection', (socket) => {
     function assertFeatureAccess() {
+      if (!canUse(socket, 'lift')) throw new Error('Permission required');
       const mode = getMode();
       // Lift is a public activity feature in open and turns modes. Restricted
       // access modes mirror the rest of the server: admin mode admits normal

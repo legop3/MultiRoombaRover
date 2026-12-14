@@ -10,6 +10,7 @@ const { publishEvent } = require('../eventBus');
 
 const MODES = {
   OPEN: 'open',
+  RESTRICTED: 'restricted',
   TURNS: 'turns',
   ADMIN: 'admin',
   LOCKDOWN: 'lockdown',

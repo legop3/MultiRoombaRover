@@ -1,3 +1,4 @@
+const { canUse } = require('../identityService');
 // Separate activity ownership over the shared HA transport: no room-light
 // catalog, policy, or automation is consulted by this service.
 const EventEmitter = require('events');
@@ -98,6 +99,7 @@ registerConfigurationHandler('homeAssistantActivities', (next) => {
 io.on('connection', (socket) => {
   socket.on('homeAssistantActivities:act', async (payload) => {
     try {
+      if (!canUse(socket, 'activities')) throw new Error('Activity controls permission required');
       await actions.act(payload?.id, payload?.value, { role: getRole(socket), mode: getMode() });
     } catch (error) {
       // No acknowledgement state is sent to the browser: actual entity

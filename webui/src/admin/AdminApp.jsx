@@ -10,6 +10,7 @@ import SocketConnectionPill from '../components/SocketConnectionPill/index.jsx';
 import Tabs, { Tab, TabList, TabPanels } from '../components/Tabs/index.jsx';
 import { useSessionSelector } from '../context/SessionContext.jsx';
 import { useSocket } from '../context/SocketContext.jsx';
+import UserAccessPanel from '../database/UserAccessPanel.jsx';
 import IdentityDatabasePanel from '../database/IdentityDatabasePanel.jsx';
 import useUserIdentitySync from '../hooks/useUserIdentitySync.js';
 import { useSettingsNamespace } from '../settings/index.js';
@@ -29,7 +30,7 @@ const TOP_LEVEL_SECTIONS = [
   { key: 'overview', label: 'Overview' },
   { key: 'network', label: 'Network health' },
   { key: 'fleet', label: 'Fleet operations' },
-  { key: 'users', label: 'Users and administrators', lockdownOnly: true },
+  { key: 'users', label: 'Users' },
   { key: 'configuration', label: 'Configuration', lockdownOnly: true },
   { key: 'backup-restore', label: 'Backup and restore', lockdownOnly: true },
 ];
@@ -135,6 +136,11 @@ export default function AdminApp() {
   } else if (activeSection === 'fleet') {
     content = <AdminPanelContent />;
 
+  } else if (activeSection === 'users' && isAdmin) {
+    content = <div className="space-y-1"><UserAccessPanel />
+      {isLockdown && snapshot && <details><summary>Advanced identity and administrator tools</summary>
+        <AdministratorAccounts administrators={snapshot.administrators} socket={socket} runSensitive={runSensitive} onSnapshot={setSnapshot} />
+        <IdentityDatabasePanel /></details>}</div>;
   } else if (!isLockdown) {
     content = (
       <CardFrame title="Administrator access" bodyClassName="p-1 text-sm text-slate-300">
@@ -143,13 +149,6 @@ export default function AdminApp() {
     );
   } else if (!snapshot) {
     content = <CardFrame title="Loading administration" bodyClassName="p-1 text-sm text-slate-300"><p>{loadingError || 'Loading configuration and audit state…'}</p></CardFrame>;
-  } else if (activeSection === 'users') {
-    content = (
-      <div className="space-y-0.5">
-        <AdministratorAccounts administrators={snapshot.administrators} socket={socket} runSensitive={runSensitive} onSnapshot={setSnapshot} />
-        <IdentityDatabasePanel />
-      </div>
-    );
   } else if (activeSection === 'configuration') {
     content = <ConfigurationEditor snapshot={snapshot} socket={socket} runSensitive={runSensitive} onSnapshot={setSnapshot} onReload={loadSnapshot} />;
   } else if (activeSection === 'backup-restore') {

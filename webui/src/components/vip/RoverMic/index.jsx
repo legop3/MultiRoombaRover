@@ -8,7 +8,7 @@ import { showMicConnectionNotice } from './connectionNotice.js';
 import { waitForOutboundAudioFlow } from './whipTransport.js';
 import { useControlHintLabel } from '../../ControlHint/useControlHintLabel.js';
 import KeyPill from '../../KeyPill.jsx';
-import CardFrame from '../../CardFrame/index.jsx';
+import { FaChevronDown, FaMicrophone } from 'react-icons/fa';
 
 export default function RoverMic({ roverId, warmOnMount = false, allowOpenMic = true }) {
   const { startRoverMic, readyRoverMic, stopRoverMic } = useSessionActions();
@@ -22,6 +22,7 @@ export default function RoverMic({ roverId, warmOnMount = false, allowOpenMic = 
   const micRequest = useControlSelector(control => control.state.mic?.micRequest ?? 0);
   const [localRequest, setLocalRequest] = useState(0);
   const lastRequest = useRef(null);
+  const [expanded, setExpanded] = useState(false);
   const [held, setHeld] = useState(false);
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState('');
@@ -139,9 +140,9 @@ export default function RoverMic({ roverId, warmOnMount = false, allowOpenMic = 
   }, [connected, status, stop]);
 
   return (
-    <CardFrame title="Rover mic" bodyClassName="space-y-0.5 p-0.5 text-sm text-slate-300">
+    <div className="pointer-events-auto relative border-b border-white/20 text-white">
       <div className="flex flex-wrap items-center gap-0.5">
-        <button type="button" className="button-dark inline-flex touch-none items-center gap-0.5" disabled={!available}
+        <button type="button" aria-label="Hold to talk" title="Hold to talk" className={`inline-flex h-8 touch-none items-center gap-1 px-1 ${connected && wanted ? 'text-emerald-400' : ''}`} disabled={!available}
           onPointerDown={event => {
             event.currentTarget.setPointerCapture(event.pointerId);
             setLocalRequest(value => value + 1);
@@ -157,16 +158,17 @@ export default function RoverMic({ roverId, warmOnMount = false, allowOpenMic = 
             }
           }}
           onKeyUp={() => setHeld(false)} onBlur={() => setHeld(false)}>
-          Hold to talk <KeyPill label={binding} />
+          <FaMicrophone /> <KeyPill label={binding} />
         </button>
-        <label className="surface-muted flex items-center gap-0.5 px-0.5 py-0.5 text-xs">
+        <button type="button" aria-label="Open mic options" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}><FaChevronDown /></button>
+        {expanded && <label className="absolute right-full top-0 flex whitespace-nowrap bg-black/90 items-center gap-0.5 px-0.5 py-0.5 text-xs">
           <input type="checkbox" className="accent-emerald-400" checked={open} disabled={!available || !allowOpenMic}
             onChange={event => save({ openMicEnabled: event.target.checked })} /> Open mic
-        </label>
+        </label>}
       </div>
       {status === 'connecting' && <p role="status" className="text-xs text-slate-400">Connecting mic…</p>}
       {status === 'ready' && connected && wanted && <p role="status" className="text-xs text-slate-400">Mic live</p>}
       {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
-    </CardFrame>
+    </div>
   );
 }

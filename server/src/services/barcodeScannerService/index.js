@@ -32,7 +32,7 @@ function isBeepAllowed() {
   // policy belongs with the rest of the server mode logic. Open and turns are
   // public access modes; admin and lockdown are closed modes where the scanner
   // should still accept input silently for operator testing.
-  return mode === MODES.OPEN || mode === MODES.TURNS;
+  return mode === MODES.OPEN || mode === MODES.RESTRICTED || mode === MODES.TURNS;
 }
 
 function normalizeCode(input) {

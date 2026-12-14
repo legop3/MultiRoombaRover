@@ -1,3 +1,4 @@
+const { canUse } = require('../identityService');
 // Home Assistant Hooks
 // Purpose: Registers turn/mode/socket event handlers that invoke Home Assistant runtime operations.
 // Scope: Owns permission-gated socket routes and service-triggered automation reevaluation wiring.
@@ -29,6 +30,7 @@ function registerHomeAssistantHooks(deps) {
 
   io.on('connection', (socket) => {
     function hasPermission() {
+      if (!canUse(socket, 'activities')) return false;
       const mode = getMode();
       if (mode === 'admin' && isAdmin(socket) !== true) return false;
       if (mode === 'lockdown' && isLockdownAdmin(socket) !== true) return false;

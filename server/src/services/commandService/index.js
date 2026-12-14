@@ -1,3 +1,4 @@
+const { canUse } = require('../identityService');
 // command Service
 // Purpose: Defines the command Service module and the helpers/state used by this service unit.
 // Scope: Keeps runtime behavior unchanged while isolating responsibilities into a clear module boundary.
@@ -7,7 +8,7 @@ const EventEmitter = require('events');
 const io = require('../../globals/io');
 const roverManager = require('../roverManager');
 const { isAdmin, isLockdownAdmin } = require('../roleService');
-const { isDeterred, isMuted } = require('../verificationService');
+const { isDeterred } = require('../verificationService');
 const logger = require('../../globals/logger').child('commandService');
 const { isHeadlightBlocked } = require('../../rewards/definitions/darkness');
 const homeAssistantService = require('../homeAssistantService');
@@ -290,14 +291,9 @@ function submitCommand(socket, { roverId, type, data } = {}, cb) {
     if (!isAdminSocket && isDeterred(socket)) {
       throw new Error('Not authorized');
     }
-    /*
-      Both structured song commands and raw Open Interface song payloads
-      reach this shared flag. Enforcing mute here covers the VIP MIDI beeper
-      and any future browser beeper without affecting unrelated driving.
-    */
-    if (!isAdminSocket && isSongCommand && isMuted(socket)) {
-      throw new Error('Muted');
-    }
+    const permission = isSongCommand ? 'midi' : type === 'horn' ? 'horn'
+      : ['motors', 'headlight', 'laser', 'servo', 'peripheral'].includes(type) ? 'accessories' : null;
+    if (permission && !canUse(socket, permission)) throw new Error('Permission required');
     // Rover updates run a privileged, root-owned helper on the rover. Keep this
     // in the same explicit admin-only branch as reboot instead of relying on
     // drive ownership checks, because having a turn should not grant system
@@ -309,7 +305,7 @@ function submitCommand(socket, { roverId, type, data } = {}, cb) {
       reply({ id: issueCommand(roverId, { ...payload, type }) });
       return;
     }
-    if (!isSongCommand && !roverManager.canDrive(roverId, socket)) {
+    if (!roverManager.canDrive(roverId, socket)) {
       throw new Error('Not your turn or no control');
     }
     const record = roverManager.rovers.get(roverId);

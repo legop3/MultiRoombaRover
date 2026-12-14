@@ -29,22 +29,6 @@ export function removeSignal(socket, userId, type, value) {
   return emitIdentityAdmin(socket, 'identityAdmin:removeSignal', { userId, type, value });
 }
 
-export function setVerified(socket, userId, enabled) {
-  return emitIdentityAdmin(socket, 'identityAdmin:setVerified', { userId, enabled });
-}
-
-export function setDeterrence(socket, userId, enabled, reason) {
-  return emitIdentityAdmin(socket, 'identityAdmin:setDeterrence', { userId, enabled, reason });
-}
-
-export function setMuted(socket, userId, enabled) {
-  return emitIdentityAdmin(socket, 'identityAdmin:setMuted', { userId, enabled });
-}
-
-export function setPermission(socket, userId, permissionKey, enabled) {
-  return emitIdentityAdmin(socket, 'identityAdmin:setPermission', { userId, permissionKey, enabled });
-}
-
 export function updateFeatureState(socket, userId, namespace, value) {
   return emitIdentityAdmin(socket, 'identityAdmin:updateFeatureState', { userId, namespace, value });
 }

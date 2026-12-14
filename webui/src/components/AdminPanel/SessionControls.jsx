@@ -4,6 +4,7 @@ import CardFrame from '../CardFrame/index.jsx';
 
 const MODES = [
   { key: 'open', label: 'Open' },
+  { key: 'restricted', label: 'Restricted' },
   { key: 'turns', label: 'Turns' },
   { key: 'admin', label: 'Admin' },
   { key: 'lockdown', label: 'Lockdown' },

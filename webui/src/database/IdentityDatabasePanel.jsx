@@ -11,10 +11,6 @@ import {
   getUser,
   listUsers,
   removeSignal,
-  setDeterrence,
-  setMuted,
-  setPermission,
-  setVerified,
   updateFeatureState,
 } from './identityDatabaseApi.js';
 import {
@@ -28,19 +24,7 @@ import {
 
 const FILTERS = [
   { key: 'all', label: 'All' },
-  { key: 'verified', label: 'Verified' },
-  { key: 'deterred', label: 'Deterred' },
-  { key: 'muted', label: 'Muted' },
-  { key: 'unverified', label: 'Unverified' },
 ];
-
-function StatusPill({ active, children }) {
-  return (
-    <span className={`rounded-sm px-1 py-0.25 text-[0.68rem] font-semibold ${active ? 'bg-emerald-700 text-emerald-50' : 'bg-neutral-800 text-neutral-300'}`}>
-      {children}
-    </span>
-  );
-}
 
 function UserListCard({ users, truncated, selectedUserId, query, filter, loading, onQuery, onFilter, onRefresh, onSearch, onSelect }) {
   const actions = (
@@ -85,9 +69,6 @@ function UserListCard({ users, truncated, selectedUserId, query, filter, loading
               <span className="block truncate text-[0.68rem] text-slate-400">{maskValue(user.cookieUserIds?.[0])} / {maskValue(user.fingerprintIds?.[0])}</span>
             </span>
             <span className="flex flex-col items-end gap-0.25">
-              <StatusPill active={user.verified?.enabled}>verified</StatusPill>
-              <StatusPill active={user.deterrence?.enabled}>deterred</StatusPill>
-              <StatusPill active={user.deterrence?.muted}>muted</StatusPill>
             </span>
           </button>
         )) : (
@@ -167,66 +148,6 @@ function SignalsCard({ user, onAddSignal, onRemoveSignal }) {
   );
 }
 
-function StatusCard({ user, onVerified, onDeterrence, onMuted }) {
-  const [reason, setReason] = useState(user?.deterrence?.reason || '');
-
-  return (
-    <CardFrame title="Status" bodyClassName="grid gap-0.5 p-0.5 text-sm md:grid-cols-2">
-      <div className="surface space-y-0.5 px-1 py-0.75">
-        <p className="text-xs text-slate-400">Verification</p>
-        <label className="flex items-center gap-0.5 text-slate-100">
-          <input
-            type="checkbox"
-            className="h-3.5 w-3.5 accent-emerald-500"
-            checked={Boolean(user?.verified?.enabled)}
-            onChange={(event) => onVerified(event.target.checked)}
-          />
-          <span>Verified</span>
-        </label>
-        <p className="text-xs text-slate-500">Updated {formatDateTime(user?.verified?.at)}</p>
-      </div>
-      <div className="surface space-y-0.5 px-1 py-0.75">
-        <p className="text-xs text-slate-400">Deterrence</p>
-        <label className="flex items-center gap-0.5 text-slate-100">
-          <input
-            type="checkbox"
-            className="h-3.5 w-3.5 accent-red-500"
-            checked={Boolean(user?.deterrence?.enabled)}
-            onChange={(event) => onDeterrence(event.target.checked, reason)}
-          />
-          <span>Deterred</span>
-        </label>
-        <textarea
-          className="field-input min-h-16 w-full text-xs"
-          value={reason}
-          placeholder="Deterrence reason"
-          onChange={(event) => setReason(event.target.value)}
-        />
-        <button type="button" className="button-dark text-xs" onClick={() => onDeterrence(Boolean(user?.deterrence?.enabled), reason)}>
-          Save Reason
-        </button>
-        <div className="border-t border-slate-700/70 pt-0.5">
-          <label className="flex items-center gap-0.5 text-slate-100">
-            <input
-              type="checkbox"
-              className="h-3.5 w-3.5 accent-amber-500"
-              checked={Boolean(user?.deterrence?.muted)}
-              onChange={(event) => onMuted(event.target.checked)}
-            />
-            <span>Muted</span>
-          </label>
-          {/*
-            Mute is intentionally presented inside deterrence status because
-            it is a narrower moderation action, while its own timestamp makes
-            it clear that toggling mute does not toggle full deterrence.
-          */}
-          <p className="text-xs text-slate-500">Updated {formatDateTime(user?.deterrence?.mutedAt)}</p>
-        </div>
-      </div>
-    </CardFrame>
-  );
-}
-
 function FeatureStateCard({ user, onSaveFeature, onDeleteFeature }) {
   const namespaces = Object.keys(user?.features || {}).sort();
   const initialNamespace = namespaces[0] || '';
@@ -302,33 +223,9 @@ function RawRecordCard({ user }) {
   );
 }
 
-function PermissionsCard({ user, permissions, onPermission }) {
-  const grantedKeys = new Set((user?.permissions || []).map((permission) => permission.key));
-  return (
-    <CardFrame title="Permissions" bodyClassName="grid gap-0.5 p-0.5 text-sm md:grid-cols-2">
-      {permissions.map((permission) => (
-        <label key={permission.key} className="surface space-y-0.5 px-1 py-0.75 text-slate-100">
-          <span className="flex items-center gap-0.5 font-semibold">
-            <input
-              type="checkbox"
-              className="h-3.5 w-3.5 accent-emerald-500"
-              checked={grantedKeys.has(permission.key)}
-              onChange={(event) => onPermission(permission.key, event.target.checked)}
-            />
-            {permission.label}
-          </span>
-          <span className="block text-xs text-slate-400">{permission.description}</span>
-          <code className="block text-[0.68rem] text-lime-300">{permission.key}</code>
-        </label>
-      ))}
-    </CardFrame>
-  );
-}
-
 export default function IdentityDatabasePanel() {
   const socket = useSocket();
   const [users, setUsers] = useState([]);
-  const [permissions, setPermissions] = useState([]);
   const [selectedUser, setSelectedUser] = useState(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -342,7 +239,6 @@ export default function IdentityDatabasePanel() {
       const resp = await listUsers(socket, { query, filter });
       setUsers(resp.users || []);
       setTruncated(Boolean(resp.truncated));
-      setPermissions(resp.permissions || []);
       if (selectedUser?.id) {
         const updated = await getUser(socket, selectedUser.id);
         setSelectedUser(updated.user || null);
@@ -401,17 +297,6 @@ export default function IdentityDatabasePanel() {
     runMutation((userId) => addSignal(socket, userId, type, value), 'Signal added.');
   const handleRemoveSignal = (type, value) =>
     runMutation((userId) => removeSignal(socket, userId, type, value), 'Signal removed.');
-  const handleVerified = (enabled) =>
-    runMutation((userId) => setVerified(socket, userId, enabled), 'Verification updated.');
-  const handleDeterrence = (enabled, reason) =>
-    runMutation((userId) => setDeterrence(socket, userId, enabled, reason), 'Deterrence updated.');
-  const handleMuted = (enabled) =>
-    runMutation((userId) => setMuted(socket, userId, enabled), 'Mute updated.');
-  const handlePermission = (permissionKey, enabled) =>
-    runMutation(
-      (userId) => setPermission(socket, userId, permissionKey, enabled),
-      'Permission updated.',
-    );
   const handleSaveFeature = (namespace, value) =>
     runMutation((userId) => updateFeatureState(socket, userId, namespace, value), 'Feature state saved.');
   const handleDeleteFeature = (namespace) =>
@@ -440,22 +325,12 @@ export default function IdentityDatabasePanel() {
             <Tabs defaultTab="signals">
               <TabList>
                 <Tab id="signals">Signals</Tab>
-                <Tab id="status">Status</Tab>
-                <Tab id="permissions">Permissions</Tab>
                 <Tab id="features">Feature state</Tab>
                 <Tab id="raw">Raw JSON</Tab>
               </TabList>
               <TabPanels>
                 <TabPanel id="signals">
                   <SignalsCard user={selectedUser} onAddSignal={handleAddSignal} onRemoveSignal={handleRemoveSignal} />
-                </TabPanel>
-                <TabPanel id="status">
-                  {/* These editors own drafts for one identity. Keys remount them
-                      when selection changes without effect-driven state mirroring. */}
-                  <StatusCard key={`status-${selectedUser.id}`} user={selectedUser} onVerified={handleVerified} onDeterrence={handleDeterrence} onMuted={handleMuted} />
-                </TabPanel>
-                <TabPanel id="permissions">
-                  <PermissionsCard user={selectedUser} permissions={permissions} onPermission={handlePermission} />
                 </TabPanel>
                 <TabPanel id="features">
                   <FeatureStateCard key={`features-${selectedUser.id}`} user={selectedUser} onSaveFeature={handleSaveFeature} onDeleteFeature={handleDeleteFeature} />

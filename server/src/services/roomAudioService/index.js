@@ -1,3 +1,4 @@
+const { canUse } = require('../identityService');
 const listMediaMtxItems = require('../mediaMtxService/listItems');
 const { spawn } = require('child_process');
 const EventEmitter = require('events');
@@ -19,7 +20,7 @@ let polling = false;
 let generation = 0;
 
 function canListen(socket) {
-  if (!enabled || !socket) return false;
+  if (!enabled || !socket || !canUse(socket, 'room-audio')) return false;
   const mode = getMode();
   if (mode === MODES.LOCKDOWN) return isLockdownAdmin(socket);
   if (isAdmin(socket)) return true;

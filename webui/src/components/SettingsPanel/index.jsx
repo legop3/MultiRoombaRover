@@ -1,3 +1,4 @@
+import UserProfileOptions from '../vip/UserProfileOptions.jsx';
 // Settings Panel
 // Purpose: Defines the Settings Panel module and the local helpers/components used in this file.
 // Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
@@ -263,7 +264,7 @@ export default function SettingsPanel() {
             where the minimum is removed and the original single row returns. */}
         <Tab id="keybindings" className="min-w-[calc(50%-0.125rem)] @[28rem]:min-w-0">Keybindings</Tab>
         <Tab id="controller" className="min-w-[calc(50%-0.125rem)] @[28rem]:min-w-0">Controller</Tab>
-        <Tab id="page" className="min-w-[calc(50%-0.125rem)] @[28rem]:min-w-0">Page settings</Tab>
+        <Tab id="page" className="min-w-[calc(50%-0.125rem)] @[28rem]:min-w-0">User options</Tab>
         <Tab id="admin" className="min-w-[calc(50%-0.125rem)] @[28rem]:min-w-0">Admin</Tab>
       </TabList>
       <TabPanels>
@@ -278,6 +279,7 @@ export default function SettingsPanel() {
           </div>
         </TabPanel>
         <TabPanel id="page">
+          <UserProfileOptions />
           {/* The normal two-column settings page returns at the width where two
               useful cards actually fit. The former 48rem threshold was unreachable
               in the old driver pane and incorrectly made its fallback permanent. */}

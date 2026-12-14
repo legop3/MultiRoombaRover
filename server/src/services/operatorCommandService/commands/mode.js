@@ -6,7 +6,7 @@ function createModeCommand({ MODES, setMode, setAdminReason, sanitizeMentions })
     const next = String(tokens.shift() || '').toLowerCase();
     const reasonText = tokens.join(' ').trim();
     if (!Object.values(MODES).includes(next)) {
-      await message.reply({ content: 'Invalid mode. Use one of: open, turns, admin, lockdown.', allowedMentions: { parse: [], repliedUser: false } });
+      await message.reply({ content: 'Invalid mode. Use one of: open, restricted, turns, admin, lockdown.', allowedMentions: { parse: [], repliedUser: false } });
       return;
     }
     try {

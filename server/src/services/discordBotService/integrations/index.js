@@ -31,7 +31,6 @@ function createIntegrations(deps) {
     });
 
     client.on('messageReactionAdd', (reaction, user) => {
-      dm.handleVerificationReaction(reaction, user).catch((err) => logger.warn('Error handling verification reaction', err.message));
       dm.handlePrivateAccessReaction(reaction, user).catch((err) => logger.warn('Error handling private access reaction', err.message));
     });
 
@@ -50,7 +49,6 @@ function createIntegrations(deps) {
 
     subscribeWhileReady('*', handleBusEvent);
     subscribeWhileReady('*', userAnnouncements.handleBusEvent);
-    subscribeWhileReady('verification.requested', dm.sendVerificationRequestDms);
     subscribeWhileReady('privateRoverAccess.requested', dm.sendPrivateRoverAccessRequestDms);
     subscribeWhileReady('chat:message', chat.handleChatBridgeOutbound);
     subscribeWhileReady('chat:typing', chat.handleChatTypingOutbound);

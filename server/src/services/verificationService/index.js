@@ -1,39 +1,12 @@
-// Verification Service Module
-// Purpose: Binds socket.IO verification/moderation events to the central identity service.
-// Scope: Keeps verification workflow behavior stable while moving user equality to identityService.
 const EventEmitter = require('events');
-const crypto = require('crypto');
 const io = require('../../globals/io');
 const logger = require('../../globals/logger').child('verificationService');
-const { publishEvent } = require('../eventBus');
 const { getNickname, setNickname } = require('../nicknameService');
-const { getRole, roleEvents } = require('../roleService');
+const { roleEvents } = require('../roleService');
 const {
-  identityEvents,
-  getDb,
-  identifySocket: identifyCanonicalSocket,
-  getUserById,
-  getUserForSocket,
-  getUserIdForSocket,
-  getIdentitySummary,
-  getKnownIp,
-  normalizeCookieUserId,
-  isValidCookieUserId,
-  normalizeFingerprintId,
-  isValidFingerprintId,
-  resolveUserIdForIdentity,
-  attachIdentitySignals,
-  sanitizeNickname,
-  setVerified,
-  setDeterrence,
-  setMuted,
-  listVerifiedUsers,
-  listDeterredUsers,
-  listMutedUsers,
-  resolveUserBySelector,
-  userToLegacyIdentityEntry,
+  canUse, identityEvents, identifySocket: identifyCanonicalSocket,
+  getUserIdForSocket, getIdentitySummary, sanitizeNickname,
 } = require('../identityService');
-const { shouldEnforceSingleDriverTab } = require('../../helpers/bandwidthSavings');
 
 const verificationEvents = new EventEmitter();
 const DUPLICATE_IDENTITY_DISCONNECT_DELAY_MS = 250;
@@ -63,10 +36,6 @@ function emitChange(reason, payload = {}) {
   verificationEvents.emit('change', { reason, ...payload });
 }
 
-function isAdminRole(role) {
-  return role === 'admin' || role === 'lockdown';
-}
-
 function installDeterredSocketGuard(socket) {
   socket.use(([eventName, ...eventArgs], next) => {
     if (!socket?.data?.isDeterred || DETERRED_ALLOWED_SOCKET_EVENTS.has(eventName)) {
@@ -93,33 +62,13 @@ function installDeterredSocketGuard(socket) {
 }
 
 function refreshSocketIdentityFlags(socket) {
-  const user = getUserForSocket(socket);
-  if (!socket?.data || !user) {
-    return { isVerified: false, isDeterred: false, matchedRecordId: null, reason: 'no_user' };
-  }
+  if (socket?.data) delete socket.data.accessCatalog;
+  const userId = getUserIdForSocket(socket);
+  if (!userId) return;
 
-  const role = getRole(socket);
-  const verifiedByRole = isAdminRole(role);
-  const deterredByUser = Boolean(user.deterrence?.enabled);
-  const mutedByUser = Boolean(user.deterrence?.muted);
-  socket.data.isVerified = verifiedByRole || Boolean(user.verified?.enabled);
-  socket.data.verifiedRecordId = socket.data.isVerified ? user.id : null;
-  socket.data.isDeterred = isAdminRole(role) ? false : deterredByUser;
-  socket.data.deterredRecordId = socket.data.isDeterred ? user.id : null;
-  /*
-    Mute follows the same administrator exemption as full deterrence. This
-    prevents a stored moderation flag from disabling an authenticated admin's
-    operational chat/audio tools while preserving the flag for normal roles.
-  */
-  socket.data.isMuted = isAdminRole(role) ? false : mutedByUser;
-  return {
-    isVerified: socket.data.isVerified,
-    isDeterred: socket.data.isDeterred,
-    isMuted: socket.data.isMuted,
-    matchedRecordId: user.id,
-    reason: socket.data.isVerified ? 'matched' : 'no_match',
-    userId: user.id,
-  };
+  socket.data.isDeterred = !canUse(socket, 'site');
+  socket.data.deterredRecordId = socket.data.isDeterred ? userId : null;
+  socket.data.isMuted = !canUse(socket, 'chat');
 }
 
 function identifySocket(socket, payload = {}) {
@@ -167,9 +116,7 @@ function identifySocket(socket, payload = {}) {
     fingerprintId: result.fingerprintId,
     userId: result.userId,
     overseerEnabled: Boolean(socket.data.overseerEnabled),
-    isVerified: Boolean(socket.data.isVerified),
     isDeterred: Boolean(socket.data.isDeterred),
-    reason: socket.data.isVerified ? 'matched' : 'no_match',
     identifiedAt: Date.now(),
   };
 }
@@ -190,11 +137,7 @@ function emitDuplicateIdentityAndDisconnect(socket, payload = {}) {
 
 function enforceSingleDriverSocketPerIdentity(currentSocket) {
   const currentUserId = getUserIdForSocket(currentSocket);
-  const currentRole = getRole(currentSocket);
-  const enforceForCurrentSocket = shouldEnforceSingleDriverTab({
-    isVerified: Boolean(currentSocket?.data?.isVerified),
-    isAdmin: isAdminRole(currentRole),
-  });
+  const enforceForCurrentSocket = !canUse(currentSocket, 'multi-tab');
   if (
     !currentSocket?.id ||
     !currentUserId ||
@@ -211,26 +154,14 @@ function enforceSingleDriverSocketPerIdentity(currentSocket) {
   });
 
   if (!duplicates.length) return;
-  const verifiedDuplicate = duplicates.find((candidate) => {
-    /*
-      verifiedOnly keeps the previous "verified tab wins" rule. In notAllowed
-      mode, verified users are subject to the same single-driver-tab rule, so a
-      verified duplicate should not protect the newer socket from enforcement.
-    */
-    const candidateRole = getRole(candidate);
-    const enforceForCandidate = shouldEnforceSingleDriverTab({
-      isVerified: Boolean(candidate?.data?.isVerified),
-      isAdmin: isAdminRole(candidateRole),
-    });
-    return candidate?.data?.isVerified && !enforceForCandidate;
-  });
-  if (verifiedDuplicate) {
-    logger.info('Disconnecting driver socket because its user is already active on an exempt verified socket', {
+  const exemptDuplicate = duplicates.find(candidate => canUse(candidate, 'multi-tab'));
+  if (exemptDuplicate) {
+    logger.info('Disconnecting driver socket because its user is already active on an exempt socket', {
       socketId: currentSocket.id,
-      retainedSocketId: verifiedDuplicate.id,
+      retainedSocketId: exemptDuplicate.id,
       userId: currentUserId,
     });
-    emitDuplicateIdentityAndDisconnect(currentSocket, { retainedSocketId: verifiedDuplicate.id });
+    emitDuplicateIdentityAndDisconnect(currentSocket, { retainedSocketId: exemptDuplicate.id });
     return;
   }
 
@@ -244,26 +175,6 @@ function enforceSingleDriverSocketPerIdentity(currentSocket) {
   });
 }
 
-function getPendingRequestForUser(userId) {
-  if (!userId) return null;
-  return getDb().prepare(`
-    select * from verification_requests
-    where user_id = ? and status = 'pending'
-    order by created_at desc
-    limit 1
-  `).get(userId) || null;
-}
-
-function getVerificationStateForSocket(socket) {
-  const userId = getUserIdForSocket(socket);
-  const pending = getPendingRequestForUser(userId);
-  return {
-    isVerified: Boolean(socket?.data?.isVerified),
-    pendingRequestId: pending?.id || null,
-    pendingRequestedAt: pending?.created_at || null,
-  };
-}
-
 function getModerationStateForSocket(socket) {
   return {
     isDeterred: Boolean(socket?.data?.isDeterred),
@@ -272,110 +183,14 @@ function getModerationStateForSocket(socket) {
   };
 }
 
-function createVerificationRequest(socket) {
-  if (!socket) throw new Error('Socket required');
-  refreshSocketIdentityFlags(socket);
-  const user = getUserForSocket(socket);
-  if (!user) throw new Error('Identity missing. Reconnect and try again.');
-  if (socket.data?.isVerified) throw new Error('You are already verified.');
-
-  const cookieUserId = normalizeCookieUserId(socket.data?.cookieUserId);
-  if (!cookieUserId || !isValidCookieUserId(cookieUserId)) {
-    throw new Error('Identity key format invalid.');
+// On revocation keep one driver tab per identity, including when a default changes.
+function recheckDriverTabs(userId) {
+  const latest = new Map();
+  for (const socket of io.sockets.sockets.values()) {
+    if (!['driver','ptz'].includes(socket.data.identitySurface)) continue;
+    if (!userId || socket.data.userId === userId) latest.set(socket.data.userId, socket);
   }
-
-  const existingPending = getPendingRequestForUser(user.id);
-  if (existingPending) {
-    return {
-      id: existingPending.id,
-      status: existingPending.status,
-      cookieUserId: existingPending.cookie_user_id,
-      userId: existingPending.user_id,
-    };
-  }
-
-  const request = {
-    id: `vr_${crypto.randomBytes(8).toString('hex')}`,
-    status: 'pending',
-    userId: user.id,
-    cookieUserId,
-    fingerprintId: normalizeFingerprintId(socket.data?.fingerprintId) || null,
-    nickname: getNickname(socket) || user.nickname || null,
-    ip: getKnownIp(socket) || null,
-    socketId: socket.id,
-    createdAt: Date.now(),
-  };
-
-  getDb().prepare(`
-    insert into verification_requests
-      (id, user_id, cookie_user_id, fingerprint_id, nickname, ip, socket_id, status, decision, created_at)
-    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    request.id,
-    request.userId,
-    request.cookieUserId,
-    request.fingerprintId,
-    request.nickname,
-    request.ip,
-    request.socketId,
-    request.status,
-    null,
-    request.createdAt,
-  );
-
-  publishEvent({ source: 'verification', type: 'verification.requested', payload: request });
-  emitChange('request', { requestId: request.id, socketId: socket.id, userId: user.id });
-  return request;
-}
-
-function attachDmMessage(requestId, messageId, adminDiscordId) {
-  if (!requestId || !messageId) return;
-  getDb().prepare(`
-    insert or ignore into verification_dm_messages (message_id, request_id, admin_discord_id, created_at)
-    values (?, ?, ?, ?)
-  `).run(String(messageId), String(requestId), adminDiscordId ? String(adminDiscordId) : null, Date.now());
-}
-
-function rowToRequest(row) {
-  if (!row) return null;
-  return {
-    id: row.id,
-    userId: row.user_id,
-    cookieUserId: row.cookie_user_id,
-    fingerprintId: row.fingerprint_id,
-    nickname: row.nickname,
-    ip: row.ip,
-    socketId: row.socket_id,
-    status: row.status,
-    decision: row.decision,
-    createdAt: row.created_at,
-    resolvedAt: row.resolved_at,
-    resolvedBy: row.resolved_by,
-  };
-}
-
-function getPendingRequestById(requestId) {
-  if (!requestId) return null;
-  return rowToRequest(getDb().prepare(`
-    select * from verification_requests
-    where id = ? and status = 'pending'
-  `).get(String(requestId)));
-}
-
-function getRequestByMessageId(messageId) {
-  if (!messageId) return null;
-  const map = getDb().prepare('select * from verification_dm_messages where message_id = ?').get(String(messageId));
-  if (!map) return null;
-  const request = rowToRequest(getDb().prepare('select * from verification_requests where id = ?').get(map.request_id));
-  return request ? {
-    request,
-    map: {
-      requestId: map.request_id,
-      messageId: map.message_id,
-      adminDiscordId: map.admin_discord_id,
-      createdAt: map.created_at,
-    },
-  } : null;
+  for (const socket of latest.values()) enforceSingleDriverSocketPerIdentity(socket);
 }
 
 function refreshSocketsForUser(userId) {
@@ -384,208 +199,6 @@ function refreshSocketsForUser(userId) {
     refreshSocketIdentityFlags(socket);
     emitChange('user_refresh', { socketId: socket.id, userId });
   });
-}
-
-function approveRequest(requestId, actorDiscordId) {
-  const request = getPendingRequestById(requestId);
-  if (!request) throw new Error('Request not found or already resolved.');
-  const resolvedAt = Date.now();
-  const actor = actorDiscordId ? String(actorDiscordId) : null;
-
-  getDb().prepare(`
-    update verification_requests
-    set status = 'approved', decision = 'approved', resolved_at = ?, resolved_by = ?
-    where id = ? and status = 'pending'
-  `).run(resolvedAt, actor, requestId);
-
-  setVerified(request.userId, { enabled: true, actor, at: resolvedAt });
-  refreshSocketsForUser(request.userId);
-
-  publishEvent({
-    source: 'verification',
-    type: 'verification.resolved',
-    payload: {
-      requestId,
-      decision: 'approved',
-      userId: request.userId,
-      cookieUserId: request.cookieUserId,
-      nickname: request.nickname,
-      resolvedBy: actor,
-      resolvedAt,
-    },
-  });
-  emitChange('approve', { requestId, userId: request.userId });
-}
-
-function denyRequest(requestId, actorDiscordId) {
-  const request = getPendingRequestById(requestId);
-  if (!request) throw new Error('Request not found or already resolved.');
-  const resolvedAt = Date.now();
-  const actor = actorDiscordId ? String(actorDiscordId) : null;
-  getDb().prepare(`
-    update verification_requests
-    set status = 'denied', decision = 'denied', resolved_at = ?, resolved_by = ?
-    where id = ? and status = 'pending'
-  `).run(resolvedAt, actor, requestId);
-
-  publishEvent({
-    source: 'verification',
-    type: 'verification.resolved',
-    payload: {
-      requestId,
-      decision: 'denied',
-      userId: request.userId,
-      cookieUserId: request.cookieUserId,
-      nickname: request.nickname,
-      resolvedBy: actor,
-      resolvedAt,
-    },
-  });
-  emitChange('deny', { requestId, userId: request.userId });
-}
-
-function removeVerifiedUser(selector, removedBy = null) {
-  const resolved = resolveUserBySelector(selector, { includeVerified: true, includeDeterred: false });
-  if (resolved.error || !resolved.user) {
-    throw new Error(resolved.error === 'ambiguous_nickname' ? 'Nickname matches multiple users.' : 'Verified user not found.');
-  }
-  const removed = setVerified(resolved.user.id, { enabled: false, actor: removedBy || null });
-  refreshSocketsForUser(resolved.user.id);
-  emitChange('remove', { userId: resolved.user.id });
-  publishEvent({
-    source: 'verification',
-    type: 'verification.userRemoved',
-    payload: {
-      userId: removed.id,
-      cookieUserId: removed.cookieUserIds[0] || null,
-      nickname: removed.nickname,
-      removedBy,
-      removedAt: Date.now(),
-    },
-  });
-  return userToLegacyIdentityEntry(removed);
-}
-
-function deterUser(selector, options = {}) {
-  const rawSelector = String(selector || '').trim();
-  if (!rawSelector) throw new Error('Selector required.');
-  let resolved = resolveUserBySelector(rawSelector, { includeVerified: true, includeDeterred: true });
-
-  if (resolved.error === 'not_found') {
-    const cookie = normalizeCookieUserId(rawSelector);
-    const fingerprint = normalizeFingerprintId(rawSelector);
-    if (cookie && isValidCookieUserId(cookie)) {
-      const userId = resolveUserIdForIdentity({ cookieUserId: cookie }, { create: true });
-      resolved = { user: attachIdentitySignals(userId, { cookieUserId: cookie }) };
-    } else if (fingerprint && isValidFingerprintId(fingerprint)) {
-      const userId = resolveUserIdForIdentity({ fingerprintId: fingerprint }, { create: true });
-      resolved = { user: attachIdentitySignals(userId, { fingerprintId: fingerprint }) };
-    }
-  }
-
-  if (resolved.error || !resolved.user) {
-    throw new Error(resolved.error === 'ambiguous_nickname' ? 'Nickname matches multiple users.' : 'User not found.');
-  }
-
-  const wasDeterred = Boolean(resolved.user.deterrence?.enabled);
-  const user = setDeterrence(resolved.user.id, {
-    enabled: true,
-    reason: String(options?.reason || '').trim() || null,
-    actor: options?.actor ? String(options.actor) : null,
-    at: Date.now(),
-  });
-  refreshSocketsForUser(user.id);
-  publishEvent({
-    source: 'moderation',
-    type: wasDeterred ? 'moderation.deterrenceUpdated' : 'moderation.deterred',
-    payload: {
-      id: user.id,
-      userId: user.id,
-      cookieUserId: user.cookieUserIds[0] || null,
-      fingerprintId: user.fingerprintIds[0] || null,
-      nickname: user.nickname,
-      knownIps: user.knownIps,
-      reason: user.deterrence.reason,
-      actor: options?.actor ? String(options.actor) : null,
-      ts: Date.now(),
-    },
-  });
-  emitChange('deter_update', { userId: user.id });
-  return { ...userToLegacyIdentityEntry(user), created: !wasDeterred };
-}
-
-function undeterUser(selector, removedBy = null) {
-  const resolved = resolveUserBySelector(selector, { includeVerified: true, includeDeterred: true });
-  if (resolved.error || !resolved.user || !resolved.user.deterrence?.enabled) {
-    throw new Error(resolved.error === 'ambiguous_nickname' ? 'Nickname matches multiple users.' : 'Deterred user not found.');
-  }
-  const user = setDeterrence(resolved.user.id, { enabled: false, actor: removedBy || null });
-  refreshSocketsForUser(user.id);
-  const removedAt = Date.now();
-  emitChange('deter_remove', { userId: user.id });
-  publishEvent({
-    source: 'moderation',
-    type: 'moderation.undeterred',
-    payload: {
-      id: user.id,
-      userId: user.id,
-      cookieUserId: user.cookieUserIds[0] || null,
-      nickname: user.nickname,
-      removedBy: removedBy ? String(removedBy) : null,
-      removedAt,
-    },
-  });
-  return userToLegacyIdentityEntry(user);
-}
-
-function setUserMute(selector, enabled, actor = null) {
-  const resolved = resolveUserBySelector(selector, { includeVerified: true, includeDeterred: true });
-  if (resolved.error || !resolved.user) {
-    throw new Error(resolved.error === 'ambiguous_nickname' ? 'Nickname matches multiple users.' : 'User not found.');
-  }
-
-  const user = setMuted(resolved.user.id, {
-    enabled,
-    actor: actor ? String(actor) : null,
-    at: Date.now(),
-  });
-  refreshSocketsForUser(user.id);
-  publishEvent({
-    source: 'moderation',
-    type: enabled ? 'moderation.muted' : 'moderation.unmuted',
-    payload: {
-      userId: user.id,
-      cookieUserId: user.cookieUserIds[0] || null,
-      nickname: user.nickname,
-      actor: actor ? String(actor) : null,
-      ts: Date.now(),
-    },
-  });
-  emitChange(enabled ? 'mute_update' : 'mute_remove', { userId: user.id });
-  return userToLegacyIdentityEntry(user);
-}
-
-function muteUser(selector, actor = null) {
-  return setUserMute(selector, true, actor);
-}
-
-function unmuteUser(selector, actor = null) {
-  return setUserMute(selector, false, actor);
-}
-
-function reevaluateSocketVerification(socket) {
-  return refreshSocketIdentityFlags(socket);
-}
-
-function reevaluateSocketDeterrence(socket) {
-  return refreshSocketIdentityFlags(socket);
-}
-
-function getVerificationStatus(socket) {
-  return {
-    isVerified: Boolean(socket?.data?.isVerified),
-    recordId: socket?.data?.verifiedRecordId || null,
-  };
 }
 
 /*
@@ -629,14 +242,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('verification:request', (_, cb = () => {}) => {
-    try {
-      const request = createVerificationRequest(socket);
-      cb({ success: true, requestId: request.id, status: request.status });
-    } catch (err) {
-      cb({ error: err.message });
-    }
-  });
+
 });
 
 roleEvents.on('change', ({ socket }) => {
@@ -645,18 +251,33 @@ roleEvents.on('change', ({ socket }) => {
     refreshSocketIdentityFlags(socket);
     emitChange('role_change', { socketId: socket.id, userId: getUserIdForSocket(socket) });
   } catch (err) {
-    logger.warn('Failed to reevaluate verification on role change', err.message);
+    logger.warn('Failed to refresh permissions on role change', err.message);
   }
 });
 
-identityEvents.on('change', ({ userId, reason, previousUserId } = {}) => {
+identityEvents.on('change', ({ userId, reason, previousUserId, permissionKey } = {}) => {
+  if (permissionKey === 'multi-tab') recheckDriverTabs(userId);
+  if (reason === 'access_default') {
+    for (const socket of io.sockets.sockets.values()) {
+      refreshSocketIdentityFlags(socket);
+      emitChange('access_default', { socketId: socket.id });
+      if (permissionKey === 'site' && socket.data.isDeterred) socket.conn.close();
+      if (permissionKey === 'remote' && socket.data.role === 'spectator' && !require('../authService').canBecomeSpectator(socket)) socket.conn.close();
+    }
+    return;
+  }
   if (!userId) return;
   // A live identify on the same account already refreshes and notifies
   // that socket through identifySocket. It does not change other sessions.
   if (reason === 'identify' && userId === previousUserId) return;
   refreshSocketsForUser(userId);
+  if (reason === 'access' && permissionKey === 'remote') {
+    for (const socket of io.sockets.sockets.values()) {
+      if (socket.data.userId === userId && socket.data.role === 'spectator' && !require('../authService').canBecomeSpectator(socket)) socket.conn.close();
+    }
+  }
 
-  if (reason === 'deterred') {
+  if (reason === 'access' && permissionKey === 'site') {
     io.sockets.sockets.forEach((socket) => {
       if (getUserIdForSocket(socket) !== userId || !socket.data?.isDeterred) return;
 
@@ -687,27 +308,9 @@ identityEvents.on('change', ({ userId, reason, previousUserId } = {}) => {
 
 module.exports = {
   identifySocket,
-  getVerificationStatus,
-  getIdentitySummary,
-  getVerificationStateForSocket,
-  getModerationStateForSocket,
-  createVerificationRequest,
-  attachDmMessage,
-  getRequestByMessageId,
-  approveRequest,
-  denyRequest,
-  listVerifiedUsers,
-  removeVerifiedUser,
-  listDeterredUsers,
-  listMutedUsers,
-  deterUser,
-  undeterUser,
-  muteUser,
-  unmuteUser,
-  isVerified: (socket) => Boolean(socket?.data?.isVerified),
   isDeterred: (socket) => Boolean(socket?.data?.isDeterred),
   isMuted: (socket) => Boolean(socket?.data?.isMuted),
-  reevaluateSocketVerification,
-  reevaluateSocketDeterrence,
+  getModerationStateForSocket,
+  getIdentitySummary,
   verificationEvents,
 };

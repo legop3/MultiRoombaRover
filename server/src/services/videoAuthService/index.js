@@ -8,7 +8,6 @@ const roomAudioService = require('../roomAudioService');
 const videoSessions = require('../videoSessions');
 const { getMode, MODES } = require('../modeManager');
 const { isAdmin, isLockdownAdmin, getRole } = require('../roleService');
-const { isVerified } = require('../verificationService');
 const turnService = require('../turnService');
 const roverManager = require('../roverManager');
 const ptzCameraService = require('../ptzCameraService');
@@ -25,7 +24,6 @@ const { canAccessStream } = createVideoAuthPolicy({
   isAdmin,
   isLockdownAdmin,
   getRole,
-  isVerified,
   turnService,
   roverManager,
   ptzCameraService,

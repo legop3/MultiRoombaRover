@@ -1,3 +1,4 @@
+import { useSessionSelector } from '../../../../../context/SessionContext.jsx';
 // Driver Activities Tab
 // Purpose: Owns the shared desktop/mobile ordering of activity cards.
 import { TabPanel } from '../../../../../components/Tabs/index.jsx';
@@ -12,13 +13,14 @@ import { themeGapClass } from '../../../../../themes/index.js';
 import { useLayout } from '../../../../LayoutContext.jsx';
 
 export default function ActivitiesTab() {
+  const permissions = useSessionSelector(state => state.session?.permissions);
   const layout = useLayout();
   return (
     <TabPanel id="activities">
       <div className={`flex flex-col ${layout === 'desktop' ? 'gap-y-2' : themeGapClass}`}>
-        <NeatoCard />
-        <LiftCard />
-        <HomeAssistantActivitiesPanel />
+        {permissions?.neato && <NeatoCard />}
+        {permissions?.lift && <LiftCard />}
+        {permissions?.activities && <HomeAssistantActivitiesPanel />}
         <BalanceBoardPanel />
         <BarcodeGamesPanel />
         <ButtonBoxPanel />

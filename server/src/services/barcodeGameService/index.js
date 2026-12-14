@@ -1,3 +1,4 @@
+const { canUse } = require('../identityService');
 // Barcode Game Service
 // Purpose: Coordinates global barcode games, voting, player attribution, and
 // persistent scan counters for the scanner station.
@@ -1140,6 +1141,7 @@ io.on('connection', (socket) => {
     socket.on('barcodeGame:vote', ({ gameId } = {}, cb = () => {}) => {
       if (!enabled) return cb({ error: 'barcode games disabled' });
       try {
+        if (!canUse(socket, 'barcode')) throw new Error('Voting permission required');
         cb(setVote(socket, gameId));
       } catch (err) {
         logger.warn('Barcode game vote failed', { error: err.message, gameId });

@@ -3,7 +3,7 @@
 // Scope: Supplies transport-neutral metadata; execution handlers remain focused on server operations.
 const CATEGORIES = {
   system: { title: 'System', names: ['help', 'status', 'replay', 'time-status'] },
-  admin: { title: 'Admin', names: ['lock', 'unlock', 'mode', 'reason', 'goal', 'green', 'kick', 'verify', 'deter', 'permissions'] },
+  admin: { title: 'Admin', names: ['lock', 'unlock', 'mode', 'reason', 'goal', 'green', 'kick', 'permissions'] },
   features: { title: 'Features', names: ['lights', 'ha', 'lift', 'neato'] },
   discord: { title: 'Discord', names: ['bridge'] },
 };
@@ -16,7 +16,7 @@ function buildCommandRegistry(prefix, timeCommand) {
     'time-status': { category: 'system', summary: 'Show the current time status.', usage: timeCommand ? [timeCommand] : [] },
     lock: { category: 'admin', summary: 'Lock a rover.', usage: [`${prefix} lock <rover>`], access: 'Admin', permission: 'admin' },
     unlock: { category: 'admin', summary: 'Unlock a rover.', usage: [`${prefix} unlock <rover>`], access: 'Admin', permission: 'admin' },
-    mode: { category: 'admin', summary: 'Change the server mode.', usage: [`${prefix} mode <open|turns|admin|lockdown>`], access: 'Admin', permission: 'admin' },
+    mode: { category: 'admin', summary: 'Change the server mode.', usage: [`${prefix} mode <open|restricted|turns|admin|lockdown>`], access: 'Admin', permission: 'admin' },
     reason: { category: 'admin', summary: 'Show, set, or clear the admin-mode reason.', usage: [`${prefix} reason [text|clear]`], access: 'Admin to change' },
     goal: { category: 'admin', summary: 'Show, set, or clear the global objective.', usage: [`${prefix} goal [text|clear]`], access: 'Admin to change' },
     // Green mode is fundamentally a server theme. Home Assistant lighting is
@@ -38,25 +38,13 @@ function buildCommandRegistry(prefix, timeCommand) {
       unavailableLabel: 'Home Assistant',
     },
     kick: { category: 'admin', summary: 'Remove a user from their current rover.', usage: [`${prefix} kick <user> [reason]`], access: 'Admin', permission: 'admin' },
-    verify: { category: 'admin', summary: 'List or remove verified identities.', usage: [`${prefix} verify list`, `${prefix} verify remove <identity>`], access: 'Lockdown admin', permission: 'lockdown-admin' },
-    deter: {
-      category: 'admin',
-      summary: 'Manage identity deterrence and mute status.',
-      usage: [
-        `${prefix} deter list`,
-        `${prefix} deter ban <identity>`,
-        `${prefix} deter unban <identity>`,
-        `${prefix} deter mute <identity>`,
-        `${prefix} deter unmute <identity>`,
-      ],
-      access: 'Lockdown admin',
-      permission: 'lockdown-admin',
-    },
     permissions: {
       category: 'admin',
       summary: 'Manage registered user permissions.',
       usage: [
         `${prefix} permissions list [permission]`,
+        `${prefix} permissions inspect <user>`,
+        `${prefix} permissions reset <permission> <user>`,
         `${prefix} permissions grant <permission> <user>`,
         `${prefix} permissions revoke <permission> <user>`,
       ],

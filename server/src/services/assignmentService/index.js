@@ -71,6 +71,8 @@ modeEvents.on('change', (mode) => {
         releaseAssignment(socket, roverId);
       }
     }
+  } else if (mode === MODES.RESTRICTED) {
+    for (const id of new Set(assignments.values())) reassignFromRover(id);
   } else if (mode === MODES.LOCKDOWN) {
     for (const [socketId, roverId] of assignments.entries()) {
       const socket = socketRefs.get(socketId);
@@ -79,6 +81,12 @@ modeEvents.on('change', (mode) => {
       }
     }
   }
+  reassignWaiting();
+});
+
+require('../identityService').identityEvents.on('change', ({ reason, permissionKey }) => {
+  if (!['access','access_default'].includes(reason) || !['drive','site','private','restricted'].includes(permissionKey)) return;
+  for (const id of new Set(assignments.values())) reassignFromRover(id);
   reassignWaiting();
 });
 

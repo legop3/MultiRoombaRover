@@ -39,7 +39,7 @@ export const HELP_CONTENT = {
         type: 'list',
         title: 'Page layout',
         items: [
-          'Room, Activities, and VIP are in the left sidebar.',
+          'Room, Activities, and Access are in the left sidebar.',
           'Chat/Rovers, Help, and Settings are in the right sidebar.',
         ],
       },
@@ -163,7 +163,7 @@ export const HELP_CONTENT = {
         type: 'list',
         title: 'More controls',
         items: [
-          'Chat, Activities, VIP, Room Lights, Help, and Settings are below the rover controls.',
+          'Chat, Activities, Access, Room Lights, Help, and Settings are below the rover controls.',
         ],
       },
     ],
@@ -200,7 +200,7 @@ export const HELP_CONTENT = {
         type: 'list',
         title: 'More controls',
         items: [
-          'Chat, Activities, VIP, Room Lights, Help, and Settings are below the rover controls.',
+          'Chat, Activities, Access, Room Lights, Help, and Settings are below the rover controls.',
         ],
       },
     ],

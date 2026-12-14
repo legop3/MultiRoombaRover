@@ -27,6 +27,8 @@ function createPermissionsCommand({
   function helpText() {
     return [
       '**User permissions**',
+      `- \`${prefix} permissions inspect <user>\`: show effective permissions.`,
+      `- \`${prefix} permissions reset <permission> <user>\`: use the default.`,
       `- \`${prefix} permissions\`: list available permissions.`,
       `- \`${prefix} permissions list <permission>\`: list users with a permission.`,
       `- \`${prefix} permissions grant <permission> <user>\`: grant a permission.`,
@@ -46,10 +48,17 @@ function createPermissionsCommand({
       return message.reply({ content: 'Only admins can manage user permissions.', allowedMentions: plain });
     }
 
-    const action = (tokens.shift() || 'help').toLowerCase();
+    const action = (tokens.shift() || 'list').toLowerCase();
     if (action === 'help') return message.reply({ content: helpText(), allowedMentions: plain });
 
-    if (action !== 'list' && action !== 'grant' && action !== 'revoke') {
+    if (action === 'inspect') {
+      const resolved = resolveIdentitySelector(tokens.join(' ').trim(), commandCandidates(listUsersForAdmin()));
+      if (resolved.error) return message.reply({ content: sanitizeMentions(resolved.error), allowedMentions: plain });
+      const rows = require('../../identityService').getAccess(resolved.record.id);
+      const lines = rows.map(p => `${p.label}: ${p.enabled ? 'allowed' : 'denied'}${p.override === null ? ' (default)' : ''}`);
+      return message.reply({ content: sanitizeMentions([resolved.record.nickname || resolved.record.id, ...lines].join('\n')), allowedMentions: plain });
+    }
+    if (action !== 'list' && action !== 'grant' && action !== 'revoke' && action !== 'reset') {
       return message.reply({ content: `Unknown permissions command.\n${helpText()}`, allowedMentions: plain });
     }
 
@@ -91,12 +100,14 @@ function createPermissionsCommand({
 
     try {
       const user = setUserPermission(resolved.record.id, permission.key, {
-        enabled: action === 'grant',
+        enabled: action === 'reset' ? null : action === 'grant',
         actor: message.actor?.id || null,
         at: Date.now(),
       });
+      const result = action === 'grant' ? 'Granted' : action === 'revoke' ? 'Revoked' : 'Reset';
+      const enabled = action === 'reset' ? user.permissions.some(p => p.key === permission.key) : action === 'grant';
       return message.reply({
-        content: sanitizeMentions(`${action === 'grant' ? 'Granted' : 'Revoked'} ${permission.label} for ${user.nickname || 'unknown'} (${user.id}).`),
+        content: sanitizeMentions(`${result} ${permission.label} for ${user.nickname || 'unknown'} (${user.id}). Access is ${enabled ? 'allowed' : 'denied'}${action === 'reset' ? ' by default' : ''}.`),
         allowedMentions: plain,
       });
     } catch (err) {

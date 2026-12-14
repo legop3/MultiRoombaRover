@@ -4,19 +4,15 @@
 // making individual services duplicate the validated database configuration contract.
 const { loadConfig } = require('../configuration');
 
-const MULTI_TAB_MODES = new Set(['allowed', 'verifiedOnly', 'notAllowed']);
 const VIDEO_MODES = new Set(['snapshots', 'live']);
-const EXTERNAL_SPECTATOR_ACCESS_MODES = new Set(['off', 'on', 'verifiedOnly', 'admin']);
 
 const DEFAULT_BANDWIDTH_SAVINGS = Object.freeze({
-  multiTabProtection: 'verifiedOnly',
   pauseHiddenRoverVideo: false,
   nonTurnVideo: Object.freeze({
     mode: 'snapshots',
     userThreshold: 0,
   }),
   externalSpectatorVideo: 'snapshots',
-  externalSpectatorAccess: 'on',
 });
 
 function normalizeEnum(value, allowed, fallback) {
@@ -58,11 +54,6 @@ function normalizeNonTurnVideo(value) {
 function buildBandwidthSavingsPolicy(config = loadConfig()) {
   const raw = config.bandwidthSavings || {};
   return {
-    multiTabProtection: normalizeEnum(
-      raw.multiTabProtection,
-      MULTI_TAB_MODES,
-      DEFAULT_BANDWIDTH_SAVINGS.multiTabProtection,
-    ),
     pauseHiddenRoverVideo: normalizeBoolean(
       raw.pauseHiddenRoverVideo,
       DEFAULT_BANDWIDTH_SAVINGS.pauseHiddenRoverVideo,
@@ -72,11 +63,6 @@ function buildBandwidthSavingsPolicy(config = loadConfig()) {
       raw.externalSpectatorVideo,
       VIDEO_MODES,
       DEFAULT_BANDWIDTH_SAVINGS.externalSpectatorVideo,
-    ),
-    externalSpectatorAccess: normalizeEnum(
-      raw.externalSpectatorAccess,
-      EXTERNAL_SPECTATOR_ACCESS_MODES,
-      DEFAULT_BANDWIDTH_SAVINGS.externalSpectatorAccess,
     ),
   };
 }
@@ -88,18 +74,6 @@ function getBandwidthSavingsPolicy() {
     applied revision. Tests may still supply explicit documents directly.
   */
   return buildBandwidthSavingsPolicy(loadConfig());
-}
-
-function shouldEnforceSingleDriverTab({ isVerified = false, isAdmin = false } = {}) {
-  const { multiTabProtection } = getBandwidthSavingsPolicy();
-  if (multiTabProtection === 'allowed') return false;
-  if (multiTabProtection === 'notAllowed') return true;
-  /*
-    verifiedOnly preserves the old behavior: trusted users can run multiple
-    driver tabs for operations/testing, while anonymous users are limited to one
-    active driver surface for fairness and bandwidth.
-  */
-  return !isVerified && !isAdmin;
 }
 
 function shouldUseSnapshotsForNonTurnVideo({ controllableUserCount = 0 } = {}) {
@@ -118,31 +92,10 @@ function shouldUseSnapshotsForExternalSpectatorVideo() {
   return getBandwidthSavingsPolicy().externalSpectatorVideo === 'snapshots';
 }
 
-function canUseExternalSpectatorAccess({
-  isLocal = false,
-  isAdmin = false,
-  isVerified = false,
-  hasGrant = false,
-} = {}) {
-  /*
-    Local/LAN spectators are not the upload-bandwidth problem, and admins need
-    to retain access for maintenance. The configured external mode only applies
-    to ordinary non-local spectator sockets.
-  */
-  if (isLocal || isAdmin) return true;
-  const { externalSpectatorAccess } = getBandwidthSavingsPolicy();
-  if (externalSpectatorAccess === 'off') return false;
-  if (externalSpectatorAccess === 'verifiedOnly') return Boolean(isVerified);
-  if (externalSpectatorAccess === 'admin') return Boolean(hasGrant);
-  return true;
-}
-
 module.exports = {
   DEFAULT_BANDWIDTH_SAVINGS,
   buildBandwidthSavingsPolicy,
   getBandwidthSavingsPolicy,
-  shouldEnforceSingleDriverTab,
   shouldUseSnapshotsForNonTurnVideo,
   shouldUseSnapshotsForExternalSpectatorVideo,
-  canUseExternalSpectatorAccess,
 };

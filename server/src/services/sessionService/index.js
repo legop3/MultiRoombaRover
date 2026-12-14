@@ -34,7 +34,6 @@ const {
 const { getVoteStatus: getOverseerVoteStatus } = require('../overseerControlService');
 const { getNickname, nicknameEvents } = require('../nicknameService');
 const {
-  getVerificationStateForSocket,
   getModerationStateForSocket,
   getIdentitySummary,
   verificationEvents,
@@ -51,13 +50,11 @@ const { getAdminReason } = require('../adminReasonService');
 const { subscribe } = require('../eventBus');
 const { getSocketIp, isLocalNetwork } = require('../../helpers/ipResolver');
 const {
-  canUseExternalSpectatorAccess,
   getBandwidthSavingsPolicy,
   shouldUseSnapshotsForNonTurnVideo,
 } = require('../../helpers/bandwidthSavings');
 const {
-  getFeatureState,
-  getUserIdForSocket,
+  getSocketAccess, canUse,
 } = require('../identityService');
 const { getSourceChannels, sourceGainEvents } = require('../roverSpeakerService/sourceMixer');
 const { getMicState, micEvents } = require('../roverSpeakerService/sources/mic');
@@ -79,19 +76,10 @@ const {
   filterTurnQueuesForSocket,
 } = require('./filters');
 
-const SPECTATOR_ACCESS_NAMESPACE = 'spectatorAccess';
-
-function hasExternalSpectatorGrant(socket) {
-  const userId = getUserIdForSocket(socket);
-  if (!userId) return false;
-  const state = getFeatureState(userId, SPECTATOR_ACCESS_NAMESPACE, {});
-  return Boolean(state?.external);
-}
-
 function buildBandwidthSavingsSessionState(socket, controllableUserCount = 0) {
   const policy = getBandwidthSavingsPolicy();
   const local = isLocalNetwork(getSocketIp(socket));
-  const granted = hasExternalSpectatorGrant(socket);
+  const granted = canUse(socket, 'remote');
   return {
     ...policy,
     nonTurnVideo: {
@@ -105,12 +93,7 @@ function buildBandwidthSavingsSessionState(socket, controllableUserCount = 0) {
       decisions in auth and video services, so the UI remains advisory only.
     */
     externalSpectatorGranted: granted,
-    canUseExternalSpectatorAccess: canUseExternalSpectatorAccess({
-      isLocal: local,
-      isAdmin: isAdmin(socket),
-      isVerified: Boolean(socket?.data?.isVerified),
-      hasGrant: granted,
-    }),
+    canUseExternalSpectatorAccess: local || granted,
   };
 }
 
@@ -245,10 +228,10 @@ function buildSession(socket) {
     driverAd: getDriverAd(),
     timezone: getServerTimezone(),
     identity: getIdentitySummary(socket),
-    verification: getVerificationStateForSocket(socket),
+    access: getSocketAccess(socket),
+    permissions: Object.fromEntries(socket.data.accessCatalog.map(p => [p.key, isAdmin(socket) || p.enabled])),
     moderation: getModerationStateForSocket(socket),
     privateRoverAccess: getPrivateRoverAccessStateForSocket(socket),
-    isVerified: Boolean(socket?.data?.isVerified),
     roverMics: getMicState(),
     roverFiles: getFilePlaybackState(),
     speakerSourceChannels: isAdmin(socket) ? getSourceChannels() : null,

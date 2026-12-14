@@ -82,8 +82,7 @@ export function ChatProvider({ children }) {
   const masterVolume = Number.isFinite(audioSettings?.masterVolume) ? audioSettings.masterVolume : AUDIO_SETTINGS_DEFAULTS.masterVolume;
   const alertVolume = Number.isFinite(audioSettings?.alertVolume) ? audioSettings.alertVolume : AUDIO_SETTINGS_DEFAULTS.alertVolume;
   const effectiveAlertVolume = Math.max(0, Math.min(1, masterVolume * alertVolume));
-  const isVerified = Boolean(session?.isVerified);
-  const profileImage = isVerified ? String(profileSettings?.profileImageUrl || '').trim() : '';
+  const profileImage = String(profileSettings?.profileImageUrl || '').trim();
 
   const rebuildTyping = useCallback(() => {
     const entries = Array.from(typingRef.current.values())

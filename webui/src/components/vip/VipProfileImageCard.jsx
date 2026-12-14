@@ -19,7 +19,7 @@ function normalizeHttpUrl(value) {
   }
 }
 
-export default function VipProfileImageCard({ isVerified = false, fullWidth = false, onMessage }) {
+export default function VipProfileImageCard({ fullWidth = false, onMessage }) {
   const { value: profile, save: saveProfile } = useSettingsNamespace('profile', {
     nickname: '',
     profileImageUrl: '',
@@ -34,15 +34,11 @@ export default function VipProfileImageCard({ isVerified = false, fullWidth = fa
 
   const normalizedInput = useMemo(() => normalizeHttpUrl(input), [input]);
   const hasUnsaved = String(input || '').trim() !== stored;
-  const canSave = Boolean(isVerified && hasUnsaved && (normalizedInput || !String(input || '').trim()));
+  const canSave = Boolean(hasUnsaved && (normalizedInput || !String(input || '').trim()));
   const wrapClass = fullWidth ? 'w-full' : flowWrapClass;
 
   const handleSave = async (event) => {
     event.preventDefault();
-    if (!isVerified) {
-      onMessage?.('Verify your account before setting a profile image URL.');
-      return;
-    }
     setWorking(true);
     onMessage?.('');
     try {
@@ -58,7 +54,7 @@ export default function VipProfileImageCard({ isVerified = false, fullWidth = fa
     <CardFrame title="Chat profile image URL" className={wrapClass} bodyClassName="text-sm text-slate-300">
       <form className={innerFlowClass} onSubmit={handleSave}>
         <p className="text-xs text-slate-500">
-          Verified users can set a custom avatar for chat and Discord bridge messages.
+          Set a custom avatar for chat and Discord bridge messages.
         </p>
         <input
           className={fieldClass}
@@ -67,7 +63,7 @@ export default function VipProfileImageCard({ isVerified = false, fullWidth = fa
           placeholder="https://example.com/avatar.png"
           value={input}
           onChange={(event) => setInput(event.target.value)}
-          disabled={!isVerified || working}
+          disabled={working}
         />
         {!normalizedInput && String(input || '').trim() ? (
           <p className="text-xs text-amber-300">Enter a valid http/https image URL.</p>
@@ -79,7 +75,7 @@ export default function VipProfileImageCard({ isVerified = false, fullWidth = fa
           <button
             type="button"
             className="button-dark text-sm disabled:opacity-50"
-            disabled={!isVerified || working || !stored}
+            disabled={working || !stored}
             onClick={() => setInput('')}
           >
             Clear

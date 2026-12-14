@@ -17,16 +17,6 @@ const liftService = require('../liftService');
 const neatoService = require('../neatoService');
 const { isFeatureEnabled } = require('../../configuration');
 const {
-  listVerifiedUsers,
-  removeVerifiedUser,
-  listDeterredUsers,
-  listMutedUsers,
-  deterUser,
-  undeterUser,
-  muteUser,
-  unmuteUser,
-} = require('../verificationService');
-const {
   listUsersForAdmin,
   listUsersWithPermission,
   listRegisteredPermissions,
@@ -126,6 +116,7 @@ function createChatCommandRequest({ socket, text, sendSystemMessage }) {
     actor: {
       bot: false,
       id: socket.id,
+      userId: socket.data?.userId,
       label: nickname,
       isAdmin: isAdmin(socket),
       isLockdownAdmin: isLockdownAdmin(socket),
@@ -189,14 +180,6 @@ async function runChatTextCommand({ text, socket, sendSystemMessage }) {
     removeGuildConfig: () => null,
     normalizeMode: (mode) => mode,
     VALID_MODES: new Set(['global', 'private']),
-    listVerifiedUsers,
-    removeVerifiedUser,
-    listDeterredUsers,
-    listMutedUsers,
-    deterUser,
-    undeterUser,
-    muteUser,
-    unmuteUser,
     listUsersForAdmin,
     listUsersWithPermission,
     listRegisteredPermissions,

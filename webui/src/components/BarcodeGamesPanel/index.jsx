@@ -267,7 +267,8 @@ function BarcodeGamesPanelContent() {
   // Voting should stop once the shared game system has moved past selection.
   // The joining phase is included because it is still part of starting the
   // selected game, even though game rules are not running until the countdown.
-  const votingDisabled = state.phase === 'joining' || state.phase === 'starting' || state.phase === 'running';
+  const canVote = useSessionSelector(state => state.session?.permissions?.barcode);
+  const votingDisabled = !canVote || state.phase === 'joining' || state.phase === 'starting' || state.phase === 'running';
   const timerEndsAt = display.timer?.endsAt;
   const now = useClock(Number.isFinite(timerEndsAt));
   const timerText = formatTimer(timerEndsAt, now);
