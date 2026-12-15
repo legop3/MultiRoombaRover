@@ -307,7 +307,7 @@ export default function MiniSummaryContent() {
                         {rover.name || rover.id}
                       </span>
                       <span className="relative z-10 shrink-0 px-1 tabular-nums">
-                        {battery?.available ? `${battery.percentDisplay}%` : '—'}
+                        {battery?.available ? `${battery.percentDisplay}%` : '-'}
                       </span>
                     </div>
                   )}

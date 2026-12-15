@@ -139,6 +139,7 @@ function registerAccessHandlers(socket) {
     const permissions = access.getAccess(userId);
     return { ...list, selected, requests: requests.filter(r => permissions.some(p => p.key === r.key)), permissions };
   });
+  handle('access:reset', true, ({ userId }) => access.resetUserPermissions(userId));
   handle('access:set', true, ({ userId, key, enabled }) => { setUserPermission(userId, key, { enabled }); });
   handle('access:default', true, ({ key, enabled }) => { access.setAccessDefault(key, enabled); });
   handle('access:approve', true, ({ userId, key }) => { setUserPermission(userId, key, { enabled: true, approveRequest: true }); });

@@ -277,6 +277,11 @@ export default function IdentityDatabasePanel({ lockdown }) {
               <TabList><Tab id="permissions">Permissions</Tab>{lockdown && <Tab id="signals">Signals</Tab>}
                 {lockdown && <Tab id="features">Feature state</Tab>}{lockdown && <Tab id="raw">Raw JSON</Tab>}</TabList>
               <TabPanels><TabPanel id="permissions"><PermissionChoices permissions={data.permissions} busy={saving}
+                onReset={() => {
+                  if (window.confirm(`Reset all permission overrides for ${data.selected?.nickname || selectedId} to the server defaults?`)) {
+                    change('access:reset', { userId: selectedId });
+                  }
+                }}
                 onChange={(key, enabled) => change('access:set', { userId: selectedId, key, enabled })} /></TabPanel>
                 {lockdown && selectedUser?.id === selectedId && <>
                   <TabPanel id="signals"><UserDetailsCard user={selectedUser} /><SignalsCard user={selectedUser} onAddSignal={handleAddSignal} onRemoveSignal={handleRemoveSignal} /></TabPanel>

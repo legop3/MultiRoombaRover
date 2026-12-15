@@ -81,7 +81,7 @@ export function normalizeKeymapEntries(keymap = {}) {
 
 export function formatKeyLabel(value) {
   const canonical = canonicalizeKeyInput(value);
-  if (!canonical) return '—';
+  if (!canonical) return '-';
   if (canonical === ' ') return 'Space';
   if (canonical === '\\') return 'Backslash';
   if (canonical === '`') return 'Backtick';

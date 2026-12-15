@@ -47,7 +47,7 @@ export default function GPIOToggleControl({
 
   const hasState = isBoolean(optimistic);
   const displayOn = hasState ? optimistic : false;
-  const statusLabel = hasState ? (displayOn ? 'On' : 'Off') : '—';
+  const statusLabel = hasState ? (displayOn ? 'On' : 'Off') : '-';
   const statusClasses = displayOn
     ? 'bg-emerald-500 text-emerald-950'
     : 'bg-slate-700 text-slate-200';

@@ -61,7 +61,7 @@ function createPermissionsCommand({
 
     const catalog = listRegisteredPermissions();
     if (!tokens.length && action === 'list') {
-      return message.reply({ content: catalog.map(p => `\`${p.key}\` — ${p.label}`).join('\n'), allowedMentions: plain });
+      return message.reply({ content: catalog.map(p => `\`${p.key}\` - ${p.label}`).join('\n'), allowedMentions: plain });
     }
     // An explicit separator allows both the permission and the nickname to contain spaces.
     // The short form still accepts a single key followed by a multi-word nickname.

@@ -1,8 +1,8 @@
 import CardFrame from '../components/CardFrame/index.jsx';
 
-export function PermissionChoices({ permissions, defaults = false, onChange, busy }) {
+export function PermissionChoices({ permissions, defaults = false, onChange, onReset, busy }) {
   const choices = defaults ? [[false, 'Off'], [true, 'On']] : [[false, 'Off'], [null, 'Default'], [true, 'On']];
-  return <CardFrame title={defaults ? 'Permission defaults' : 'Permissions'} bodyClassName="grid gap-0.5 p-0.5">
+  return <CardFrame title={defaults ? 'Permission defaults' : 'Permissions'} actions={onReset && <button className="button-dark text-xs" disabled={busy || !permissions.some(p => p.override != null)} onClick={onReset}>Reset to defaults</button>} bodyClassName="grid gap-0.5 p-0.5">
     {permissions.map(p => <div key={p.key} className="surface flex flex-wrap items-center justify-between gap-1 px-1 py-0.75">
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold">{p.label}</p>
@@ -12,8 +12,8 @@ export function PermissionChoices({ permissions, defaults = false, onChange, bus
         {choices.map(([value, label]) => {
           const active = value === (defaults ? p.defaultEnabled : p.override);
           return <button key={label} type="button" aria-pressed={active} disabled={busy}
-            className={`button-dark text-xs ${active ? 'ring-1 ring-inset ring-sky-400 text-sky-200' : ''}`}
-            onClick={() => onChange(p.key, value)}>{label}{value === null && (p.defaultEnabled ? ' (on)' : ' (off)')}</button>;
+            className={active ? 'rounded bg-sky-200 px-1 py-0.5 text-xs font-bold text-slate-950' : 'button-dark text-xs'}
+            onClick={() => onChange(p.key, value)}>{active && <span aria-hidden="true">✓ </span>}{label}{value === null && (p.defaultEnabled ? ' (on)' : ' (off)')}</button>;
         })}
       </div>
     </div>)}

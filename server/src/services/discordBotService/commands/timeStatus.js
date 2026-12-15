@@ -45,11 +45,11 @@ function createTimeStatusCommand({ config }) {
         String(entry.zone).toLowerCase() === String(serverTimezone).toLowerCase()
           ? ' **(server local timezone)**'
           : '';
-      return `${entry.label} — ${time}${highlight}`;
+      return `${entry.label} - ${time}${highlight}`;
     });
     if (!zones.some((entry) => String(entry.zone).toLowerCase() === String(serverTimezone).toLowerCase())) {
       const time = formatTimeInZone(now, serverTimezone);
-      entries.push(`Server Local — ${time} **(server local timezone)**`);
+      entries.push(`Server Local - ${time} **(server local timezone)**`);
     }
     const embed = buildEmbed({ title: 'Time Status', description: entries.join('\n'), color: 0x2196f3 });
     embed.setFooter({ text: `Server local timezone: ${serverTimezone}` });

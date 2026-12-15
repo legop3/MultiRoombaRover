@@ -42,7 +42,7 @@ export default function OverseerControlPanel({ state, onClearHistory, clearingHi
             'Generation time': timings.lastGenerationMs != null && `${timings.lastGenerationMs} ms`,
             'Model input': input.modelInputAt && new Date(input.modelInputAt).toLocaleString(),
             'Model output': output.outputAt && new Date(output.outputAt).toLocaleString(),
-          }).map(([name, value]) => <div className="contents" key={name}><dt>{name}</dt><dd>{value || (value === 0 ? 0 : '—')}</dd></div>)}
+          }).map(([name, value]) => <div className="contents" key={name}><dt>{name}</dt><dd>{value || (value === 0 ? 0 : '-')}</dd></div>)}
         </dl>,
         Context: () => input.stateUpdate || '',
         'Model input': renderModelMessages,

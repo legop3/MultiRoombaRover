@@ -139,7 +139,7 @@ export default function BackupRestorePanel({ socket, runSensitive }) {
       {message ? <CardFrame title="Backup and restore status" bodyClassName="p-1 text-sm text-slate-200"><p>{message}</p></CardFrame> : null}
       {lastRestore ? (
         <CardFrame title="Last restore" meta={lastRestore.status} bodyClassName="p-1 text-sm text-slate-300">
-          <p>{lastRestore.completedAt ? new Date(lastRestore.completedAt).toLocaleString() : 'Completion time unavailable'}{lastRestore.error ? ` — ${lastRestore.error}` : ''}</p>
+          <p>{lastRestore.completedAt ? new Date(lastRestore.completedAt).toLocaleString() : 'Completion time unavailable'}{lastRestore.error ? ` - ${lastRestore.error}` : ''}</p>
         </CardFrame>
       ) : null}
     </div>

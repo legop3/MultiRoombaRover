@@ -108,6 +108,7 @@ function getDb() {
   db.exec(`
     CREATE TABLE IF NOT EXISTS access_defaults (key TEXT PRIMARY KEY, enabled INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS access_users (user_id TEXT REFERENCES users(id) ON DELETE CASCADE, key TEXT, enabled INTEGER NOT NULL, PRIMARY KEY(user_id,key));
+    CREATE TABLE IF NOT EXISTS access_review_messages (user_id TEXT REFERENCES users(id) ON DELETE CASCADE, admin_id TEXT, message_id TEXT UNIQUE, payload TEXT NOT NULL, PRIMARY KEY(user_id,admin_id));
     CREATE TABLE IF NOT EXISTS access_requests (user_id TEXT REFERENCES users(id) ON DELETE CASCADE, key TEXT, status TEXT NOT NULL, PRIMARY KEY(user_id,key));
   `);
 
@@ -829,6 +830,20 @@ function setUserPermission(userId, permissionKey, { enabled, approveRequest = fa
   return getUserById(userId);
 }
 
+function resetUserPermissions(userId) {
+  const conn = getDb();
+  const keys = conn.transaction(() => {
+    const overrides = conn.prepare('DELETE FROM access_users WHERE user_id=? RETURNING key').all(userId);
+    const approve = conn.prepare("UPDATE access_requests SET status='approved' WHERE user_id=? AND key=? AND status='pending'");
+    for (const { key } of overrides) {
+      if (hasUserPermission(userId, key)) approve.run(userId, key);
+    }
+    return overrides;
+  })();
+  accessRevision++;
+  for (const { key } of keys) identityEvents.emit('change', { reason: 'access', userId, permissionKey: key });
+}
+
 function setAccessDefault(permissionKey, enabled) {
   const { key } = requireRegisteredPermission(permissionKey);
   if (typeof enabled !== 'boolean') throw new Error('Invalid default');
@@ -1022,7 +1037,7 @@ module.exports = {
   updateFeatureState,
   listFeatureStates,
   getAccess, getSocketAccess, setAccessDefault, requestAccess, declineAccess, canUse,
-  setUserPermission,
+  setUserPermission, resetUserPermissions,
   getUserPermissions,
   hasUserPermission,
   listUsersWithPermission,
