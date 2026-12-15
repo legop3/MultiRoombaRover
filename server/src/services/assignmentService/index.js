@@ -190,7 +190,7 @@ function reassignFromRover(roverId) {
       continue;
     }
     const access = roverManager.canRequestControl(roverId, socket, { allowUser: true });
-    if (access.ok) {
+    if (access.ok && (getMode(socket) !== MODES.ADMIN || isAdmin(socket))) {
       continue;
     }
     roverManager.releaseControl(rid, socket);
@@ -248,7 +248,7 @@ function forceReleaseWithNotice(roverId, socketId, notice = {}) {
 }
 
 function pickRover(socket, options = {}) {
-  const mode = getMode();
+  const mode = getMode(socket);
   if (mode === MODES.ADMIN || mode === MODES.LOCKDOWN) {
     return null;
   }

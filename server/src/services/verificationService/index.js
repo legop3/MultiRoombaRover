@@ -8,7 +8,6 @@ const {
   getUserIdForSocket, getIdentitySummary, sanitizeNickname,
 } = require('../identityService');
 
-const { restrictedSiteBlocked } = require('../modeManager');
 const verificationEvents = new EventEmitter();
 const DUPLICATE_IDENTITY_DISCONNECT_DELAY_MS = 250;
 const DETERRED_DISCONNECT_DELAY_MS = 250;
@@ -39,10 +38,7 @@ function emitChange(reason, payload = {}) {
 
 function installDeterredSocketGuard(socket) {
   socket.use(([eventName, ...eventArgs], next) => {
-    const gateEvent = DETERRED_ALLOWED_SOCKET_EVENTS.has(eventName);
-    const restrictedEvent = eventName === 'session:resync' ||
-      (eventName === 'access:request' && eventArgs[0]?.key === 'site.restricted-access');
-    if (gateEvent || (!socket.data.isDeterred && (!restrictedSiteBlocked(socket) || restrictedEvent))) {
+    if (!socket?.data?.isDeterred || DETERRED_ALLOWED_SOCKET_EVENTS.has(eventName)) {
       next();
       return;
     }
@@ -58,7 +54,7 @@ function installDeterredSocketGuard(socket) {
     if (typeof acknowledgement === 'function') {
       acknowledgement({ error: 'Not authorized' });
     }
-    logger.info('Blocked socket event at site access gate', {
+    logger.info('Blocked socket event from deterred user', {
       socketId: socket.id,
       eventName,
     });
@@ -312,7 +308,6 @@ identityEvents.on('change', ({ userId, reason, previousUserId, permissionKey } =
 
 module.exports = {
   identifySocket,
-  isTextChatOnly: socket => Boolean(socket?.data?.isDeterred) || restrictedSiteBlocked(socket),
   isDeterred: (socket) => Boolean(socket?.data?.isDeterred),
   isMuted: (socket) => Boolean(socket?.data?.isMuted),
   getModerationStateForSocket,

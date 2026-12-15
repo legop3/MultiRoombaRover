@@ -19,15 +19,12 @@ const MODES = {
 let currentMode = MODES.ADMIN;
 const modeEvents = new EventEmitter();
 
-function restrictedSiteBlocked(socket) {
-  return currentMode === MODES.RESTRICTED && !require('../identityService').canUse(socket, 'site.restricted-access');
-}
-
 // Camera and snapshot viewers share the spectator exception in Admin mode.
 function passesMode(socket) {
-  if (currentMode === MODES.LOCKDOWN) return isLockdownAdmin(socket);
-  if (currentMode === MODES.ADMIN) return isAdmin(socket) || getRole(socket) === 'spectator';
-  return !restrictedSiteBlocked(socket);
+  const mode = getMode(socket);
+  if (mode === MODES.LOCKDOWN) return isLockdownAdmin(socket);
+  if (mode === MODES.ADMIN) return isAdmin(socket) || getRole(socket) === 'spectator';
+  return true;
 }
 
 function canChangeMode(socket, nextMode) {
@@ -67,7 +64,11 @@ function setMode(nextMode, socket, options = {}) {
   return currentMode;
 }
 
-function getMode() {
+// Server controls use the configured mode. User-facing decisions pass their socket.
+function getMode(socket) {
+  if (socket && currentMode === MODES.RESTRICTED) {
+    return require('../identityService').canUse(socket, 'site.restricted-access') ? MODES.OPEN : MODES.ADMIN;
+  }
   return currentMode;
 }
 
@@ -76,7 +77,6 @@ module.exports = {
   getMode,
   setMode,
   modeEvents,
-  restrictedSiteBlocked,
   passesMode,
 };
 

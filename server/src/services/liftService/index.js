@@ -183,7 +183,7 @@ homeAssistantEvents.on('status', emitUpdate);
 io.on('connection', (socket) => {
     function assertFeatureAccess() {
       if (!canUse(socket, 'lift.operate')) throw new Error('Permission required');
-      const mode = getMode();
+      const mode = getMode(socket);
       // Lift is a public activity feature in open and turns modes. Restricted
       // access modes mirror the rest of the server: admin mode admits normal
       // admins, while lockdown admits only the explicitly stronger lockdown

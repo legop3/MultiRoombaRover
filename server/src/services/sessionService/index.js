@@ -6,7 +6,7 @@ const logger = require('../../globals/logger').child('sessionService');
 const { getFeatureFlags, configurationEvents } = require('../../configuration');
 const { getRole, isAdmin, roleEvents } = require('../roleService');
 const { getOperatingMode, setOperatingMode, operatingModeEvents } = require('../operatingModeService');
-const { restrictedSiteBlocked, getMode, modeEvents } = require('../modeManager');
+const { getMode, modeEvents } = require('../modeManager');
 const roverManager = require('../roverManager');
 const { managerEvents } = roverManager;
 const assignmentService = require('../assignmentService');
@@ -141,14 +141,6 @@ function buildUserEntry(socket) {
 }
 
 function buildSession(socket) {
-  if (restrictedSiteBlocked(socket)) {
-    return {
-      socketId: socket.id, role: getRole(socket), mode: getMode(),
-      restrictedSiteBlocked: true, permissions: {}, access: getSocketAccess(socket).filter(p => p.key === 'site.restricted-access'),
-      identity: getIdentitySummary(socket), moderation: getModerationStateForSocket(socket),
-      adminReason: getAdminReason(), timezone: getServerTimezone(), roster: [], users: [],
-    };
-  }
   const overseerVote = getOverseerVoteStatus();
   const features = getFeatureFlags();
   const userEntries = Array.from(io.sockets.sockets.values())
@@ -181,7 +173,8 @@ function buildSession(socket) {
     role: getRole(socket),
     operatingMode: getOperatingMode(socket),
     canLeaveRover: roverManager.canLeaveCurrentRover(socket).ok,
-    mode: getMode(),
+    mode: getMode(socket),
+    serverMode: getMode(),
     isLocalNetwork: isLocalNetwork(getSocketIp(socket)),
     bandwidthSavings: buildBandwidthSavingsSessionState(socket, controllableUserCount),
     /*
@@ -196,7 +189,7 @@ function buildSession(socket) {
       permissions: { canControl: getRole(socket) !== 'spectator' && canDrive(rover.id, socket) },
       turn: buildRoverTurn({
         rover,
-        mode: getMode(),
+        mode: getMode(socket),
         socketId: socket?.id,
         turnInfo: turnQueues[rover.id],
         activeDriverId: activeDrivers[rover.id],
@@ -264,11 +257,6 @@ function syncSocket(socket, forceSnapshot = false) {
   const serialized = JSON.stringify(buildSession(socket));
   const snapshot = JSON.parse(serialized);
   const previous = publishedSessions.get(socket);
-  // Reconnecting releases active subscriptions when a live session loses site access.
-  if (snapshot.restrictedSiteBlocked && previous && !previous.snapshot.restrictedSiteBlocked) {
-    socket.conn.close();
-    return;
-  }
   const revision = (previous?.revision ?? 0) + 1;
 
   if (previous && !forceSnapshot) {

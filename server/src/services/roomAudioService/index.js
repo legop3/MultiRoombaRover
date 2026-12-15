@@ -6,7 +6,7 @@ const io = require('../../globals/io');
 const logger = require('../../globals/logger').child('roomAudio');
 const { loadConfig, registerConfigurationHandler } = require('../../configuration');
 const { getSocketIp, isLocalNetwork } = require('../../helpers/ipResolver');
-const { passesMode, restrictedSiteBlocked } = require('../modeManager');
+const { passesMode } = require('../modeManager');
 const { getRole, isAdmin } = require('../roleService');
 const { canBecomeSpectator } = require('../authService');
 const { isDeterred } = require('../verificationService');
@@ -29,7 +29,7 @@ function canListen(socket) {
   return getRole(socket) === 'user' && !isDeterred(socket);
 }
 function canPublish(socket, id) {
-  return enabled && !restrictedSiteBlocked(socket) && isLocalNetwork(getSocketIp(socket)) && sources.get(id)?.socketId === socket.id;
+  return enabled && isLocalNetwork(getSocketIp(socket)) && sources.get(id)?.socketId === socket.id;
 }
 function getRoomAudioStreams(socket) { return canListen(socket) ? active : []; }
 function getActiveRoomAudioStreams() { return active; }

@@ -26,13 +26,12 @@ let state = {
   registryError: null,
 };
 
-function isBeepAllowed() {
-  const mode = getMode();
+function isBeepAllowed(mode) {
   // The page asks the server whether beeping is appropriate because the access
   // policy belongs with the rest of the server mode logic. Open and turns are
   // public access modes; admin and lockdown are closed modes where the scanner
   // should still accept input silently for operator testing.
-  return mode === MODES.OPEN || mode === MODES.RESTRICTED || mode === MODES.TURNS;
+  return mode === MODES.OPEN || mode === MODES.TURNS;
 }
 
 function normalizeCode(input) {
@@ -157,10 +156,11 @@ function getRegistrySnapshot() {
   };
 }
 
-function buildStatePayload() {
+function buildStatePayload(socket) {
+  const mode = getMode(socket);
   return {
-    mode: getMode(),
-    beepAllowed: isBeepAllowed(),
+    mode,
+    beepAllowed: isBeepAllowed(mode),
     lastScan: state.lastScan,
     recentScans: state.recentScans,
     registryError: state.registryError,
@@ -171,7 +171,10 @@ function broadcastState() {
   // Scanner state is scoped to scanner clients because scan-specific packets can
   // include generated audio. Driver/spectator/display pages should not receive
   // barcode audio or scanner-only state traffic.
-  io.to(SCANNER_SOCKET_ROOM).emit('barcode:state', buildStatePayload());
+  for (const id of io.sockets.adapter.rooms.get(SCANNER_SOCKET_ROOM) || []) {
+    const socket = io.sockets.sockets.get(id);
+    if (socket) socket.emit('barcode:state', buildStatePayload(socket));
+  }
 }
 
 function buildPublicScanPayload(result) {
@@ -316,15 +319,15 @@ io.on('connection', (socket) => {
     socket.on('barcode:subscribe', (_payload = {}, cb = () => {}) => {
       if (!enabled) return cb({ error: 'barcode scanner disabled' });
       socket.join(SCANNER_SOCKET_ROOM);
-      socket.emit('barcode:state', buildStatePayload());
-      cb({ success: true, state: buildStatePayload() });
+      socket.emit('barcode:state', buildStatePayload(socket));
+      cb({ success: true, state: buildStatePayload(socket) });
     });
 
     socket.on('barcode:scan', async ({ code } = {}, cb = () => {}) => {
       if (!enabled) return cb({ error: 'barcode scanner disabled' });
       try {
         const { result } = await applyScan(code);
-        cb({ success: true, result, state: buildStatePayload() });
+        cb({ success: true, result, state: buildStatePayload(socket) });
       } catch (err) {
         // Socket handlers should never let a malformed scan or registry edge case
         // bubble out to the process. The page gets a normal failed acknowledgement

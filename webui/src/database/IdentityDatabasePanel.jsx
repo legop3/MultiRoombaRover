@@ -263,7 +263,7 @@ export default function IdentityDatabasePanel({ lockdown }) {
 
   const selected = selectedId && data?.selectedId === selectedId;
   return <Tabs currentTab={view} onTabChange={setView}>
-    <TabList><Tab id="users">Users</Tab><Tab id="requests">Requests{data?.requests.length ? ` (${data.requests.length})` : ''}</Tab><Tab id="defaults">Defaults</Tab></TabList>
+    <TabList><Tab id="users">Users</Tab><Tab id="requests">Requests{data?.requests.length ? ` (${data.requests.length})` : ''}</Tab><Tab id="defaults">Default Permissions</Tab></TabList>
     {message && <CardFrame title="Status" bodyClassName="p-1 text-sm"><p role="status">{message}</p></CardFrame>}
     <TabPanels>
       <TabPanel id="users"><div className="grid min-h-0 gap-0.5 lg:grid-cols-[minmax(16rem,24rem)_minmax(0,1fr)]">

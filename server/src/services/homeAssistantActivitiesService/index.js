@@ -100,7 +100,7 @@ io.on('connection', (socket) => {
   socket.on('homeAssistantActivities:act', async (payload) => {
     try {
       if (!canUse(socket, 'activities.control')) throw new Error('Activity controls permission required');
-      await actions.act(payload?.id, payload?.value, { role: getRole(socket), mode: getMode() });
+      await actions.act(payload?.id, payload?.value, { role: getRole(socket), mode: getMode(socket) });
     } catch (error) {
       // No acknowledgement state is sent to the browser: actual entity
       // changes arrive through the shared snapshot stream. Keep failures in

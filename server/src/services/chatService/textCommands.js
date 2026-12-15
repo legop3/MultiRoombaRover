@@ -148,7 +148,7 @@ async function runChatTextCommand({ text, socket, sendSystemMessage }) {
     io,
     rovers: roverManager.rovers,
     roverManager,
-    getMode,
+    getMode: () => getMode(socket),
     MODES,
     setMode,
     lockRover: roverManager.lockRover,

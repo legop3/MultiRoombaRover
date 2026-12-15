@@ -85,10 +85,9 @@ function createPrivateAccessPolicy(deps) {
     if (getOperatingMode(socket) !== 'rover') return 'Leave PTZ before requesting rover control';
     if (!record) return 'Unknown rover';
     if (!canUse(socket, 'rover.drive')) return 'Driving permission required';
-    if (getMode() === MODES.RESTRICTED && !canUse(socket, 'site.restricted-access')) return 'Restricted site access required';
     if (!allowUser && !isAdmin(socket)) return 'Only admins can request control';
     if (record.locked && !isAdmin(socket)) return 'Rover locked';
-    const mode = getMode();
+    const mode = getMode(socket);
     if (!allowUser && mode === MODES.ADMIN && !isAdmin(socket)) return 'Admins only';
     if (!allowUser && mode === MODES.LOCKDOWN && !isLockdownAdmin(socket)) return 'Server in lockdown';
     if (

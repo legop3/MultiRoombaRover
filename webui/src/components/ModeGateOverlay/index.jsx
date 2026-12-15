@@ -15,7 +15,7 @@ import DriverAdCard from '../DriverAdCard/index.jsx';
 
 const PRIVILEGED_ROLES = new Set(['admin', 'lockdown']);
 const LOCKDOWN_ROLES = new Set(['lockdown']);
-const RESTRICTED_MODES = new Set(['admin', 'lockdown', 'restricted']);
+const RESTRICTED_MODES = new Set(['admin', 'lockdown']);
 
 function getModeDetails(mode = 'admin') {
   if (mode === 'restricted') return { title: 'Restricted mode active', description: 'You need permission to access this server in Restricted mode.' };
@@ -70,16 +70,16 @@ export default function ModeGateOverlay() {
   const interInstanceEnabled = useSessionSelector((state) => isFeatureEnabled(state, 'interInstance'));
   const socket = useSocket();
   const [error, setError] = useState('');
-  const allowed = useSessionSelector(state => state.session?.permissions?.['site.restricted-access']);
+  const serverMode = useSessionSelector(state => state.session?.serverMode);
   const pending = useSessionSelector(state => state.session?.access?.some(p => p.key === 'site.restricted-access' && p.request === 'pending'));
   const restricted = RESTRICTED_MODES.has(mode);
   const privileged = mode === 'lockdown' ? LOCKDOWN_ROLES.has(role) : PRIVILEGED_ROLES.has(role);
 
-  if (!restricted || privileged || (mode === 'restricted' && allowed)) {
+  if (!restricted || privileged) {
     return null;
   }
 
-  const details = getModeDetails(mode);
+  const details = getModeDetails(serverMode || mode);
 
   return (
     <div className="pointer-events-auto fixed inset-0 z-50 overflow-y-auto bg-black px-0.5 py-0.5">
@@ -106,7 +106,7 @@ export default function ModeGateOverlay() {
               </div>
               <div className="surface-muted">
                 <AuthPanel />
-                {mode === 'restricted' && <button className="button-dark" disabled={pending}
+                {serverMode === 'restricted' && <button className="button-dark" disabled={pending}
                   onClick={() => socket.emit('access:request', { key: 'site.restricted-access' }, result => setError(result.error || ''))}>
                   {pending ? 'Request pending' : 'Request site access'}
                 </button>}

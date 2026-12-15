@@ -42,7 +42,7 @@ function registerSocketHandlers(deps) {
         if (socket.data?.role === 'spectator') {
           throw new Error('Spectators cannot drive');
         }
-        const mode = getMode();
+        const mode = getMode(socket);
         if (
           (mode === MODES.ADMIN && !isAdmin(socket)) ||
           (mode === MODES.LOCKDOWN && !isLockdownAdmin(socket))

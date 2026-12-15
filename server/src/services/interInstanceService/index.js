@@ -91,7 +91,7 @@ function publicProfile() {
 }
 
 function publicMediaBlocked() {
-  return [MODES.RESTRICTED, MODES.LOCKDOWN].includes(getMode());
+  return getMode() === MODES.LOCKDOWN;
 }
 
 function buildUserEntry(socket) {

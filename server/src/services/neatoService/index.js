@@ -344,7 +344,7 @@ function getState() {
 io.on('connection', (socket) => {
   function assertFeatureAccess() {
       if (!canUse(socket, 'neato.operate')) throw new Error('Permission required');
-    const mode = getMode();
+    const mode = getMode(socket);
     // Neato shares the same public-activity policy as lift: everyone may use
     // it in open/turns modes, admin mode requires an admin, and lockdown
     // requires a lockdown admin. This service-level gate protects every socket
