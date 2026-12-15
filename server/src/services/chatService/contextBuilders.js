@@ -145,6 +145,7 @@ function buildMessage(socket, text, meta = {}) {
     toolCalls,
     tts: meta.tts || null,
     bot: Boolean(meta.bot),
+    hidden: meta.hidden === true,
   };
 }
 

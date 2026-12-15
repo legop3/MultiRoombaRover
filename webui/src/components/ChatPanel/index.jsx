@@ -39,13 +39,16 @@ function useChatComposerSessionState(allowSpectatorInput) {
 // unpinning on rounding noise from sub-pixel/scaled layouts.
 const STICK_TO_BOTTOM_PX = 4;
 
-function ChatMessageList({ fillHeight = false }) {
+function ChatMessageList({ fillHeight = false, showHidden = false }) {
   const { messages, typing } = useChatTimeline();
   const listRef = useRef(null);
   // Whether the user is currently at/near the bottom. Scroll-position work only
   // re-pins when stuck; a user who scrolled up reading history stays put.
   const stickToBottomRef = useRef(true);
-  const sorted = useMemo(() => messages.slice(-200), [messages]);
+  const sorted = useMemo(
+    () => showHidden ? messages : messages.filter((message) => message?.hidden !== true),
+    [messages, showHidden],
+  );
   const typingRows = useMemo(() => typing || [], [typing]);
   const listClass = fillHeight ? 'flex-1 min-h-0 overflow-y-auto' : 'h-48 overflow-y-auto';
 
@@ -289,6 +292,7 @@ export default function ChatPanel({
   defaultHeight = null,
   resizable = false,
 }) {
+  const [showHidden, setShowHidden] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { canChat, ttsSupported } = useChatComposerSessionState(allowSpectatorInput);
   const speech = useChatSpeechSettings();
@@ -297,9 +301,17 @@ export default function ChatPanel({
   const effectiveTitle = minimal ? '' : title;
 
   return (
-    // The chat panel's own CardFrame is left untouched; speech settings render as a nested card inside it.
     <CardFrame
       title={effectiveTitle}
+      actions={
+        <button
+          type="button"
+          className="button-dark text-xs"
+          onClick={() => setShowHidden((shown) => !shown)}
+        >
+          {showHidden ? 'Hide hidden' : 'Show hidden'}
+        </button>
+      }
       hideHeader={minimal || !effectiveTitle}
       fillHeight={fillHeight}
       bodyClassName="relative text-base"
@@ -311,7 +323,7 @@ export default function ChatPanel({
       <div
         className={`space-y-0.5 ${fillHeight ? 'flex min-h-0 flex-1 flex-col' : ''}`}
       >
-        <MemoizedChatMessageList fillHeight={fillHeight} />
+        <MemoizedChatMessageList fillHeight={fillHeight} showHidden={showHidden} />
         {!effectiveHideInput && (
           <MemoizedChatComposer
             canChat={canChat}

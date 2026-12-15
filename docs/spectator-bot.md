@@ -145,6 +145,6 @@ Use `session.mode` when answering chat questions about the server's current mode
 - `session:resync` requests a fresh snapshot for this connection.
 - `chat:init` provides recent chat history after connecting.
 - `chat:message` provides new chat messages.
-- `chat:send` sends a chat message. Include `bot: true` to give it the bot tag.
+- `chat:send` sends a chat message. Include `bot: true` to give it the bot tag. Any sender can include `hidden: true` to hide the message by default. The chat panel’s **Show hidden** button reveals it. Clients still receive it through `chat:message` and `chat:init`.
 
 The server can reject spectator access or a chat message. Always check the acknowledgement callback, as the example does, so those errors are not silently ignored.

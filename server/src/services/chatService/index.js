@@ -19,6 +19,7 @@ function sendSystemMessage(text, options = {}) {
     role: 'user',
     fromDiscord: false,
     bot: options.bot !== false,
+    hidden: options.hidden,
     profileImage: options.profileImage || null,
     toolCalls: hasToolCalls ? options.toolCalls : null,
   });

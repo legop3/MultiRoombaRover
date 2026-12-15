@@ -117,6 +117,7 @@ export function ChatProvider({ children }) {
   useEffect(() => {
     function handleMessage(payload = {}) {
       setMessages((prev) => [...prev.slice(-99), payload]);
+      if (payload?.hidden === true) return;
       if (payload?.socketId && session?.socketId && payload.socketId === session.socketId) {
         return;
       }

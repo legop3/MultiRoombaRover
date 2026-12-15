@@ -12,7 +12,7 @@ const { playTypingNote, normalizeTtsOptions, maybeSendAccessNotice, maybeSpeak, 
 const { isTextCommand, runChatTextCommand } = require('./textCommands');
 
 function createHandlers({ sendSystemMessage }) {
-  async function handleIncoming({ text, tts, bot = false, profileImage = null } = {}, socket, cb = () => {}) {
+  async function handleIncoming({ text, tts, bot = false, hidden = false, profileImage = null } = {}, socket, cb = () => {}) {
     const role = getRole(socket);
     void role;
     const normalized = normalizeUserText(text);
@@ -40,6 +40,7 @@ function createHandlers({ sendSystemMessage }) {
       roverCtx: buildRoverCtxSnapshot(roverId),
       tts: ttsOptions,
       bot,
+      hidden,
       profileImage,
     });
 
@@ -96,7 +97,7 @@ function createHandlers({ sendSystemMessage }) {
     return;
   }
 
-  function sendExternalMessage({ text, nickname = 'Discord', role = 'admin', roverId = null, discordGuildId = null, discordGuildName = null, discordGuildIconUrl = null, discordChannelId = null, discordUserId = null, discordUserName = null, discordUserAvatarUrl = null, bot = false, profileImage = null }) {
+  function sendExternalMessage({ text, nickname = 'Discord', role = 'admin', roverId = null, discordGuildId = null, discordGuildName = null, discordGuildIconUrl = null, discordChannelId = null, discordUserId = null, discordUserName = null, discordUserAvatarUrl = null, bot = false, hidden = false, profileImage = null }) {
     const normalized = normalizeUserText(text);
     const clean = normalized.trim();
     // Direct socket chat and bridged external chat intentionally share the
@@ -124,6 +125,7 @@ function createHandlers({ sendSystemMessage }) {
       discordUserName,
       discordUserAvatarUrl,
       bot,
+      hidden,
       profileImage,
     });
 
