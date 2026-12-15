@@ -1,3 +1,4 @@
+import CardFrame from '../CardFrame/index.jsx';
 import { useEffect, useState } from 'react';
 import { useSessionActions, useSessionSelector } from '../../context/SessionContext.jsx';
 import { useSocket } from '../../context/SocketContext.jsx';
@@ -43,8 +44,7 @@ export default function RoverAudioFile({ roverId }) {
   }
 
   return (
-    <section aria-label="Audio file player" className="space-y-1 border-b border-white/20 p-1 text-sm text-white">
-      <h3 className="font-semibold">Audio file</h3>
+    <CardFrame title="Audio file" bodyClassName="space-y-1 p-1 text-sm">
       <label className="grid min-w-0 gap-0.5 text-xs">
         <span>FLAC, MP3, WAV, or Ogg · up to 128 MiB</span>
         <input aria-label="Audio file" className={`${fieldClass} min-w-0`} type="file" accept=".flac,.mp3,.wav,.ogg,audio/flac,audio/x-flac,audio/mpeg,audio/wav,audio/ogg"
@@ -57,6 +57,6 @@ export default function RoverAudioFile({ roverId }) {
       </div>
       {playing && <p role="status" className="break-all text-xs text-slate-400">{playing.analyzing ? 'Analyzing' : 'Playing'} {playing.name}</p>}
       {error && <p role="alert" className="text-xs text-red-400">{error}</p>}
-    </section>
+    </CardFrame>
   );
 }

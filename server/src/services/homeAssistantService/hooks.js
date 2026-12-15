@@ -30,7 +30,7 @@ function registerHomeAssistantHooks(deps) {
 
   io.on('connection', (socket) => {
     function hasPermission() {
-      if (!canUse(socket, 'activities')) return false;
+      if (!canUse(socket, 'activities.control')) return false;
       const mode = getMode();
       if (mode === 'admin' && isAdmin(socket) !== true) return false;
       if (mode === 'lockdown' && isLockdownAdmin(socket) !== true) return false;

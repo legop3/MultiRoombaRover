@@ -79,7 +79,7 @@ const {
 function buildBandwidthSavingsSessionState(socket, controllableUserCount = 0) {
   const policy = getBandwidthSavingsPolicy();
   const local = isLocalNetwork(getSocketIp(socket));
-  const granted = canUse(socket, 'remote');
+  const granted = canUse(socket, 'spectator.external-access');
   return {
     ...policy,
     nonTurnVideo: {

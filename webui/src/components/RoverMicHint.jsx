@@ -3,7 +3,7 @@ import { useControlHintLabel } from './ControlHint/useControlHintLabel.js';
 import KeyPill from './KeyPill.jsx';
 
 export default function RoverMicHint({ className = '' }) {
-  const verified = useSessionSelector(state => Boolean(state.session?.permissions?.mic));
+  const verified = useSessionSelector(state => Boolean(state.session?.permissions?.['rover.transmit-microphone']));
   const binding = useControlHintLabel('micPtt');
   if (!verified || !binding) return null;
   return (

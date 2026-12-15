@@ -117,7 +117,7 @@ function createCommandHandlers(deps) {
     // access, and lockdown continues to require the stricter lockdown role.
     // Keeping this policy in the shared dispatcher makes web chat and Discord
     // behave identically instead of each transport interpreting modes itself.
-    const featureKey = new Map([['lights', 'activities'], ['neato', 'neato'], ['lift', 'lift']]).get(action);
+    const featureKey = new Map([['lights', 'activities.control'], ['neato', 'neato.operate'], ['lift', 'lift.operate']]).get(action);
     if (featureKey && !isAdmin && !require('../identityService').hasUserPermission(request.actor?.userId, featureKey)) {
       return request.reply({ content: 'Permission required.', allowedMentions: { parse: [], repliedUser: false } });
     }

@@ -41,7 +41,7 @@ function isLockdownAdmin(socket) {
 function canBecomeSpectator(socket) {
   const ip = getSocketIp(socket);
   const local = isLocalNetwork(ip);
-  return local || canUse(socket, 'remote');
+  return local || canUse(socket, 'spectator.external-access');
 }
 
 const SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000;

@@ -44,9 +44,9 @@ function buildCommandRegistry(prefix, timeCommand) {
       usage: [
         `${prefix} permissions list [permission]`,
         `${prefix} permissions inspect <user>`,
-        `${prefix} permissions reset <permission> <user>`,
-        `${prefix} permissions grant <permission> <user>`,
-        `${prefix} permissions revoke <permission> <user>`,
+        `${prefix} permissions reset <permission> for <user>`,
+        `${prefix} permissions grant <permission> for <user>`,
+        `${prefix} permissions revoke <permission> for <user>`,
       ],
       access: 'Admin',
       permission: 'admin',

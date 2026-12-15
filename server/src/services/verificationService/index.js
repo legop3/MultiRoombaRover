@@ -66,9 +66,9 @@ function refreshSocketIdentityFlags(socket) {
   const userId = getUserIdForSocket(socket);
   if (!userId) return;
 
-  socket.data.isDeterred = !canUse(socket, 'site');
+  socket.data.isDeterred = !canUse(socket, 'site.access');
   socket.data.deterredRecordId = socket.data.isDeterred ? userId : null;
-  socket.data.isMuted = !canUse(socket, 'chat');
+  socket.data.isMuted = !canUse(socket, 'chat.send');
 }
 
 function identifySocket(socket, payload = {}) {
@@ -137,7 +137,7 @@ function emitDuplicateIdentityAndDisconnect(socket, payload = {}) {
 
 function enforceSingleDriverSocketPerIdentity(currentSocket) {
   const currentUserId = getUserIdForSocket(currentSocket);
-  const enforceForCurrentSocket = !canUse(currentSocket, 'multi-tab');
+  const enforceForCurrentSocket = !canUse(currentSocket, 'session.multiple-driver-tabs');
   if (
     !currentSocket?.id ||
     !currentUserId ||
@@ -154,7 +154,7 @@ function enforceSingleDriverSocketPerIdentity(currentSocket) {
   });
 
   if (!duplicates.length) return;
-  const exemptDuplicate = duplicates.find(candidate => canUse(candidate, 'multi-tab'));
+  const exemptDuplicate = duplicates.find(candidate => canUse(candidate, 'session.multiple-driver-tabs'));
   if (exemptDuplicate) {
     logger.info('Disconnecting driver socket because its user is already active on an exempt socket', {
       socketId: currentSocket.id,
@@ -256,13 +256,13 @@ roleEvents.on('change', ({ socket }) => {
 });
 
 identityEvents.on('change', ({ userId, reason, previousUserId, permissionKey } = {}) => {
-  if (permissionKey === 'multi-tab') recheckDriverTabs(userId);
+  if (permissionKey === 'session.multiple-driver-tabs') recheckDriverTabs(userId);
   if (reason === 'access_default') {
     for (const socket of io.sockets.sockets.values()) {
       refreshSocketIdentityFlags(socket);
       emitChange('access_default', { socketId: socket.id });
-      if (permissionKey === 'site' && socket.data.isDeterred) socket.conn.close();
-      if (permissionKey === 'remote' && socket.data.role === 'spectator' && !require('../authService').canBecomeSpectator(socket)) socket.conn.close();
+      if (permissionKey === 'site.access' && socket.data.isDeterred) socket.conn.close();
+      if (permissionKey === 'spectator.external-access' && socket.data.role === 'spectator' && !require('../authService').canBecomeSpectator(socket)) socket.conn.close();
     }
     return;
   }
@@ -271,13 +271,13 @@ identityEvents.on('change', ({ userId, reason, previousUserId, permissionKey } =
   // that socket through identifySocket. It does not change other sessions.
   if (reason === 'identify' && userId === previousUserId) return;
   refreshSocketsForUser(userId);
-  if (reason === 'access' && permissionKey === 'remote') {
+  if (reason === 'access' && permissionKey === 'spectator.external-access') {
     for (const socket of io.sockets.sockets.values()) {
       if (socket.data.userId === userId && socket.data.role === 'spectator' && !require('../authService').canBecomeSpectator(socket)) socket.conn.close();
     }
   }
 
-  if (reason === 'access' && permissionKey === 'site') {
+  if (reason === 'access' && permissionKey === 'site.access') {
     io.sockets.sockets.forEach((socket) => {
       if (getUserIdForSocket(socket) !== userId || !socket.data?.isDeterred) return;
 

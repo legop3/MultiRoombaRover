@@ -45,7 +45,7 @@ function onInputRequest(socket, event, handler, { requireAccess = true } = {}) {
   socket.on(event, async (payload = {}, reply = () => {}) => {
     try {
       const id = String(payload.roverId || '').trim();
-      if (requireAccess) check(socket, id, event.startsWith('roverMic:') ? 'mic' : 'audio');
+      if (requireAccess) check(socket, id, event.startsWith('roverMic:') ? 'rover.transmit-microphone' : 'rover.play-audio-file');
       reply({ success: true, ...await handler(id, payload) });
     } catch (error) {
       reply({ error: error.message });

@@ -182,7 +182,7 @@ homeAssistantEvents.on('status', emitUpdate);
 
 io.on('connection', (socket) => {
     function assertFeatureAccess() {
-      if (!canUse(socket, 'lift')) throw new Error('Permission required');
+      if (!canUse(socket, 'lift.operate')) throw new Error('Permission required');
       const mode = getMode();
       // Lift is a public activity feature in open and turns modes. Restricted
       // access modes mirror the rest of the server: admin mode admits normal

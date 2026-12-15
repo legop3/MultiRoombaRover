@@ -20,7 +20,7 @@ let polling = false;
 let generation = 0;
 
 function canListen(socket) {
-  if (!enabled || !socket || !canUse(socket, 'room-audio')) return false;
+  if (!enabled || !socket || !canUse(socket, 'room.listen-audio')) return false;
   const mode = getMode();
   if (mode === MODES.LOCKDOWN) return isLockdownAdmin(socket);
   if (isAdmin(socket)) return true;

@@ -99,7 +99,7 @@ registerConfigurationHandler('homeAssistantActivities', (next) => {
 io.on('connection', (socket) => {
   socket.on('homeAssistantActivities:act', async (payload) => {
     try {
-      if (!canUse(socket, 'activities')) throw new Error('Activity controls permission required');
+      if (!canUse(socket, 'activities.control')) throw new Error('Activity controls permission required');
       await actions.act(payload?.id, payload?.value, { role: getRole(socket), mode: getMode() });
     } catch (error) {
       // No acknowledgement state is sent to the browser: actual entity

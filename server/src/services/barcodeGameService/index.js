@@ -1141,7 +1141,7 @@ io.on('connection', (socket) => {
     socket.on('barcodeGame:vote', ({ gameId } = {}, cb = () => {}) => {
       if (!enabled) return cb({ error: 'barcode games disabled' });
       try {
-        if (!canUse(socket, 'barcode')) throw new Error('Voting permission required');
+        if (!canUse(socket, 'barcode.vote')) throw new Error('Voting permission required');
         cb(setVote(socket, gameId));
       } catch (err) {
         logger.warn('Barcode game vote failed', { error: err.message, gameId });

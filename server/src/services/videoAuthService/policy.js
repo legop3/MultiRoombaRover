@@ -47,8 +47,8 @@ function createVideoAuthPolicy(deps) {
 
   function canView(socket) {
     const mode = getMode();
-    if (!socket || !canUse(socket, 'site')) return false;
-    if (getRole(socket) === 'spectator' && !isLocalNetwork(getSocketIp(socket)) && !canUse(socket, 'remote')) return false;
+    if (!socket || !canUse(socket, 'site.access')) return false;
+    if (getRole(socket) === 'spectator' && !isLocalNetwork(getSocketIp(socket)) && !canUse(socket, 'spectator.external-access')) return false;
     if (mode === MODES.LOCKDOWN) {
       return isLockdownAdmin(socket);
     }
@@ -83,7 +83,7 @@ function createVideoAuthPolicy(deps) {
     if (sourceType === 'roverMic' && action === 'publish') {
       if (isAdmin(socket)) return true;
       const roverId = streamInfo.baseId || streamInfo.id;
-      if (!canUse(socket, 'mic')) {
+      if (!canUse(socket, 'rover.transmit-microphone')) {
         return false;
       }
       if (!roverManager.canDrive(roverId, socket)) {

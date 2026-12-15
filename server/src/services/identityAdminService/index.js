@@ -127,14 +127,17 @@ function registerAccessHandlers(socket) {
   });
   handle('access:admin', true, ({ query = '', userId }) => {
     const pattern = '%' + String(query).slice(0, 200) + '%';
-    const users = access.getDb().prepare(`SELECT id,
+    const users = isLockdownAdminSocket(socket) ? [] : access.getDb().prepare(`SELECT id,
       (SELECT nickname FROM user_nicknames WHERE user_id=users.id ORDER BY last_seen_at DESC LIMIT 1) AS nickname
       FROM users WHERE id LIKE ? OR EXISTS (SELECT 1 FROM user_nicknames WHERE user_id=users.id AND nickname LIKE ?)
-      ORDER BY last_seen_at DESC LIMIT 100`).all(pattern, pattern);
+      ORDER BY last_seen_at DESC LIMIT 101`).all(pattern, pattern);
     const requests = access.getDb().prepare(`SELECT user_id AS userId,key,
       (SELECT nickname FROM user_nicknames WHERE user_id=r.user_id ORDER BY last_seen_at DESC LIMIT 1) AS nickname
       FROM access_requests r WHERE status='pending'`).all();
-    return { users, requests, permissions: access.getAccess(userId) };
+    const list = isLockdownAdminSocket(socket) ? listUserSummariesForAdmin({ query }) : { users: users.slice(0, 100), truncated: users.length > 100 };
+    const selected = userId ? access.getDb().prepare('SELECT nickname FROM user_nicknames WHERE user_id=? ORDER BY last_seen_at DESC LIMIT 1').get(userId) : null;
+    const permissions = access.getAccess(userId);
+    return { ...list, selected, requests: requests.filter(r => permissions.some(p => p.key === r.key)), permissions };
   });
   handle('access:set', true, ({ userId, key, enabled }) => { setUserPermission(userId, key, { enabled }); });
   handle('access:default', true, ({ key, enabled }) => { access.setAccessDefault(key, enabled); });

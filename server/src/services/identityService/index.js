@@ -17,7 +17,7 @@ const FINGERPRINT_ID_RE = /^tm_[a-z0-9_-]{8,256}$/;
 const USER_ID_RE = /^usr_[a-f0-9]{32}$/;
 const DB_PATH = resolveDataPath('identity.sqlite');
 const LEGACY_BARCODE_PATH = resolveDataPath('barcode-games.json');
-const STORE_VERSION = 4;
+const STORE_VERSION = 5;
 const ADMIN_USER_LIST_LIMIT = 100;
 const identityEvents = new EventEmitter();
 
@@ -103,12 +103,45 @@ function getDb() {
   db = new Database(DB_PATH);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
+  const previousVersion = db.pragma('user_version', { simple: true });
   ensureSchema(db);
   db.exec(`
     CREATE TABLE IF NOT EXISTS access_defaults (key TEXT PRIMARY KEY, enabled INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS access_users (user_id TEXT REFERENCES users(id) ON DELETE CASCADE, key TEXT, enabled INTEGER NOT NULL, PRIMARY KEY(user_id,key));
     CREATE TABLE IF NOT EXISTS access_requests (user_id TEXT REFERENCES users(id) ON DELETE CASCADE, key TEXT, status TEXT NOT NULL, PRIMARY KEY(user_id,key));
   `);
+
+  // Preserve decisions already made in the feature-permission system when its keys were renamed.
+  // VIP, legacy grants, verification, and deterrence tables are never sources for this update.
+  if (previousVersion < STORE_VERSION) db.transaction(() => {
+    if (previousVersion === 4) {
+      const renames = {
+        'site': 'site.access',
+        'chat': 'chat.send',
+        'drive': 'rover.drive',
+        'restricted': 'rover.drive-restricted',
+        'private': 'rover.drive-open-private',
+        'horn': 'rover.sound-horn',
+        'accessories': 'rover.use-accessories',
+        'mic': 'rover.transmit-microphone',
+        'audio': 'rover.play-audio-file',
+        'midi': 'rover.play-midi',
+        'activities': 'activities.control',
+        'lift': 'lift.operate',
+        'neato': 'neato.operate',
+        'barcode': 'barcode.vote',
+        'room-audio': 'room.listen-audio',
+        'remote': 'spectator.external-access',
+        'ptz': 'camera.use-ptz',
+        'multi-tab': 'session.multiple-driver-tabs',
+      };
+      for (const table of ['access_defaults', 'access_users', 'access_requests']) {
+        const rename = db.prepare(`UPDATE ${table} SET key=? WHERE key=?`);
+        for (const [oldKey, key] of Object.entries(renames)) rename.run(key, oldKey);
+      }
+    }
+    db.pragma(`user_version = ${STORE_VERSION}`);
+  })();
 
   /*
     The legacy JSON files are intentionally read only when the SQLite database
@@ -238,7 +271,7 @@ function ensureSchema(conn) {
       primary key (source, legacy_id)
     );
 
-    pragma user_version = ${STORE_VERSION};
+
   `);
 
   /*
@@ -498,15 +531,22 @@ function getUserById(userId, { conn = getDb(), includeFeatures = true } = {}) {
   };
 }
 
+// The chat resolver needs identity signals only. Fetch them in one statement so
+// a nickname lookup never loads every user's feature JSON and permission catalog.
 function listUsersForAdmin() {
-  const conn = getDb();
-  return conn.prepare('select id from users order by coalesce(last_seen_at, updated_at, created_at) desc').all()
-    .map((row) => getUserById(row.id, { conn, includeFeatures: true }))
-    .filter(Boolean)
-    .map((user) => ({
-      ...user,
-      featureNamespaces: Object.keys(user.features || {}).sort(),
-    }));
+  const rows = getDb().prepare(`
+    SELECT id,
+      (SELECT json_group_array(nickname) FROM (SELECT nickname FROM user_nicknames WHERE user_id=u.id ORDER BY last_seen_at DESC)) AS nicknames,
+      (SELECT json_group_array(cookie_user_id) FROM user_cookie_ids WHERE user_id=u.id) AS cookies,
+      (SELECT json_group_array(fingerprint_id) FROM user_fingerprint_ids WHERE user_id=u.id) AS fingerprints,
+      (SELECT json_group_array(ip) FROM user_known_ips WHERE user_id=u.id) AS ips
+    FROM users u ORDER BY last_seen_at DESC
+  `).all();
+  return rows.map(row => {
+    const nicknames = JSON.parse(row.nicknames);
+    return { id: row.id, nickname: nicknames[0], nicknames, cookieUserIds: JSON.parse(row.cookies),
+      fingerprintIds: JSON.parse(row.fingerprints), knownIps: JSON.parse(row.ips) };
+  });
 }
 
 function listUserSummariesForAdmin({ query = '', filter = 'all' } = {}) {
@@ -807,14 +847,17 @@ function setAccessDefault(permissionKey, enabled) {
 function requestAccess(userId, permissionKey) {
   const { key } = requireRegisteredPermission(permissionKey);
   if (!userId || hasUserPermission(userId, key)) throw new Error('Permission already available or identity missing');
-  getDb().prepare("INSERT OR REPLACE INTO access_requests VALUES (?, ?, 'pending')").run(userId, key);
+  const result = getDb().prepare(`INSERT INTO access_requests (user_id, key, status) VALUES (?, ?, 'pending')
+    ON CONFLICT(user_id, key) DO UPDATE SET status='pending' WHERE status <> 'pending'`).run(userId, key);
+  if (!result.changes) return;
   accessRevision++;
   identityEvents.emit('change', { reason: 'request', userId });
 }
 
 function declineAccess(userId, permissionKey) {
   const { key } = requireRegisteredPermission(permissionKey);
-  getDb().prepare("UPDATE access_requests SET status='declined' WHERE user_id=? AND key=? AND status='pending'").run(userId, key);
+  const result = getDb().prepare("UPDATE access_requests SET status='declined' WHERE user_id=? AND key=? AND status='pending'").run(userId, key);
+  if (!result.changes) throw new Error('This request has already been resolved.');
   accessRevision++;
   identityEvents.emit('change', { reason: 'request', userId });
 }
@@ -842,7 +885,14 @@ function canUse(socket, key) {
 }
 
 function listUsersWithPermission(key) {
-  return listUsersForAdmin().filter(user => hasUserPermission(user.id, key));
+  const definition = requireRegisteredPermission(key);
+  return getDb().prepare(`
+    SELECT u.id,
+      (SELECT nickname FROM user_nicknames WHERE user_id=u.id ORDER BY last_seen_at DESC LIMIT 1) AS nickname
+    FROM users u LEFT JOIN access_users a ON a.user_id=u.id AND a.key=?
+    LEFT JOIN access_defaults d ON d.key=?
+    WHERE COALESCE(a.enabled, d.enabled, ?) = 1 ORDER BY u.last_seen_at DESC
+  `).all(key, key, Number(definition.defaultEnabled));
 }
 
 function recordLegacyImport(conn, source, legacyId, userId, data) {

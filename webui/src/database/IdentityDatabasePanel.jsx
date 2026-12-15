@@ -1,7 +1,8 @@
+import { PermissionChoices, AccessRequests } from './UserAccessPanel.jsx';
 // Identity Database Panel
 // Purpose: Implements the lockdown admin identity database editor UI inside the centralized administration application.
 // Scope: Keeps list, detail, signal, status, feature-state, and raw JSON editing local to this feature.
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import CardFrame from '../components/CardFrame/index.jsx';
 import Tabs, { Tab, TabList, TabPanel, TabPanels } from '../components/Tabs/index.jsx';
 import { useSocket } from '../context/SocketContext.jsx';
@@ -9,7 +10,7 @@ import {
   addSignal,
   deleteFeatureState,
   getUser,
-  listUsers,
+  emitIdentityAdmin,
   removeSignal,
   updateFeatureState,
 } from './identityDatabaseApi.js';
@@ -22,11 +23,7 @@ import {
   stringifyJson,
 } from './identityDatabaseUtils.js';
 
-const FILTERS = [
-  { key: 'all', label: 'All' },
-];
-
-function UserListCard({ users, truncated, selectedUserId, query, filter, loading, onQuery, onFilter, onRefresh, onSearch, onSelect }) {
+function UserListCard({ users, truncated, selectedUserId, query, lockdown, loading, onQuery, onRefresh, onSearch, onSelect }) {
   const actions = (
     <button type="button" className="button-dark text-xs" onClick={() => onRefresh()} disabled={loading}>
       {loading ? 'Loading' : 'Refresh'}
@@ -34,20 +31,15 @@ function UserListCard({ users, truncated, selectedUserId, query, filter, loading
   );
 
   return (
-    <CardFrame title="Identity database" meta={truncated ? `${users.length}+` : users.length} actions={actions} bodyClassName="flex min-h-0 flex-col gap-0.5 p-0.5 text-sm">
-      <form className="grid gap-0.5 md:grid-cols-[minmax(0,1fr)_10rem_auto]" onSubmit={onSearch}>
+    <CardFrame title="Users" meta={truncated ? `${users.length}+` : users.length} actions={actions} bodyClassName="flex min-h-0 flex-col gap-0.5 p-0.5 text-sm">
+      <form className="grid gap-0.5 grid-cols-[minmax(0,1fr)_auto]" onSubmit={onSearch}>
         <input
           className="field-input text-sm"
           type="search"
-          placeholder="Search users, keys, fingerprints, IPs"
+          placeholder={lockdown ? "Search users, keys, fingerprints, IPs" : "Search by nickname or user ID"}
           value={query}
           onChange={(event) => onQuery(event.target.value)}
         />
-        <select className="field-input text-sm" value={filter} onChange={(event) => onFilter(event.target.value)}>
-          {FILTERS.map((entry) => (
-            <option key={entry.key} value={entry.key}>{entry.label}</option>
-          ))}
-        </select>
         <button type="submit" className="button-dark text-xs" disabled={loading}>Search</button>
       </form>
       {truncated ? (
@@ -66,10 +58,9 @@ function UserListCard({ users, truncated, selectedUserId, query, filter, loading
             <span className="min-w-0">
               <span className="block truncate text-sm font-semibold text-slate-100">{user.nickname || 'unknown user'}</span>
               <span className="block truncate font-mono text-[0.68rem] text-slate-400">{user.id}</span>
-              <span className="block truncate text-[0.68rem] text-slate-400">{maskValue(user.cookieUserIds?.[0])} / {maskValue(user.fingerprintIds?.[0])}</span>
+              {lockdown && <span className="block truncate text-[0.68rem] text-slate-400">{maskValue(user.cookieUserIds?.[0])} / {maskValue(user.fingerprintIds?.[0])}</span>}
             </span>
-            <span className="flex flex-col items-end gap-0.25">
-            </span>
+
           </button>
         )) : (
           <p className="surface p-1 text-center text-xs text-slate-400">No users match this view.</p>
@@ -223,76 +214,44 @@ function RawRecordCard({ user }) {
   );
 }
 
-export default function IdentityDatabasePanel() {
+export default function IdentityDatabasePanel({ lockdown }) {
   const socket = useSocket();
-  const [users, setUsers] = useState([]);
-  const [selectedUser, setSelectedUser] = useState(null);
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState('all');
-  const [truncated, setTruncated] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState('');
+  const [selectedId, setSelectedId] = useState('');
+  const [view, setView] = useState('users');
+  const [revision, setRevision] = useState(0);
+  const [data, setData] = useState(null);
+  const [selectedUser, setSelectedUser] = useState(null);
+  const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState('');
-
-  const refreshUsers = useCallback(async () => {
-    setLoading(true);
-    try {
-      const resp = await listUsers(socket, { query, filter });
-      setUsers(resp.users || []);
-      setTruncated(Boolean(resp.truncated));
-      if (selectedUser?.id) {
-        const updated = await getUser(socket, selectedUser.id);
-        setSelectedUser(updated.user || null);
-      }
-      setMessage('');
-    } catch (err) {
-      setMessage(err.message || 'Failed to load users.');
-    } finally {
-      setLoading(false);
-    }
-  }, [filter, query, selectedUser?.id, socket]);
-
-  const selectUser = useCallback(async (userId) => {
-    setLoading(true);
-    try {
-      const resp = await getUser(socket, userId);
-      setSelectedUser(resp.user || null);
-      setMessage('');
-    } catch (err) {
-      setMessage(err.message || 'Failed to load user.');
-    } finally {
-      setLoading(false);
-    }
-  }, [socket]);
-
-  const applyUserUpdate = useCallback((user) => {
-    setSelectedUser(user || null);
-    if (!user?.id) return;
-    setUsers((prev) => prev.map((entry) => (entry.id === user.id ? { ...entry, ...user } : entry)));
-  }, []);
-
-  const runMutation = useCallback(async (operation, successMessage) => {
-    if (!selectedUser?.id) return;
-    setLoading(true);
-    try {
-      const resp = await operation(selectedUser.id);
-      applyUserUpdate(resp.user);
-      setMessage(successMessage || 'Saved.');
-    } catch (err) {
-      setMessage(err.message || 'Save failed.');
-    } finally {
-      setLoading(false);
-    }
-  }, [applyUserUpdate, selectedUser?.id]);
-
   useEffect(() => {
-    refreshUsers();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    const refresh = () => setRevision(n => n + 1);
+    socket.on('access:changed', refresh);
+    socket.on('connect', refresh);
+    return () => { socket.off('access:changed', refresh); socket.off('connect', refresh); };
+  }, [socket]);
+  useEffect(() => {
+    let current = true;
+    emitIdentityAdmin(socket, 'access:admin', { query: search, userId: selectedId }).then(result => {
+      if (current) setData({ ...result, selectedId });
+    }).catch(error => { if (current) setMessage(error.message); });
+    if (lockdown && selectedId) getUser(socket, selectedId).then(result => {
+      if (current) setSelectedUser(result.user);
+    }).catch(error => { if (current) setMessage(error.message); });
+    return () => { current = false; };
+  }, [socket, search, selectedId, lockdown, revision]);
 
-  const submitSearch = (event) => {
-    event.preventDefault();
-    refreshUsers();
-  };
-
+  async function runMutation(operation, successMessage) {
+    setSaving(true);
+    try {
+      await operation(selectedId);
+      setRevision(n => n + 1);
+      setMessage(successMessage);
+    } catch (error) { setMessage(error.message); }
+    finally { setSaving(false); }
+  }
+  const change = (event, payload) => runMutation(() => emitIdentityAdmin(socket, event, payload), '');
   const handleAddSignal = (type, value) =>
     runMutation((userId) => addSignal(socket, userId, type, value), 'Signal added.');
   const handleRemoveSignal = (type, value) =>
@@ -302,51 +261,33 @@ export default function IdentityDatabasePanel() {
   const handleDeleteFeature = (namespace) =>
     runMutation((userId) => deleteFeatureState(socket, userId, namespace), 'Feature state deleted.');
 
-  return (
-    <div className="grid min-h-0 flex-1 gap-0.5 lg:grid-cols-[24rem_minmax(0,1fr)]">
-      <UserListCard
-        users={users}
-        truncated={truncated}
-        selectedUserId={selectedUser?.id || null}
-        query={query}
-        filter={filter}
-        loading={loading}
-        onQuery={setQuery}
-        onFilter={setFilter}
-        onRefresh={refreshUsers}
-        onSearch={submitSearch}
-        onSelect={selectUser}
-      />
-      <div className="min-h-0 space-y-0.5 overflow-y-auto">
-        {message ? <CardFrame title="Status" bodyClassName="p-0.5 text-sm text-slate-200"><p>{message}</p></CardFrame> : null}
-        {selectedUser ? (
-          <>
-            <UserDetailsCard user={selectedUser} />
-            <Tabs defaultTab="signals">
-              <TabList>
-                <Tab id="signals">Signals</Tab>
-                <Tab id="features">Feature state</Tab>
-                <Tab id="raw">Raw JSON</Tab>
-              </TabList>
-              <TabPanels>
-                <TabPanel id="signals">
-                  <SignalsCard user={selectedUser} onAddSignal={handleAddSignal} onRemoveSignal={handleRemoveSignal} />
-                </TabPanel>
-                <TabPanel id="features">
-                  <FeatureStateCard key={`features-${selectedUser.id}`} user={selectedUser} onSaveFeature={handleSaveFeature} onDeleteFeature={handleDeleteFeature} />
-                </TabPanel>
-                <TabPanel id="raw">
-                  <RawRecordCard user={selectedUser} />
-                </TabPanel>
+  const selected = selectedId && data?.selectedId === selectedId;
+  return <Tabs currentTab={view} onTabChange={setView}>
+    <TabList><Tab id="users">Users</Tab><Tab id="requests">Requests{data?.requests.length ? ` (${data.requests.length})` : ''}</Tab><Tab id="defaults">Defaults</Tab></TabList>
+    {message && <CardFrame title="Status" bodyClassName="p-1 text-sm"><p role="status">{message}</p></CardFrame>}
+    <TabPanels>
+      <TabPanel id="users"><div className="grid min-h-0 gap-0.5 lg:grid-cols-[minmax(16rem,24rem)_minmax(0,1fr)]">
+        <UserListCard users={data?.users || []} truncated={data?.truncated} selectedUserId={selectedId}
+          query={query} lockdown={lockdown} loading={saving} onQuery={setQuery}
+          onSearch={e => { e.preventDefault(); setSearch(query); }} onRefresh={() => setRevision(n => n + 1)} onSelect={id => { setSelectedId(id); setMessage(''); }} />
+        <div className="min-w-0 space-y-0.5">
+          {selected ? <>
+            <CardFrame title={data.selected?.nickname || 'User details'} bodyClassName="p-1 text-xs text-slate-400">{selectedId}</CardFrame>
+            <Tabs defaultTab="permissions">
+              <TabList><Tab id="permissions">Permissions</Tab>{lockdown && <Tab id="signals">Signals</Tab>}
+                {lockdown && <Tab id="features">Feature state</Tab>}{lockdown && <Tab id="raw">Raw JSON</Tab>}</TabList>
+              <TabPanels><TabPanel id="permissions"><PermissionChoices permissions={data.permissions} busy={saving}
+                onChange={(key, enabled) => change('access:set', { userId: selectedId, key, enabled })} /></TabPanel>
+                {lockdown && selectedUser?.id === selectedId && <>
+                  <TabPanel id="signals"><UserDetailsCard user={selectedUser} /><SignalsCard user={selectedUser} onAddSignal={handleAddSignal} onRemoveSignal={handleRemoveSignal} /></TabPanel>
+                  <TabPanel id="features"><FeatureStateCard key={selectedId} user={selectedUser} onSaveFeature={handleSaveFeature} onDeleteFeature={handleDeleteFeature} /></TabPanel>
+                  <TabPanel id="raw"><RawRecordCard user={selectedUser} /></TabPanel></>}
               </TabPanels>
-            </Tabs>
-          </>
-        ) : (
-          <CardFrame title="User details" bodyClassName="p-1 text-center text-sm text-slate-400">
-            Select a user to inspect and edit the identity record.
-          </CardFrame>
-        )}
-      </div>
-    </div>
-  );
+            </Tabs></> : <CardFrame title="User permissions" bodyClassName="p-1 text-sm text-slate-400">{selectedId ? 'Loading permissions…' : 'Select a user to manage their permissions.'}</CardFrame>}
+        </div></div></TabPanel>
+      <TabPanel id="requests">{data && <AccessRequests {...data} busy={saving} onReview={(action, request) => change(`access:${action}`, request)} />}</TabPanel>
+      <TabPanel id="defaults">{data && <PermissionChoices defaults permissions={data.permissions} busy={saving}
+        onChange={(key, enabled) => change('access:default', { key, enabled })} />}</TabPanel>
+    </TabPanels>
+  </Tabs>;
 }

@@ -79,7 +79,7 @@ function canUsePtzFeature(socket) {
     maintenance and testing do not depend on the verification database state,
     while lockdown mode is already narrowed to lockdown admins by passesMode().
   */
-  return canUse(socket, 'ptz');
+  return canUse(socket, 'camera.use-ptz');
 }
 
 function getSocketLabel(socketId) {

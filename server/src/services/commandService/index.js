@@ -286,13 +286,17 @@ function submitCommand(socket, { roverId, type, data } = {}, cb) {
     const isRebootCommand = type === 'reboot';
     const isUpdateCommand = type === 'update';
     const isManagementCommand = isRebootCommand || isUpdateCommand;
-    const isSongCommand = type === 'song' || (type === 'raw' && isSongRawPayload(payload));
+    const raw = type === 'raw' && payload.raw ? Buffer.from(payload.raw, 'base64') : null;
+    const isSongCommand = type === 'song' || raw?.[0] === 140 || raw?.[0] === 141;
+    // Roomba's raw motor, PWM and LED commands control the same accessories as structured commands.
+    const usesAccessory = ['motors', 'headlight', 'laser', 'servo', 'peripheral'].includes(type)
+      || (raw && [138, 139, 144].includes(raw[0]));
     const isAdminSocket = isAdmin(socket);
     if (!isAdminSocket && isDeterred(socket)) {
       throw new Error('Not authorized');
     }
-    const permission = isSongCommand ? 'midi' : type === 'horn' ? 'horn'
-      : ['motors', 'headlight', 'laser', 'servo', 'peripheral'].includes(type) ? 'accessories' : null;
+    const permission = isSongCommand ? 'rover.play-midi' : type === 'horn' ? 'rover.sound-horn'
+      : usesAccessory ? 'rover.use-accessories' : null;
     if (permission && !canUse(socket, permission)) throw new Error('Permission required');
     // Rover updates run a privileged, root-owned helper on the rover. Keep this
     // in the same explicit admin-only branch as reboot instead of relying on
@@ -464,20 +468,3 @@ roverManager.managerEvents.on('rover', (event = {}) => {
     enforceLaserRoomLightLock('roverUpsertWhileRoomLightsLockedOn');
   }
 });
-
-function isSongRawPayload(payload) {
-  if (!payload) return false;
-  const raw = payload.raw;
-  if (!raw) return false;
-  let bytes = null;
-  if (Buffer.isBuffer(raw)) {
-    bytes = raw;
-  } else if (Array.isArray(raw)) {
-    bytes = Buffer.from(raw);
-  } else if (typeof raw === 'string') {
-    bytes = Buffer.from(raw, 'base64');
-  }
-  if (!bytes || bytes.length === 0) return false;
-  const opcode = bytes[0];
-  return opcode === 140 || opcode === 141;
-}

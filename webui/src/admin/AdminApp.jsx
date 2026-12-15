@@ -10,7 +10,6 @@ import SocketConnectionPill from '../components/SocketConnectionPill/index.jsx';
 import Tabs, { Tab, TabList, TabPanels } from '../components/Tabs/index.jsx';
 import { useSessionSelector } from '../context/SessionContext.jsx';
 import { useSocket } from '../context/SocketContext.jsx';
-import UserAccessPanel from '../database/UserAccessPanel.jsx';
 import IdentityDatabasePanel from '../database/IdentityDatabasePanel.jsx';
 import useUserIdentitySync from '../hooks/useUserIdentitySync.js';
 import { useSettingsNamespace } from '../settings/index.js';
@@ -137,14 +136,14 @@ export default function AdminApp() {
     content = <AdminPanelContent />;
 
   } else if (activeSection === 'users' && isAdmin) {
-    content = <div className="space-y-1"><UserAccessPanel />
-      {isLockdown && snapshot && <details><summary>Advanced identity and administrator tools</summary>
-        <AdministratorAccounts administrators={snapshot.administrators} socket={socket} runSensitive={runSensitive} onSnapshot={setSnapshot} />
-        <IdentityDatabasePanel /></details>}</div>;
+    content = <div className="space-y-1">
+      <IdentityDatabasePanel lockdown={isLockdown} />
+      {isLockdown && snapshot && <AdministratorAccounts administrators={snapshot.administrators} socket={socket} runSensitive={runSensitive} onSnapshot={setSnapshot} />}
+    </div>;
   } else if (!isLockdown) {
     content = (
       <CardFrame title="Administrator access" bodyClassName="p-1 text-sm text-slate-300">
-        <p>Routine fleet operations are available. Configuration, users, secrets, and system administration require a lockdown administrator.</p>
+        <p>Routine fleet operations are available. Configuration, secrets, and system administration require a lockdown administrator.</p>
       </CardFrame>
     );
   } else if (!snapshot) {

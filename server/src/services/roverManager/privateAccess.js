@@ -84,8 +84,8 @@ function createPrivateAccessPolicy(deps) {
     } = options;
     if (getOperatingMode(socket) !== 'rover') return 'Leave PTZ before requesting rover control';
     if (!record) return 'Unknown rover';
-    if (!canUse(socket, 'drive')) return 'Driving permission required';
-    if (getMode() === MODES.RESTRICTED && !canUse(socket, 'restricted')) return 'Restricted driving permission required';
+    if (!canUse(socket, 'rover.drive')) return 'Driving permission required';
+    if (getMode() === MODES.RESTRICTED && !canUse(socket, 'rover.drive-restricted')) return 'Restricted driving permission required';
     if (!allowUser && !isAdmin(socket)) return 'Only admins can request control';
     if (record.locked && !isAdmin(socket)) return 'Rover locked';
     const mode = getMode();
@@ -120,7 +120,7 @@ function createPrivateAccessPolicy(deps) {
       return null;
     }
     if (isLockdownAdmin(socket)) return null;
-    if (!canUse(socket, 'private')) return 'Private rover permission required';
+    if (!canUse(socket, 'rover.drive-open-private')) return 'Private rover permission required';
     return null;
   }
 

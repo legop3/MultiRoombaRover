@@ -9,19 +9,28 @@ export default function AccessPanel() {
   const session = useSessionSelector(state => state.session);
   const { requestPrivateRoverAccess } = useSessionActions();
   const [message, setMessage] = useState('');
-  const permissions = session?.access || [];
-  const granted = permissions.filter(p => session.permissions[p.key]);
-  return <section className="space-y-2">
-    <CardFrame title="Request access" bodyClassName="space-y-1 p-1">
-      {permissions.filter(p => !session.permissions[p.key]).map(p => <div key={p.key} className="flex items-center justify-between gap-2">
-        <span>{p.label}{p.request === 'declined' && ' · Declined'}</span>
-        <button className="button-dark" disabled={p.request === 'pending'} onClick={() =>
-          socket.emit('access:request', { key:p.key }, result => setMessage(result.error || 'Request submitted.'))}>{p.request === 'pending' ? 'Pending' : 'Request'}</button>
-      </div>)}
+  const [expanded, setExpanded] = useState(true);
+  const catalog = session?.access || [];
+  const granted = catalog.filter(p => session.permissions[p.key]);
+  const missing = catalog.filter(p => !session.permissions[p.key]);
+  const row = p => <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{p.label}</p>
+    <p className="text-xs text-slate-400">{p.description}</p></div>;
+  return <section className="grid content-start gap-1">
+    <CardFrame title="Request access" meta={missing.length} bodyClassName="grid gap-0.5 p-0.5">
+      {missing.map(p => <div key={p.key} className="surface flex items-center gap-1 p-1">
+        {row(p)}<button className="button-dark text-xs" disabled={p.request === 'pending'}
+          onClick={() => socket.emit('access:request', { key:p.key }, result => setMessage(result.error || `Requested: ${p.label}`))}>
+          {p.request === 'pending' ? 'Pending' : p.request === 'declined' ? 'Request again' : 'Request'}
+        </button></div>)}
+      {!missing.length && <p className="p-1 text-sm text-slate-400">You have all available permissions.</p>}
+      {message && <p className="p-1 text-sm" role="status">{message}</p>}
     </CardFrame>
-    <details className="surface p-1"><summary>Your permissions ({granted.length})</summary>
-      <ul className="max-h-40 overflow-auto">{granted.map(p => <li key={p.key}>{p.label}</li>)}</ul></details>
-    {message && <p role="status">{message}</p>}
+    <CardFrame title="Your permissions" meta={granted.length} actions={<button className="button-dark text-xs"
+      aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{expanded ? 'Collapse' : 'Expand'}</button>}>
+      {expanded && <div className="grid max-h-[65dvh] gap-0.5 overflow-y-auto p-0.5">
+        {granted.map(p => <div key={p.key} className="surface p-1">{row(p)}</div>)}
+      </div>}
+    </CardFrame>
     <VipPrivateRoverAccessCard requestableRovers={session?.privateRoverAccess?.requestableRovers || []}
       pendingRequests={session?.privateRoverAccess?.pendingRequests || []} requestPrivateRoverAccess={requestPrivateRoverAccess} onMessage={setMessage} fullWidth />
   </section>;

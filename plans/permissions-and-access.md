@@ -43,24 +43,24 @@ Keep only the recording functionality. Remove learning-driven rover control and 
 
 | Permission | Chat key | Initial default |
 |---|---|---|
-| Can use site | `site` | On |
-| Can chat | `chat` | On |
-| Drive rovers | `drive` | On |
-| Drive in Restricted mode | `restricted` | Off |
-| Drive open private rovers | `private` | Off |
-| Use horn | `horn` | On |
-| Use accessories | `accessories` | On |
-| Use rover mic | `mic` | Off |
-| Play audio files | `audio` | Off |
-| Use MIDI beeper | `midi` | Off |
-| Use activity controls | `activities` | On |
-| Operate lift | `lift` | On |
-| Operate Neato | `neato` | On |
-| Vote in barcode games | `barcode` | On |
-| Listen to room audio | `room-audio` | On |
-| Spectate remotely | `remote` | On |
-| Use PTZ camera | `ptz` | Off |
-| Use multiple driver tabs | `multi-tab` | Off |
+| Can use site | `site.access` | On |
+| Can chat | `chat.send` | On |
+| Drive rovers | `rover.drive` | On |
+| Drive in Restricted mode | `rover.drive-restricted` | Off |
+| Drive open private rovers | `rover.drive-open-private` | Off |
+| Use horn | `rover.sound-horn` | On |
+| Use accessories | `rover.use-accessories` | On |
+| Use rover mic | `rover.transmit-microphone` | Off |
+| Play audio files | `rover.play-audio-file` | Off |
+| Use MIDI beeper | `rover.play-midi` | Off |
+| Use activity controls | `activities.control` | On |
+| Operate lift | `lift.operate` | On |
+| Operate Neato | `neato.operate` | On |
+| Vote in barcode games | `barcode.vote` | On |
+| Listen to room audio | `room.listen-audio` | On |
+| Spectate remotely | `spectator.external-access` | On |
+| Use PTZ camera | `camera.use-ptz` | Off |
+| Use multiple driver tabs | `session.multiple-driver-tabs` | Off |
 
 ## Site access requests
 

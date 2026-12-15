@@ -18,9 +18,9 @@ export default function ActivitiesTab() {
   return (
     <TabPanel id="activities">
       <div className={`flex flex-col ${layout === 'desktop' ? 'gap-y-2' : themeGapClass}`}>
-        {permissions?.neato && <NeatoCard />}
-        {permissions?.lift && <LiftCard />}
-        {permissions?.activities && <HomeAssistantActivitiesPanel />}
+        {permissions?.['neato.operate'] && <NeatoCard />}
+        {permissions?.['lift.operate'] && <LiftCard />}
+        {permissions?.['activities.control'] && <HomeAssistantActivitiesPanel />}
         <BalanceBoardPanel />
         <BarcodeGamesPanel />
         <ButtonBoxPanel />
