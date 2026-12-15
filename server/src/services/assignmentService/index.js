@@ -85,7 +85,7 @@ modeEvents.on('change', (mode) => {
 });
 
 require('../identityService').identityEvents.on('change', ({ reason, permissionKey }) => {
-  if (!['access','access_default'].includes(reason) || !['rover.drive', 'site.access', 'rover.drive-open-private', 'rover.drive-restricted'].includes(permissionKey)) return;
+  if (!['access','access_default'].includes(reason) || !['rover.drive', 'site.access', 'rover.drive-open-private', 'site.restricted-access'].includes(permissionKey)) return;
   for (const id of new Set(assignments.values())) reassignFromRover(id);
   reassignWaiting();
 });

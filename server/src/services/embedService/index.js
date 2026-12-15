@@ -138,7 +138,7 @@ function buildEmbedCopy(state, camera) {
     `${roversOnline} online`,
     driverCount > 0 ? `${driverCount} driving` : 'no drivers',
   ];
-  if (mode === 'lockdown') {
+  if (['restricted', 'lockdown'].includes(mode)) {
     statsParts.push('privacy mode');
   } else {
     statsParts.push(modeLabel);
@@ -147,7 +147,7 @@ function buildEmbedCopy(state, camera) {
   const cameraLabel = camera?.name || camera?.id || 'room cam';
   return {
     stats: statsParts.join(' | '),
-    cameraLabel: mode === 'lockdown' ? 'Room cams hidden' : `Room cam: ${cameraLabel}`,
+    cameraLabel: ['restricted', 'lockdown'].includes(mode) ? 'Room cams hidden' : `Room cam: ${cameraLabel}`,
   };
 }
 
@@ -298,7 +298,7 @@ async function renderOgImage() {
   const camera = getPrimaryRoomCamera();
   const copy = buildEmbedCopy(state, camera);
   const siteMetadata = resolveSiteMetadata();
-  const cameraState = state.mode === 'lockdown' || !camera ? null : getRoomCameraState(camera.id);
+  const cameraState = ['restricted', 'lockdown'].includes(state.mode) || !camera ? null : getRoomCameraState(camera.id);
   const frame = cameraState?.frame || null;
   const hasFrame = Boolean(frame);
 

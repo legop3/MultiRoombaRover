@@ -3,7 +3,7 @@
 // Scope: Bridges socket events to chat handlers and publishes chat updates to connected clients.
 const io = require('../../globals/io');
 const { subscribe } = require('../eventBus');
-const { isDeterred, isMuted } = require('../verificationService');
+const { isTextChatOnly, isMuted } = require('../verificationService');
 const { typingBySocket } = require('./state');
 const { buildTypingPayload, resolveRoverId, isPrivateClosedRoverId } = require('./contextBuilders');
 const { broadcastTyping } = require('./broadcast');
@@ -36,7 +36,7 @@ function registerChatSocketHooks({ history, handleIncoming }) {
           deterred user. The rover note is a physical side effect, however, so
           text-only deterrence suppresses that note without changing presence.
         */
-        if (!wasTyping && !isDeterred(socket)) {
+        if (!wasTyping && !isTextChatOnly(socket)) {
           const roverId = resolveRoverId(socket?.id);
           playTypingNote(roverId, TYPING_START_NOTE, socket?.id);
         }

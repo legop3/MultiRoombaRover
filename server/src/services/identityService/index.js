@@ -17,7 +17,7 @@ const FINGERPRINT_ID_RE = /^tm_[a-z0-9_-]{8,256}$/;
 const USER_ID_RE = /^usr_[a-f0-9]{32}$/;
 const DB_PATH = resolveDataPath('identity.sqlite');
 const LEGACY_BARCODE_PATH = resolveDataPath('barcode-games.json');
-const STORE_VERSION = 5;
+const STORE_VERSION = 6;
 const ADMIN_USER_LIST_LIMIT = 100;
 const identityEvents = new EventEmitter();
 
@@ -140,6 +140,9 @@ function getDb() {
         const rename = db.prepare(`UPDATE ${table} SET key=? WHERE key=?`);
         for (const [oldKey, key] of Object.entries(renames)) rename.run(key, oldKey);
       }
+    }
+    for (const table of ['access_defaults', 'access_users', 'access_requests']) {
+      db.prepare(`UPDATE ${table} SET key='site.restricted-access' WHERE key='rover.drive-restricted'`).run();
     }
     db.pragma(`user_version = ${STORE_VERSION}`);
   })();

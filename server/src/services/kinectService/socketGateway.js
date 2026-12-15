@@ -4,22 +4,11 @@
 const EventEmitter = require('events');
 const io = require('../../globals/io');
 const logger = require('../../globals/logger').child('kinectService');
-const { getMode, MODES } = require('../modeManager');
-const { isAdmin, isLockdownAdmin, getRole } = require('../roleService');
+const { passesMode } = require('../modeManager');
 
 const DEFAULT_CAPTURE_COOLDOWN_MS = 10000;
 
 const kinectEvents = new EventEmitter();
-
-function passesMode(socket) {
-  const mode = getMode();
-  if (mode === MODES.LOCKDOWN) return isLockdownAdmin(socket);
-  if (mode === MODES.ADMIN) {
-    const role = getRole(socket);
-    return role === 'spectator' || isAdmin(socket);
-  }
-  return true;
-}
 
 function normalizeKinectConfig(config = {}) {
   const raw = config.kinect || {};

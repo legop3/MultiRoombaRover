@@ -9,10 +9,8 @@ const {
 
 function createVideoAuthPolicy(deps) {
   const {
-    getMode,
-    MODES,
+    passesMode,
     isAdmin,
-    isLockdownAdmin,
     getRole,
     turnService,
     roverManager,
@@ -46,17 +44,9 @@ function createVideoAuthPolicy(deps) {
   }
 
   function canView(socket) {
-    const mode = getMode();
     if (!socket || !canUse(socket, 'site.access')) return false;
     if (getRole(socket) === 'spectator' && !isLocalNetwork(getSocketIp(socket)) && !canUse(socket, 'spectator.external-access')) return false;
-    if (mode === MODES.LOCKDOWN) {
-      return isLockdownAdmin(socket);
-    }
-    if (mode === MODES.ADMIN) {
-      const role = getRole(socket);
-      return role === 'spectator' || isAdmin(socket);
-    }
-    return true;
+    return passesMode(socket);
   }
 
   function canAccessStream({ socket, streamInfo, action, sourceType }) {

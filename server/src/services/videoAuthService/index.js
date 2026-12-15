@@ -6,8 +6,8 @@ const io = require('../../globals/io');
 const logger = require('../../globals/logger').child('videoAuth');
 const roomAudioService = require('../roomAudioService');
 const videoSessions = require('../videoSessions');
-const { getMode, MODES } = require('../modeManager');
-const { isAdmin, isLockdownAdmin, getRole } = require('../roleService');
+const { passesMode } = require('../modeManager');
+const { isAdmin, getRole } = require('../roleService');
 const turnService = require('../turnService');
 const roverManager = require('../roverManager');
 const ptzCameraService = require('../ptzCameraService');
@@ -19,10 +19,8 @@ const { createVideoAuthPolicy } = require('./policy');
 const { registerVideoAuthRoute } = require('./httpRoute');
 
 const { canAccessStream } = createVideoAuthPolicy({
-  getMode,
-  MODES,
+  passesMode,
   isAdmin,
-  isLockdownAdmin,
   getRole,
   turnService,
   roverManager,

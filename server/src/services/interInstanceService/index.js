@@ -90,8 +90,8 @@ function publicProfile() {
   };
 }
 
-function isLockdownMode() {
-  return getMode() === MODES.LOCKDOWN;
+function publicMediaBlocked() {
+  return [MODES.RESTRICTED, MODES.LOCKDOWN].includes(getMode());
 }
 
 function buildUserEntry(socket) {
@@ -174,7 +174,7 @@ function filterPublicUsers(users = [], publicIds) {
 
 function buildLocalInfo() {
   const mode = getMode();
-  const lockdown = isLockdownMode();
+  const lockdown = publicMediaBlocked();
   /*
     Build every configuration-derived part of one public response from the
     same immutable revision. Besides preventing a revision change from mixing
@@ -195,7 +195,7 @@ function buildLocalInfo() {
     instance: {
       ...publicProfile(),
       mode,
-      open: mode !== MODES.ADMIN && mode !== MODES.LOCKDOWN,
+      open: mode !== MODES.RESTRICTED && mode !== MODES.ADMIN && mode !== MODES.LOCKDOWN,
       features,
       updatedAt: Date.now(),
     },
@@ -231,7 +231,7 @@ app.get(INFO_PATH, (req, res) => {
 });
 
 app.get('/api/inter-instance/rover-snapshots/:roverId/latest', (req, res) => {
-  if (!isEnabled() || isLockdownMode()) {
+  if (!isEnabled() || publicMediaBlocked()) {
     res.status(404).json({ error: 'Snapshot unavailable' });
     return;
   }
@@ -250,7 +250,7 @@ app.get('/api/inter-instance/rover-snapshots/:roverId/latest', (req, res) => {
 });
 
 app.get('/api/inter-instance/room-cameras/:cameraId/snapshot', (req, res) => {
-  if (!isEnabled() || isLockdownMode()) {
+  if (!isEnabled() || publicMediaBlocked()) {
     res.status(404).json({ error: 'Snapshot unavailable' });
     return;
   }

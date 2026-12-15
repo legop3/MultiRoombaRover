@@ -3,7 +3,7 @@
 // Scope: Owns message validation pipeline and typed outbound message construction.
 const logger = require('../../globals/logger').child('chatService');
 const { getRole } = require('../roleService');
-const { isDeterred, isMuted } = require('../verificationService');
+const { isTextChatOnly, isMuted } = require('../verificationService');
 const { withinRateLimit } = require('./state');
 const { hasProfanity, isKeymash, normalizeUserText } = require('./contentFilters');
 const { buildMessage, buildTypingPayload, resolveRoverId, isPrivateClosedRoverId, buildRoverCtxSnapshot } = require('./contextBuilders');
@@ -44,19 +44,19 @@ function createHandlers({ sendSystemMessage }) {
     });
 
     logger.info('Chat message', { socket: socket.id, roverId: message.roverId });
-    const deterred = isDeterred(socket);
+    const textOnly = isTextChatOnly(socket);
     /*
       Deterred users retain text chat, but chat must not become an indirect
       hardware-control path. Suppress the rover typing note and TTS while still
       constructing and broadcasting the same visible message as everyone else.
     */
-    if (!deterred) {
+    if (!textOnly) {
       playTypingNote(roverId, TYPING_SEND_NOTE, socket?.id);
     }
 
     if (isPrivateClosedRoverId(message.roverId)) {
       // Private-closed chat is not broadcast; TTS still respects the sender's opt-out.
-      if (!deterred) {
+      if (!textOnly) {
         maybeSpeak(socket, message, ttsOptions);
       }
       cb({ success: true, privateOnly: true });
@@ -65,7 +65,7 @@ function createHandlers({ sendSystemMessage }) {
 
     broadcastMessage(message);
     maybeSendAccessNotice(message, sendSystemMessage);
-    if (!deterred) {
+    if (!textOnly) {
       maybeSpeak(socket, message, ttsOptions);
     }
 
@@ -74,7 +74,7 @@ function createHandlers({ sendSystemMessage }) {
       Reporting command=false prevents the client from implying that the server
       accepted an action, and the command router is never invoked.
     */
-    const command = !deterred && isTextCommand(clean);
+    const command = !textOnly && isTextCommand(clean);
     // Chat delivery is complete once validation, broadcast, and local side
     // effects above have succeeded. A command may wait on Home Assistant,
     // hardware, replay preparation, or an external transport, so tying the

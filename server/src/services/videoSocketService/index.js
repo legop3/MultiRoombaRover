@@ -3,8 +3,8 @@
 // Scope: Keeps runtime behavior unchanged while isolating responsibilities into a clear module boundary.
 const io = require('../../globals/io');
 const logger = require('../../globals/logger').child('videoSocket');
-const { getMode, MODES } = require('../modeManager');
-const { isAdmin, isLockdownAdmin, getRole } = require('../roleService');
+const { passesMode } = require('../modeManager');
+const { isAdmin, getRole } = require('../roleService');
 const videoSessions = require('../videoSessions');
 const roverManager = require('../roverManager');
 const ptzCameraService = require('../ptzCameraService');
@@ -37,18 +37,6 @@ function buildWhepUrlForSource(source) {
   // A same-origin path works through TLS proxies, LAN access, and future
   // containers without exposing MediaMTX's internal listener to the browser.
   return `${PUBLIC_MEDIA_PREFIX}/${segments.join('/')}/whep`;
-}
-
-function passesMode(socket) {
-  const mode = getMode();
-  if (mode === MODES.LOCKDOWN) {
-    return isLockdownAdmin(socket);
-  }
-  if (mode === MODES.ADMIN) {
-    const role = getRole(socket);
-    return role === 'spectator' || isAdmin(socket);
-  }
-  return true;
 }
 
 function canViewRover(socket, roverId) {

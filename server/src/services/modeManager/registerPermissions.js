@@ -1,3 +1,3 @@
 module.exports = function registerPermissions(register) {
-  register({ key: 'rover.drive-restricted', label: 'Drive in Restricted mode', defaultEnabled: false, description: 'Drive while server access is restricted.' });
+  register({ key: 'site.restricted-access', label: 'Access the site in Restricted mode', defaultEnabled: false, description: 'Use the site while the server is in Restricted mode.' });
 };

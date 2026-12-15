@@ -11,7 +11,7 @@ const {
   shouldUseSnapshotsForNonTurnVideo,
   shouldUseSnapshotsForExternalSpectatorVideo,
 } = require('../../helpers/bandwidthSavings');
-const { getMode, MODES, modeEvents } = require('../modeManager');
+const { passesMode, modeEvents } = require('../modeManager');
 const { isAdmin, isLockdownAdmin, getRole, roleEvents } = require('../roleService');
 const { verificationEvents } = require('../verificationService');
 const { getSocketIp, isLocalNetwork } = require('../../helpers/ipResolver');
@@ -59,16 +59,6 @@ function isReplayEnabled() {
     advertise a source that no worker is recording.
   */
   return cameraConfig.replayEnabled === undefined ? DEFAULT_REPLAY_ENABLED : Boolean(cameraConfig.replayEnabled);
-}
-
-function passesMode(socket) {
-  const mode = getMode();
-  if (mode === MODES.LOCKDOWN) return isLockdownAdmin(socket);
-  if (mode === MODES.ADMIN) {
-    const role = getRole(socket);
-    return role === 'spectator' || isAdmin(socket);
-  }
-  return true;
 }
 
 function canUsePtzFeature(socket) {
