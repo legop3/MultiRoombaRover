@@ -164,7 +164,7 @@ export default function RoverMic({ roverId, warmOnMount = false, allowOpenMic = 
         </button>
         <ExpansionToggle direction={expanded ? 'right' : 'left'} label={expanded ? 'Close mic options' : 'Open mic options'}
           onClick={() => setExpanded(!expanded)} className="order-first h-8! w-3!" />
-        {expanded && <div className="absolute right-full top-0 w-max rounded-l-lg bg-black/60 p-1">
+        {expanded && <div className="absolute right-full bottom-0 w-40 max-w-[70vw] rounded-l-lg bg-black/60 p-1">
           <CardFrame title="Microphone" bodyClassName="p-1">
             <label className="flex items-center gap-1 text-sm">
               <input type="checkbox" checked={open} disabled={!available || !allowOpenMic}
