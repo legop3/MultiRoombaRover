@@ -14,7 +14,7 @@ Replace fragmented feature grants, VIP verification, and user moderation flags w
 - Use **Can use site** for site-level bans and **Can chat** for sending text and typing indicators. Microphone and playback permissions can be changed independently.
 - When **Can use site** is denied, show the same experience deterred users see today. The effective permission triggers that experience on an active session and on reconnect.
 - Check effective access on the server across web and chat entry points. Apply changes to connected users and active operations, including stopping a live mic on revocation. Keep current-driver, turn, hardware, private-rover, and lockdown rules where applicable.
-- Add **Restricted** mode. Users with **Access the site in Restricted mode** follow Open mode rules. Everyone else follows Admin mode rules and can request access from the existing mode overlay. Feature permissions still apply.
+- Add **Restricted** mode. Users with **Access the site in Restricted mode** follow Open mode rules. Everyone else follows Admin mode rules. Feature permissions still apply.
 
 ## Admin Users tab and chat
 
