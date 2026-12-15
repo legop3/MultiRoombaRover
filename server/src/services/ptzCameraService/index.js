@@ -1,3 +1,4 @@
+const { canUse } = require('../identityService');
 // PTZ policy and session facade. Camera IO and participation each own their lifecycle.
 const { getNickname: getNicknameForQueue } = require('../nicknameService');
 const { describeQueue } = require('../turnService/queueDisplay');
@@ -10,9 +11,9 @@ const {
   shouldUseSnapshotsForNonTurnVideo,
   shouldUseSnapshotsForExternalSpectatorVideo,
 } = require('../../helpers/bandwidthSavings');
-const { getMode, MODES, modeEvents } = require('../modeManager');
+const { passesMode, modeEvents } = require('../modeManager');
 const { isAdmin, isLockdownAdmin, getRole, roleEvents } = require('../roleService');
-const { isVerified, verificationEvents } = require('../verificationService');
+const { verificationEvents } = require('../verificationService');
 const { getSocketIp, isLocalNetwork } = require('../../helpers/ipResolver');
 const roverManager = require('../roverManager');
 const { getOperatingMode, runPtzTurnAction } = require('../operatingModeService');
@@ -60,16 +61,6 @@ function isReplayEnabled() {
   return cameraConfig.replayEnabled === undefined ? DEFAULT_REPLAY_ENABLED : Boolean(cameraConfig.replayEnabled);
 }
 
-function passesMode(socket) {
-  const mode = getMode();
-  if (mode === MODES.LOCKDOWN) return isLockdownAdmin(socket);
-  if (mode === MODES.ADMIN) {
-    const role = getRole(socket);
-    return role === 'spectator' || isAdmin(socket);
-  }
-  return true;
-}
-
 function canUsePtzFeature(socket) {
   if (!enabled || !socket) return false;
   if (!passesMode(socket)) return false;
@@ -78,7 +69,7 @@ function canUsePtzFeature(socket) {
     maintenance and testing do not depend on the verification database state,
     while lockdown mode is already narrowed to lockdown admins by passesMode().
   */
-  return Boolean(isVerified(socket) || isAdmin(socket) || isLockdownAdmin(socket));
+  return canUse(socket, 'camera.use-ptz');
 }
 
 function getSocketLabel(socketId) {
@@ -89,7 +80,7 @@ function getSocketLabel(socketId) {
 function accessDenial(socket) {
   if (!enabled) return 'PTZ camera is disabled';
   if (!socket || !passesMode(socket)) return 'PTZ is unavailable in the current server mode';
-  if (!canUsePtzFeature(socket)) return 'PTZ requires verification or admin access';
+  if (!canUsePtzFeature(socket)) return 'PTZ permission required';
   return null;
 }
 

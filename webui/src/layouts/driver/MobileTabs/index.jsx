@@ -5,8 +5,8 @@ import Tabs, { Tab, TabList, TabPanels } from '../../../components/Tabs/index.js
 import MobileChatTab from '../tabs/mobile/ChatTab/index.jsx';
 import RoomControlsTab from '../tabs/mobile/RoomControlsTab/index.jsx';
 import ActivitiesTab from '../tabs/shared/ActivitiesTab/index.jsx';
-import VipTab from '../tabs/shared/VipTab/index.jsx';
-import VipTabButton from '../tabs/shared/VipTabButton/index.jsx';
+import AccessTab from '../tabs/shared/AccessTab/index.jsx';
+import AccessTabButton from '../tabs/shared/AccessTabButton/index.jsx';
 import HelpTab from '../tabs/shared/HelpTab/index.jsx';
 import SettingsTab from '../tabs/shared/SettingsTab/index.jsx';
 
@@ -20,7 +20,7 @@ export default function MobileTabs() {
         <TabList>
           <Tab id="chat">Chat</Tab>
           <Tab id="activities">Activities</Tab>
-          <VipTabButton compact />
+          <AccessTabButton />
           <Tab id="roomcontrols">Room Lights</Tab>
           <Tab id="help">Help</Tab>
           <Tab id="settings">Settings</Tab>
@@ -28,7 +28,7 @@ export default function MobileTabs() {
         <TabPanels>
           <MobileChatTab />
           <ActivitiesTab />
-          <VipTab />
+          <AccessTab />
           <RoomControlsTab />
           <HelpTab />
           <SettingsTab />

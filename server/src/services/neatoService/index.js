@@ -1,3 +1,4 @@
+const { canUse } = require('../identityService');
 // neato Service
 // Purpose: Defines the neato Service module and the helpers/state used by this service unit.
 // Scope: Keeps runtime behavior unchanged while isolating responsibilities into a clear module boundary.
@@ -5,7 +6,6 @@ const EventEmitter = require('events');
 const io = require('../../globals/io');
 const logger = require('../../globals/logger').child('neatoService');
 const { loadConfig, registerConfigurationHandler } = require('../../configuration');
-const { isVerified } = require('../verificationService');
 const { getMode, MODES } = require('../modeManager');
 const { isAdmin, isLockdownAdmin } = require('../roleService');
 const { sendAlert } = require('../alertService');
@@ -341,16 +341,10 @@ function getState() {
   return cachedState;
 }
 
-function hasVerifiedSockets() {
-  for (const socket of io.sockets.sockets.values()) {
-    if (isVerified(socket)) return true;
-  }
-  return false;
-}
-
 io.on('connection', (socket) => {
   function assertFeatureAccess() {
-    const mode = getMode();
+      if (!canUse(socket, 'neato.operate')) throw new Error('Permission required');
+    const mode = getMode(socket);
     // Neato shares the same public-activity policy as lift: everyone may use
     // it in open/turns modes, admin mode requires an admin, and lockdown
     // requires a lockdown admin. This service-level gate protects every socket

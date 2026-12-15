@@ -402,7 +402,6 @@ export function SessionProvider({ children }) {
       liftUp: () => emitWithAck('lift:up'),
       liftDown: () => emitWithAck('lift:down'),
       setNickname: (nickname) => emitWithAck('nickname:set', { nickname }),
-      requestVerification: () => emitWithAck('verification:request'),
       requestPrivateRoverAccess: (roverId) =>
         emitWithAck('session:privateRover:requestAccess', { roverId }),
       rebootOwnRover: () => emitWithAck('session:rebootOwnRover'),

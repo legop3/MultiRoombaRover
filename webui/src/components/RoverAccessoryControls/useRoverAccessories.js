@@ -6,7 +6,7 @@ import { useSessionSelector } from '../../context/SessionContext.jsx';
 
 export default function useRoverAccessories(roverId) {
   const rosterEntry = useSessionSelector((state) => {
-    if (!roverId) return null;
+    if (!roverId || !state.session?.permissions?.['rover.use-accessories']) return null;
     const roster = Array.isArray(state.session?.roster) ? state.session.roster : [];
     return roster.find((entry) => String(entry.id) === String(roverId)) || null;
   });

@@ -16,9 +16,8 @@ const COOKIE_USER_ID_RE = /^cu_[a-f0-9]{32}$/;
 const FINGERPRINT_ID_RE = /^tm_[a-z0-9_-]{8,256}$/;
 const USER_ID_RE = /^usr_[a-f0-9]{32}$/;
 const DB_PATH = resolveDataPath('identity.sqlite');
-const LEGACY_VERIFICATION_PATH = resolveDataPath('verified-users.json');
 const LEGACY_BARCODE_PATH = resolveDataPath('barcode-games.json');
-const STORE_VERSION = 4;
+const STORE_VERSION = 6;
 const ADMIN_USER_LIST_LIMIT = 100;
 const identityEvents = new EventEmitter();
 
@@ -104,7 +103,49 @@ function getDb() {
   db = new Database(DB_PATH);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
+  const previousVersion = db.pragma('user_version', { simple: true });
   ensureSchema(db);
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS access_defaults (key TEXT PRIMARY KEY, enabled INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS access_users (user_id TEXT REFERENCES users(id) ON DELETE CASCADE, key TEXT, enabled INTEGER NOT NULL, PRIMARY KEY(user_id,key));
+    CREATE TABLE IF NOT EXISTS access_review_messages (user_id TEXT REFERENCES users(id) ON DELETE CASCADE, admin_id TEXT, message_id TEXT UNIQUE, payload TEXT NOT NULL, PRIMARY KEY(user_id,admin_id));
+    CREATE TABLE IF NOT EXISTS access_requests (user_id TEXT REFERENCES users(id) ON DELETE CASCADE, key TEXT, status TEXT NOT NULL, PRIMARY KEY(user_id,key));
+  `);
+
+  // Preserve decisions already made in the feature-permission system when its keys were renamed.
+  // VIP, legacy grants, verification, and deterrence tables are never sources for this update.
+  if (previousVersion < STORE_VERSION) db.transaction(() => {
+    if (previousVersion === 4) {
+      const renames = {
+        'site': 'site.access',
+        'chat': 'chat.send',
+        'drive': 'rover.drive',
+        'restricted': 'rover.drive-restricted',
+        'private': 'rover.drive-open-private',
+        'horn': 'rover.sound-horn',
+        'accessories': 'rover.use-accessories',
+        'mic': 'rover.transmit-microphone',
+        'audio': 'rover.play-audio-file',
+        'midi': 'rover.play-midi',
+        'activities': 'activities.control',
+        'lift': 'lift.operate',
+        'neato': 'neato.operate',
+        'barcode': 'barcode.vote',
+        'room-audio': 'room.listen-audio',
+        'remote': 'spectator.external-access',
+        'ptz': 'camera.use-ptz',
+        'multi-tab': 'session.multiple-driver-tabs',
+      };
+      for (const table of ['access_defaults', 'access_users', 'access_requests']) {
+        const rename = db.prepare(`UPDATE ${table} SET key=? WHERE key=?`);
+        for (const [oldKey, key] of Object.entries(renames)) rename.run(key, oldKey);
+      }
+    }
+    for (const table of ['access_defaults', 'access_users', 'access_requests']) {
+      db.prepare(`UPDATE ${table} SET key='site.restricted-access' WHERE key='rover.drive-restricted'`).run();
+    }
+    db.pragma(`user_version = ${STORE_VERSION}`);
+  })();
 
   /*
     The legacy JSON files are intentionally read only when the SQLite database
@@ -234,7 +275,7 @@ function ensureSchema(conn) {
       primary key (source, legacy_id)
     );
 
-    pragma user_version = ${STORE_VERSION};
+
   `);
 
   /*
@@ -312,45 +353,9 @@ function mergeUsers(conn, targetUserId, sourceUserId) {
     therefore unions their grants before the source user is deleted; a conflict
     keeps the target row and its original audit metadata.
   */
-  conn.prepare('update or ignore user_permissions set user_id = ? where user_id = ?').run(targetUserId, sourceUserId);
-  conn.prepare('delete from user_permissions where user_id = ?').run(sourceUserId);
-
-  const sourceStatus = conn.prepare('select * from user_status where user_id = ?').get(sourceUserId);
-  ensureUserStatus(conn, targetUserId);
-  if (sourceStatus?.verified_enabled) {
-    conn.prepare(`
-      update user_status
-      set verified_enabled = 1,
-          verified_at = coalesce(verified_at, ?),
-          verified_by = coalesce(verified_by, ?)
-      where user_id = ?
-    `).run(sourceStatus.verified_at || ts, sourceStatus.verified_by || null, targetUserId);
+  for (const table of ['access_users', 'access_requests']) {
+    conn.prepare(`UPDATE OR IGNORE ${table} SET user_id = ? WHERE user_id = ?`).run(targetUserId, sourceUserId);
   }
-  if (sourceStatus?.deterrence_enabled) {
-    conn.prepare(`
-      update user_status
-      set deterrence_enabled = 1,
-          deterrence_reason = coalesce(deterrence_reason, ?),
-          deterrence_at = coalesce(deterrence_at, ?),
-          deterrence_by = coalesce(deterrence_by, ?)
-      where user_id = ?
-    `).run(sourceStatus.deterrence_reason || null, sourceStatus.deterrence_at || ts, sourceStatus.deterrence_by || null, targetUserId);
-  }
-  if (sourceStatus?.muted_enabled) {
-    /*
-      Identity merging must preserve the stricter moderation state. Otherwise
-      joining two signals could silently clear a mute merely because the
-      unmuted record happened to become the merge target.
-    */
-    conn.prepare(`
-      update user_status
-      set muted_enabled = 1,
-          muted_at = coalesce(muted_at, ?),
-          muted_by = coalesce(muted_by, ?)
-      where user_id = ?
-    `).run(sourceStatus.muted_at || ts, sourceStatus.muted_by || null, targetUserId);
-  }
-
   const sourceFeatures = conn.prepare('select namespace, data_json, created_at, updated_at from user_feature_state where user_id = ?').all(sourceUserId);
   sourceFeatures.forEach((feature) => {
     const existing = conn.prepare('select data_json, created_at from user_feature_state where user_id = ? and namespace = ?').get(targetUserId, feature.namespace);
@@ -447,13 +452,10 @@ function setSocketIdentityState(socket, user, identity = {}) {
   if (!socket || !user) return;
   socket.data = socket.data || {};
   socket.data.userId = user.id;
+  delete socket.data.accessCatalog;
   socket.data.cookieUserId = normalizeCookieUserId(identity.cookieUserId) || user.cookieUserIds[0] || '';
   socket.data.fingerprintId = normalizeFingerprintId(identity.fingerprintId) || user.fingerprintIds[0] || '';
-  socket.data.isVerified = Boolean(user.verified?.enabled);
-  socket.data.verifiedRecordId = user.verified?.enabled ? user.id : null;
-  socket.data.isDeterred = Boolean(user.deterrence?.enabled);
-  socket.data.deterredRecordId = user.deterrence?.enabled ? user.id : null;
-  socket.data.isMuted = Boolean(user.deterrence?.muted);
+
 }
 
 function identifySocket(socket, payload = {}) {
@@ -493,9 +495,6 @@ function identifySocket(socket, payload = {}) {
     userId: user.id,
     cookieUserId,
     fingerprintId: fingerprintId || null,
-    isVerified: Boolean(user.verified?.enabled),
-    isDeterred: Boolean(user.deterrence?.enabled),
-    isMuted: Boolean(user.deterrence?.muted),
   };
 }
 
@@ -508,7 +507,6 @@ function getUserById(userId, { conn = getDb(), includeFeatures = true } = {}) {
   if (!id) return null;
   const row = conn.prepare('select * from users where id = ?').get(id);
   if (!row) return null;
-  const status = conn.prepare('select * from user_status where user_id = ?').get(id) || {};
   const features = {};
   if (includeFeatures) {
     getRows(conn, 'select namespace, data_json from user_feature_state where user_id = ?', [id]).forEach((feature) => {
@@ -532,34 +530,27 @@ function getUserById(userId, { conn = getDb(), includeFeatures = true } = {}) {
     knownIps,
     nickname: nicknames[0] || null,
     knownIp: knownIps[0] || null,
-    verified: {
-      enabled: Boolean(status.verified_enabled),
-      at: status.verified_at || null,
-      by: status.verified_by || null,
-    },
-    deterrence: {
-      enabled: Boolean(status.deterrence_enabled),
-      reason: status.deterrence_reason || null,
-      at: status.deterrence_at || null,
-      by: status.deterrence_by || null,
-      muted: Boolean(status.muted_enabled),
-      mutedAt: status.muted_at || null,
-      mutedBy: status.muted_by || null,
-    },
     permissions: getUserPermissions(id, { conn }),
     features,
   };
 }
 
+// The chat resolver needs identity signals only. Fetch them in one statement so
+// a nickname lookup never loads every user's feature JSON and permission catalog.
 function listUsersForAdmin() {
-  const conn = getDb();
-  return conn.prepare('select id from users order by coalesce(last_seen_at, updated_at, created_at) desc').all()
-    .map((row) => getUserById(row.id, { conn, includeFeatures: true }))
-    .filter(Boolean)
-    .map((user) => ({
-      ...user,
-      featureNamespaces: Object.keys(user.features || {}).sort(),
-    }));
+  const rows = getDb().prepare(`
+    SELECT id,
+      (SELECT json_group_array(nickname) FROM (SELECT nickname FROM user_nicknames WHERE user_id=u.id ORDER BY last_seen_at DESC)) AS nicknames,
+      (SELECT json_group_array(cookie_user_id) FROM user_cookie_ids WHERE user_id=u.id) AS cookies,
+      (SELECT json_group_array(fingerprint_id) FROM user_fingerprint_ids WHERE user_id=u.id) AS fingerprints,
+      (SELECT json_group_array(ip) FROM user_known_ips WHERE user_id=u.id) AS ips
+    FROM users u ORDER BY last_seen_at DESC
+  `).all();
+  return rows.map(row => {
+    const nicknames = JSON.parse(row.nicknames);
+    return { id: row.id, nickname: nicknames[0], nicknames, cookieUserIds: JSON.parse(row.cookies),
+      fingerprintIds: JSON.parse(row.fingerprints), knownIps: JSON.parse(row.ips) };
+  });
 }
 
 function listUserSummariesForAdmin({ query = '', filter = 'all' } = {}) {
@@ -809,191 +800,117 @@ function listFeatureStates(namespace) {
   }));
 }
 
-function setVerified(userId, { enabled = true, actor = null, at = nowMs() } = {}) {
-  const id = String(userId || '').trim();
-  if (!id) throw new Error('userId required');
-  ensureUserStatus(getDb(), id);
-  getDb().prepare(`
-    update user_status
-    set verified_enabled = ?, verified_at = ?, verified_by = ?
-    where user_id = ?
-  `).run(enabled ? 1 : 0, enabled ? at : null, enabled ? actor : null, id);
-  identityEvents.emit('change', { reason: enabled ? 'verified' : 'verification_removed', userId: id });
-  return getUserById(id);
-}
+let accessRevision = 0;
 
-function setDeterrence(userId, { enabled = true, reason = null, actor = null, at = nowMs() } = {}) {
-  const id = String(userId || '').trim();
-  if (!id) throw new Error('userId required');
-  ensureUserStatus(getDb(), id);
-  getDb().prepare(`
-    update user_status
-    set deterrence_enabled = ?, deterrence_reason = ?, deterrence_at = ?, deterrence_by = ?
-    where user_id = ?
-  `).run(enabled ? 1 : 0, enabled ? reason : null, enabled ? at : null, enabled ? actor : null, id);
-  identityEvents.emit('change', { reason: enabled ? 'deterred' : 'undeterred', userId: id });
-  return getUserById(id);
-}
-
-function setMuted(userId, { enabled = true, actor = null, at = nowMs() } = {}) {
-  const id = String(userId || '').trim();
-  if (!id) throw new Error('userId required');
-  ensureUserStatus(getDb(), id);
-  getDb().prepare(`
-    update user_status
-    set muted_enabled = ?, muted_at = ?, muted_by = ?
-    where user_id = ?
-  `).run(enabled ? 1 : 0, enabled ? at : null, enabled ? actor : null, id);
-  identityEvents.emit('change', { reason: enabled ? 'muted' : 'unmuted', userId: id });
-  return getUserById(id);
-}
-
-/*
-  Positive capabilities use normalized rows rather than feature-specific status
-  columns. This keeps moderation state focused and gives future permissions the
-  same audited grant/revoke path without another schema alteration.
-*/
-function setUserPermission(userId, permissionKey, { enabled = true, actor = null, at = nowMs() } = {}) {
-  const id = String(userId || '').trim();
-  if (!id) throw new Error('userId required');
-  const permission = requireRegisteredPermission(permissionKey);
+function getAccess(userId) {
   const conn = getDb();
-  if (!conn.prepare('select 1 from users where id = ?').get(id)) throw new Error('User not found.');
-  if (enabled) {
-    conn.prepare(`
-      insert into user_permissions (user_id, permission_key, granted_at, granted_by)
-      values (?, ?, ?, ?)
-      on conflict(user_id, permission_key) do update set granted_at = excluded.granted_at, granted_by = excluded.granted_by
-    `).run(id, permission.key, at, actor ? String(actor) : null);
-  } else {
-    conn.prepare('delete from user_permissions where user_id = ? and permission_key = ?').run(id, permission.key);
-  }
-  identityEvents.emit('change', {
-    reason: enabled ? 'permission_granted' : 'permission_revoked',
-    userId: id,
-    permissionKey: permission.key,
+  const defaults = new Map(conn.prepare('SELECT key, enabled FROM access_defaults').all().map(row => [row.key, Boolean(row.enabled)]));
+  const overrides = new Map(conn.prepare('SELECT key, enabled FROM access_users WHERE user_id = ?').all(userId || '').map(row => [row.key, Boolean(row.enabled)]));
+  const requests = new Map(conn.prepare('SELECT key, status FROM access_requests WHERE user_id = ?').all(userId || '').map(row => [row.key, row.status]));
+  return listRegisteredPermissions().map(permission => {
+    const { key } = permission;
+    const defaultEnabled = defaults.get(key) ?? permission.defaultEnabled;
+    const override = overrides.get(key) ?? null;
+    return { ...permission, defaultEnabled, override, enabled: override ?? defaultEnabled, request: requests.get(key) || null };
   });
-  conn.prepare('update users set updated_at = ? where id = ?').run(at, id);
-  return getUserById(id);
 }
 
-function getUserPermissions(userId, { conn = getDb() } = {}) {
-  const id = String(userId || '').trim();
-  const keys = listRegisteredPermissions().map(({ key }) => key);
-  if (!id || !keys.length) return [];
-  return conn.prepare(`
-    select permission_key as key, granted_at as grantedAt, granted_by as grantedBy
-    from user_permissions
-    where user_id = ? and permission_key in (select value from json_each(?))
-    order by permission_key
-  `).all(id, JSON.stringify(keys));
-}
-
-function hasUserPermission(userId, permissionKey, { conn = getDb() } = {}) {
-  const id = String(userId || '').trim();
-  const permission = requireRegisteredPermission(permissionKey);
-  if (!id) return false;
-  return Boolean(conn.prepare('select 1 from user_permissions where user_id = ? and permission_key = ?').get(id, permission.key));
-}
-
-function listUsersWithPermission(permissionKey) {
-  const permission = requireRegisteredPermission(permissionKey);
+function setUserPermission(userId, permissionKey, { enabled, approveRequest = false } = {}) {
+  const { key } = requireRegisteredPermission(permissionKey);
+  if (typeof enabled !== 'boolean' && enabled !== null) throw new Error('Choose allow, deny, or default.');
   const conn = getDb();
-  return conn.prepare('select user_id from user_permissions where permission_key = ? order by granted_at desc')
-    .all(permission.key)
-    .map((row) => getUserById(row.user_id, { conn, includeFeatures: false }))
-    .filter(Boolean);
+  conn.transaction(() => {
+    if (!conn.prepare('SELECT 1 FROM users WHERE id=?').get(userId)) throw new Error('User not found');
+    if (approveRequest && !conn.prepare("SELECT 1 FROM access_requests WHERE user_id=? AND key=? AND status='pending'").get(userId, key)) {
+      throw new Error('This request has already been resolved.');
+    }
+    if (enabled === null) conn.prepare('DELETE FROM access_users WHERE user_id = ? AND key = ?').run(userId, key);
+    else conn.prepare('INSERT OR REPLACE INTO access_users VALUES (?, ?, ?)').run(userId, key, Number(enabled));
+    if (hasUserPermission(userId, key)) conn.prepare("UPDATE access_requests SET status='approved' WHERE user_id=? AND key=? AND status='pending'").run(userId, key);
+  })();
+  accessRevision++;
+  identityEvents.emit('change', { reason: 'access', userId, permissionKey: key });
+  return getUserById(userId);
 }
 
-function isVerified(socket) {
-  return Boolean(socket?.data?.isVerified);
-}
-
-function isDeterred(socket) {
-  return Boolean(socket?.data?.isDeterred);
-}
-
-function listUsers({ verified = null, deterred = null, muted = null } = {}) {
+function resetUserPermissions(userId) {
   const conn = getDb();
-  let sql = 'select users.id from users join user_status on user_status.user_id = users.id';
-  const where = [];
-  if (verified !== null) where.push(`user_status.verified_enabled = ${verified ? 1 : 0}`);
-  if (deterred !== null) where.push(`user_status.deterrence_enabled = ${deterred ? 1 : 0}`);
-  if (muted !== null) where.push(`user_status.muted_enabled = ${muted ? 1 : 0}`);
-  if (where.length) sql += ` where ${where.join(' and ')}`;
-  sql += ' order by users.updated_at desc';
-  return conn.prepare(sql).all().map((row) => getUserById(row.id, { conn, includeFeatures: false }));
+  const keys = conn.transaction(() => {
+    const overrides = conn.prepare('DELETE FROM access_users WHERE user_id=? RETURNING key').all(userId);
+    const approve = conn.prepare("UPDATE access_requests SET status='approved' WHERE user_id=? AND key=? AND status='pending'");
+    for (const { key } of overrides) {
+      if (hasUserPermission(userId, key)) approve.run(userId, key);
+    }
+    return overrides;
+  })();
+  accessRevision++;
+  for (const { key } of keys) identityEvents.emit('change', { reason: 'access', userId, permissionKey: key });
 }
 
-function userToLegacyIdentityEntry(user) {
-  return {
-    id: user.id,
-    userId: user.id,
-    cookieUserId: user.cookieUserIds[0] || null,
-    fingerprintId: user.fingerprintIds[0] || null,
-    fingerprintIds: user.fingerprintIds,
-    nickname: user.nickname || null,
-    knownIps: user.knownIps,
-    createdAt: user.createdAt,
-    updatedAt: user.updatedAt,
-    approvedBy: user.verified?.by || null,
-    reason: user.deterrence?.reason || null,
-    muted: Boolean(user.deterrence?.muted),
-    mutedAt: user.deterrence?.mutedAt || null,
-    mutedBy: user.deterrence?.mutedBy || null,
-    permissions: (user.permissions || []).map((permission) => permission.key),
-  };
-}
-
-function listVerifiedUsers() {
-  return listUsers({ verified: true }).map(userToLegacyIdentityEntry);
-}
-
-function listDeterredUsers() {
-  return listUsers({ deterred: true }).map(userToLegacyIdentityEntry);
-}
-
-function listMutedUsers() {
-  return listUsers({ muted: true }).map(userToLegacyIdentityEntry);
-}
-
-function resolveUserBySelector(selector, { includeDeterred = true, includeVerified = true } = {}) {
-  const value = String(selector || '').trim();
-  if (!value) return { error: 'selector_required' };
+function setAccessDefault(permissionKey, enabled) {
+  const { key } = requireRegisteredPermission(permissionKey);
+  if (typeof enabled !== 'boolean') throw new Error('Invalid default');
   const conn = getDb();
+  conn.transaction(() => {
+    conn.prepare('INSERT OR REPLACE INTO access_defaults VALUES (?, ?)').run(key, Number(enabled));
+    if (enabled) conn.prepare(`UPDATE access_requests SET status='approved'
+      WHERE key=? AND status='pending' AND NOT EXISTS (
+        SELECT 1 FROM access_users WHERE access_users.user_id=access_requests.user_id AND access_users.key=access_requests.key AND enabled=0
+      )`).run(key);
+  })();
+  accessRevision++;
+  identityEvents.emit('change', { reason: 'access_default', permissionKey: key });
+}
 
-  if (isValidUserId(value)) {
-    const user = getUserById(value, { conn });
-    if (user) return { user };
+function requestAccess(userId, permissionKey) {
+  const { key } = requireRegisteredPermission(permissionKey);
+  if (!userId || hasUserPermission(userId, key)) throw new Error('Permission already available or identity missing');
+  const result = getDb().prepare(`INSERT INTO access_requests (user_id, key, status) VALUES (?, ?, 'pending')
+    ON CONFLICT(user_id, key) DO UPDATE SET status='pending' WHERE status <> 'pending'`).run(userId, key);
+  if (!result.changes) return;
+  accessRevision++;
+  identityEvents.emit('change', { reason: 'request', userId });
+}
+
+function declineAccess(userId, permissionKey) {
+  const { key } = requireRegisteredPermission(permissionKey);
+  const result = getDb().prepare("UPDATE access_requests SET status='declined' WHERE user_id=? AND key=? AND status='pending'").run(userId, key);
+  if (!result.changes) throw new Error('This request has already been resolved.');
+  accessRevision++;
+  identityEvents.emit('change', { reason: 'request', userId });
+}
+
+function getUserPermissions(userId) { return getAccess(userId).filter(permission => permission.enabled); }
+
+function hasUserPermission(userId, permissionKey) {
+  const { key, defaultEnabled } = requireRegisteredPermission(permissionKey);
+  const row = getDb().prepare('SELECT COALESCE((SELECT enabled FROM access_users WHERE user_id=? AND key=?),(SELECT enabled FROM access_defaults WHERE key=?),?) AS enabled').get(userId || '',key,key,Number(defaultEnabled));
+  return Boolean(row.enabled);
+}
+
+function getSocketAccess(socket) {
+  const data = socket.data;
+  if (!data.accessCatalog || data.accessRevision !== accessRevision) {
+    data.accessCatalog = getAccess(data.userId);
+    data.accessRevision = accessRevision;
   }
+  return data.accessCatalog;
+}
 
-  const cookie = normalizeCookieUserId(value);
-  if (cookie && isValidCookieUserId(cookie)) {
-    const userId = findUserIdByCookie(conn, cookie);
-    if (userId) return { user: getUserById(userId, { conn }) };
-  }
+function canUse(socket, key) {
+  if (require('../roleService').isAdmin(socket)) return true;
+  return Boolean(socket?.data && getSocketAccess(socket).some(p => p.key === key && p.enabled));
+}
 
-  const fingerprint = normalizeFingerprintId(value);
-  if (fingerprint && isValidFingerprintId(fingerprint)) {
-    const userId = findUserIdByFingerprint(conn, fingerprint);
-    if (userId) return { user: getUserById(userId, { conn }) };
-  }
-
-  const nickname = sanitizeNickname(value);
-  if (nickname) {
-    const rows = conn.prepare(`
-      select distinct user_nicknames.user_id
-      from user_nicknames
-      join user_status on user_status.user_id = user_nicknames.user_id
-      where lower(user_nicknames.nickname) = lower(?)
-        and (? = 1 or user_status.verified_enabled = 1)
-        and (? = 1 or user_status.deterrence_enabled = 1)
-    `).all(nickname, includeVerified ? 1 : 0, includeDeterred ? 1 : 0);
-    if (rows.length === 1) return { user: getUserById(rows[0].user_id, { conn }) };
-    if (rows.length > 1) return { error: 'ambiguous_nickname' };
-  }
-
-  return { error: 'not_found' };
+function listUsersWithPermission(key) {
+  const definition = requireRegisteredPermission(key);
+  return getDb().prepare(`
+    SELECT u.id,
+      (SELECT nickname FROM user_nicknames WHERE user_id=u.id ORDER BY last_seen_at DESC LIMIT 1) AS nickname
+    FROM users u LEFT JOIN access_users a ON a.user_id=u.id AND a.key=?
+    LEFT JOIN access_defaults d ON d.key=?
+    WHERE COALESCE(a.enabled, d.enabled, ?) = 1 ORDER BY u.last_seen_at DESC
+  `).all(key, key, Number(definition.defaultEnabled));
 }
 
 function recordLegacyImport(conn, source, legacyId, userId, data) {
@@ -1003,90 +920,6 @@ function recordLegacyImport(conn, source, legacyId, userId, data) {
     insert or ignore into legacy_imports (source, legacy_id, user_id, imported_at, data_json)
     values (?, ?, ?, ?, ?)
   `).run(source, id, userId || null, nowMs(), encodeJson(data || {}));
-}
-
-function importVerifiedUsers(conn, legacyStore) {
-  (Array.isArray(legacyStore.verifiedUsers) ? legacyStore.verifiedUsers : []).forEach((entry) => {
-    const cookieUserId = normalizeCookieUserId(entry.cookieUserId);
-    const identity = {
-      cookieUserId: isValidCookieUserId(cookieUserId) ? cookieUserId : '',
-      nickname: entry.nickname,
-      ip: Array.isArray(entry.knownIps) ? entry.knownIps[0] : null,
-    };
-    const userId = resolveUserIdForIdentity(identity, { create: true, conn });
-    attachIdentitySignals(userId, identity, { conn, ts: entry.updatedAt || entry.createdAt || nowMs() });
-    (Array.isArray(entry.knownIps) ? entry.knownIps : []).forEach((ip) => {
-      attachIdentitySignals(userId, { ip }, { conn, ts: entry.updatedAt || nowMs() });
-    });
-    setVerified(userId, {
-      enabled: true,
-      actor: entry.approvedBy || null,
-      at: entry.createdAt || entry.updatedAt || nowMs(),
-    });
-    recordLegacyImport(conn, 'verifiedUsers', entry.id || cookieUserId, userId, entry);
-  });
-}
-
-function importDeterredUsers(conn, legacyStore) {
-  (Array.isArray(legacyStore.deterredUsers) ? legacyStore.deterredUsers : []).forEach((entry) => {
-    const cookieUserId = normalizeCookieUserId(entry.cookieUserId);
-    const identity = {
-      cookieUserId: isValidCookieUserId(cookieUserId) ? cookieUserId : '',
-      nickname: entry.nickname,
-      ip: Array.isArray(entry.knownIps) ? entry.knownIps[0] : null,
-    };
-    const userId = resolveUserIdForIdentity(identity, { create: true, conn });
-    attachIdentitySignals(userId, identity, { conn, ts: entry.updatedAt || entry.createdAt || nowMs() });
-    (Array.isArray(entry.knownIps) ? entry.knownIps : []).forEach((ip) => {
-      attachIdentitySignals(userId, { ip }, { conn, ts: entry.updatedAt || nowMs() });
-    });
-    setDeterrence(userId, {
-      enabled: true,
-      reason: entry.reason || null,
-      actor: entry.updatedBy || entry.createdBy || null,
-      at: entry.updatedAt || entry.createdAt || nowMs(),
-    });
-    recordLegacyImport(conn, 'deterredUsers', entry.id || cookieUserId || crypto.randomBytes(8).toString('hex'), userId, entry);
-  });
-}
-
-function importVerificationRequests(conn, legacyStore) {
-  (Array.isArray(legacyStore.pendingRequests) ? legacyStore.pendingRequests : []).forEach((request) => {
-    const cookieUserId = normalizeCookieUserId(request.cookieUserId);
-    const userId = cookieUserId && isValidCookieUserId(cookieUserId)
-      ? resolveUserIdForIdentity({ cookieUserId, nickname: request.nickname, ip: request.ip }, { create: true, conn })
-      : null;
-    if (userId) attachIdentitySignals(userId, { cookieUserId, nickname: request.nickname, ip: request.ip }, { conn, ts: request.createdAt || nowMs() });
-    conn.prepare(`
-      insert or ignore into verification_requests
-        (id, user_id, cookie_user_id, fingerprint_id, nickname, ip, socket_id, status, decision, created_at, resolved_at, resolved_by, legacy_json)
-      values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      request.id,
-      userId,
-      cookieUserId || null,
-      normalizeFingerprintId(request.fingerprintId) || null,
-      sanitizeNickname(request.nickname) || null,
-      normalizeIp(request.ip) || null,
-      request.socketId || null,
-      request.status || 'pending',
-      request.decision || null,
-      request.createdAt || nowMs(),
-      request.resolvedAt || null,
-      request.resolvedBy || null,
-      encodeJson(request),
-    );
-    recordLegacyImport(conn, 'pendingRequests', request.id, userId, request);
-  });
-
-  (Array.isArray(legacyStore.dmMessages) ? legacyStore.dmMessages : []).forEach((entry) => {
-    if (!entry.messageId || !entry.requestId) return;
-    conn.prepare(`
-      insert or ignore into verification_dm_messages (message_id, request_id, admin_discord_id, created_at)
-      values (?, ?, ?, ?)
-    `).run(entry.messageId, entry.requestId, entry.adminDiscordId || null, entry.createdAt || nowMs());
-    recordLegacyImport(conn, 'verificationDmMessages', entry.messageId, null, entry);
-  });
 }
 
 function importBarcodePlayers(conn, barcodeStore) {
@@ -1122,11 +955,7 @@ function importBarcodePlayers(conn, barcodeStore) {
 
 function migrateLegacyStores(conn) {
   const migrated = conn.transaction(() => {
-    const legacyVerification = readJsonFile(LEGACY_VERIFICATION_PATH, {});
     const legacyBarcode = readJsonFile(LEGACY_BARCODE_PATH, {});
-    importVerifiedUsers(conn, legacyVerification);
-    importDeterredUsers(conn, legacyVerification);
-    importVerificationRequests(conn, legacyVerification);
     importBarcodePlayers(conn, legacyBarcode);
   });
 
@@ -1210,20 +1039,11 @@ module.exports = {
   deleteFeatureState,
   updateFeatureState,
   listFeatureStates,
-  setVerified,
-  setDeterrence,
-  setMuted,
-  setUserPermission,
+  getAccess, getSocketAccess, setAccessDefault, requestAccess, declineAccess, canUse,
+  setUserPermission, resetUserPermissions,
   getUserPermissions,
   hasUserPermission,
   listUsersWithPermission,
   listRegisteredPermissions,
-  isVerified,
-  isDeterred,
-  listVerifiedUsers,
-  listDeterredUsers,
-  listMutedUsers,
-  resolveUserBySelector,
-  userToLegacyIdentityEntry,
   createJsonStore,
 };

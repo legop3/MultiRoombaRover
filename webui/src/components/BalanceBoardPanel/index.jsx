@@ -259,7 +259,7 @@ function BalanceBoardPanelContent() {
           <div className="panel-section px-1 py-1 text-center">
             <div className="text-xs text-slate-400">Battery</div>
             <div className="text-xl font-semibold text-slate-100">
-              {battery == null ? '—' : `${Math.round(battery)}%`}
+              {battery == null ? '-' : `${Math.round(battery)}%`}
             </div>
           </div>
         </div>

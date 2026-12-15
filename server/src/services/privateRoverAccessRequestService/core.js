@@ -360,7 +360,6 @@ function createRequest(socket, roverIdRaw) {
       socketId: socket.id,
       nickname: getNickname(socket) || null,
       role: getRole(socket),
-      isVerified: Boolean(socket?.data?.isVerified),
       userId: identity.userId || null,
       cookieUserId: normalizeCookieUserId(socket?.data?.cookieUserId) || null,
       fingerprintId: identity.fingerprintId || null,

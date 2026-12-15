@@ -71,6 +71,8 @@ modeEvents.on('change', (mode) => {
         releaseAssignment(socket, roverId);
       }
     }
+  } else if (mode === MODES.RESTRICTED) {
+    for (const id of new Set(assignments.values())) reassignFromRover(id);
   } else if (mode === MODES.LOCKDOWN) {
     for (const [socketId, roverId] of assignments.entries()) {
       const socket = socketRefs.get(socketId);
@@ -79,6 +81,12 @@ modeEvents.on('change', (mode) => {
       }
     }
   }
+  reassignWaiting();
+});
+
+require('../identityService').identityEvents.on('change', ({ reason, permissionKey }) => {
+  if (!['access','access_default'].includes(reason) || !['rover.drive', 'site.access', 'rover.drive-open-private', 'site.restricted-access'].includes(permissionKey)) return;
+  for (const id of new Set(assignments.values())) reassignFromRover(id);
   reassignWaiting();
 });
 
@@ -182,7 +190,7 @@ function reassignFromRover(roverId) {
       continue;
     }
     const access = roverManager.canRequestControl(roverId, socket, { allowUser: true });
-    if (access.ok) {
+    if (access.ok && (getMode(socket) !== MODES.ADMIN || isAdmin(socket))) {
       continue;
     }
     roverManager.releaseControl(rid, socket);
@@ -240,7 +248,7 @@ function forceReleaseWithNotice(roverId, socketId, notice = {}) {
 }
 
 function pickRover(socket, options = {}) {
-  const mode = getMode();
+  const mode = getMode(socket);
   if (mode === MODES.ADMIN || mode === MODES.LOCKDOWN) {
     return null;
   }

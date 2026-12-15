@@ -46,9 +46,8 @@ function buildAccessNoticeText(mode, reasonText) {
   return `Heads up: the server is in ${label} mode.${reason}`;
 }
 
-function shouldSendAccessNotice(message) {
+function shouldSendAccessNotice(message, mode) {
   if (!message?.text || message.bot) return false;
-  const mode = getMode();
   if (mode !== MODES.ADMIN && mode !== MODES.LOCKDOWN) return false;
   if (!ACCESS_KEYWORD_RE.test(message.text)) return false;
   const now = Date.now();
@@ -57,10 +56,11 @@ function shouldSendAccessNotice(message) {
   return true;
 }
 
-function maybeSendAccessNotice(message, sendSystemMessage) {
-  if (!shouldSendAccessNotice(message)) return;
+function maybeSendAccessNotice(message, sendSystemMessage, socket) {
+  const mode = getMode(socket);
+  if (!shouldSendAccessNotice(message, mode)) return;
   const reason = getAdminReason()?.text || '';
-  const notice = buildAccessNoticeText(getMode(), reason);
+  const notice = buildAccessNoticeText(mode, reason);
   sendSystemMessage(notice);
 }
 

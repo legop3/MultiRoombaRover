@@ -102,12 +102,15 @@ function createIdentityCandidates(records = [], { includeId = true } = {}) {
       fingerprintId,
       nickname,
       knownIps,
+      cookieUserIds: record.cookieUserIds || [],
+      fingerprintIds: record.fingerprintIds || [],
       label: compactJoin([nickname || 'unknown', includeId && (userId || id) ? (userId || id) : '', cookieUserId ? mask(cookieUserId) : '']),
       record,
       searchId: normalizeSearchText(id),
       searchUserId: normalizeSearchText(userId),
       searchCookie: normalizeSearchText(cookieUserId),
       searchFingerprint: normalizeSearchText(fingerprintId),
+      nicknames: record.nicknames || [],
       searchNickname: normalizeSearchText(nickname),
       searchIps: knownIps.map(normalizeSearchText),
     };
@@ -125,9 +128,11 @@ function resolveIdentitySelector(selector, records = [], options = {}) {
   const exact = candidates.filter((entry) => (
     entry.searchId === normalized ||
     entry.searchUserId === normalized ||
+    entry.cookieUserIds.some(v => normalizeSearchText(v) === normalized) ||
+    entry.fingerprintIds.some(v => normalizeSearchText(v) === normalized) ||
     entry.searchCookie === normalized ||
     entry.searchFingerprint === normalized ||
-    entry.searchNickname === normalized ||
+    entry.searchNickname === normalized || entry.nicknames.some(n => normalizeSearchText(n) === normalized) ||
     (ip && entry.searchIps.includes(normalizeSearchText(ip)))
   ));
   if (exact.length === 1) return { record: exact[0].record, label: exact[0].label };
@@ -139,6 +144,7 @@ function resolveIdentitySelector(selector, records = [], options = {}) {
     ignoreLocation: true,
     keys: [
       { name: 'nickname', weight: 0.78 },
+      { name: 'nicknames', weight: 0.5 },
       { name: 'cookieUserId', weight: 0.12 },
       { name: 'fingerprintId', weight: 0.08 },
       { name: 'id', weight: 0.08 },
@@ -156,6 +162,21 @@ function resolveIdentitySelector(selector, records = [], options = {}) {
   return { record: first.item.record, label: first.item.label };
 }
 
+function resolvePermissionSelector(query, catalog) {
+  const name = normalizeSearchText(query);
+  if (!name) return { error: 'Permission name required.' };
+  const exact = catalog.filter(p => [p.key, p.commandName, p.label, ...(p.aliases || [])].some(value => normalizeSearchText(value) === name));
+  if (exact.length === 1) return { record: exact[0] };
+  if (exact.length > 1) return { error: `Multiple permissions match: ${exact.map(p => p.key).join(', ')}` };
+  const fuse = new Fuse(catalog, { keys: ['label', 'key', 'aliases'], includeScore: true, threshold: FUZZY_THRESHOLD, ignoreLocation: true });
+  const matches = fuse.search(name);
+  if (!matches.length) return { error: `No permission matches "${query}". Use permissions list for available names.` };
+  if (matches.length > 1 && matches[1].score - matches[0].score < AMBIGUOUS_SCORE_GAP) {
+    return { error: `Multiple permissions match "${query}": ${matches.slice(0, MAX_SUGGESTIONS).map(m => m.item.key).join(', ')}. Use the full key.` };
+  }
+  return { record: matches[0].item };
+}
+
 function mask(v) {
   const key = normalizeText(v);
   if (!key) return 'n/a';
@@ -168,6 +189,7 @@ module.exports = {
   mask,
   normalizeText,
   normalizeSearchText,
+  resolvePermissionSelector,
   resolveIdentitySelector,
   resolveRoverSelector,
 };

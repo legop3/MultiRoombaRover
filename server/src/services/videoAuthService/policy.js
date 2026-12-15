@@ -1,3 +1,4 @@
+const { canUse } = require('../identityService');
 // Video Auth Policy
 // Purpose: Encapsulates mode, role, and stream-specific authorization decisions for MediaMTX auth checks.
 // Scope: Evaluates viewer/publisher eligibility from normalized request context and socket/session state.
@@ -8,12 +9,9 @@ const {
 
 function createVideoAuthPolicy(deps) {
   const {
-    getMode,
-    MODES,
+    passesMode,
     isAdmin,
-    isLockdownAdmin,
     getRole,
-    isVerified,
     turnService,
     roverManager,
     ptzCameraService,
@@ -46,16 +44,9 @@ function createVideoAuthPolicy(deps) {
   }
 
   function canView(socket) {
-    const mode = getMode();
-    if (!socket) return false;
-    if (mode === MODES.LOCKDOWN) {
-      return isLockdownAdmin(socket);
-    }
-    if (mode === MODES.ADMIN) {
-      const role = getRole(socket);
-      return role === 'spectator' || isAdmin(socket);
-    }
-    return true;
+    if (!socket || !canUse(socket, 'site.access')) return false;
+    if (getRole(socket) === 'spectator' && !isLocalNetwork(getSocketIp(socket)) && !canUse(socket, 'spectator.external-access')) return false;
+    return passesMode(socket);
   }
 
   function canAccessStream({ socket, streamInfo, action, sourceType }) {
@@ -82,10 +73,10 @@ function createVideoAuthPolicy(deps) {
     if (sourceType === 'roverMic' && action === 'publish') {
       if (isAdmin(socket)) return true;
       const roverId = streamInfo.baseId || streamInfo.id;
-      if (!isVerified(socket)) {
+      if (!canUse(socket, 'rover.transmit-microphone')) {
         return false;
       }
-      if (!roverManager.isDriver(roverId, socket)) {
+      if (!roverManager.canDrive(roverId, socket)) {
         return false;
       }
       if (!turnService.canDrive(roverId, socket)) {
@@ -105,7 +96,7 @@ function createVideoAuthPolicy(deps) {
 
     if (streamInfo.type === 'rover' && role !== 'spectator' && !isAdmin(socket)) {
       const roverId = streamInfo.baseId || streamInfo.id;
-      if (!roverManager.isDriver(roverId, socket)) {
+      if (!roverManager.canDrive(roverId, socket)) {
         return false;
       }
       if (

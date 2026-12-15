@@ -3,22 +3,11 @@
 // Scope: Owns auth/rate-limit checks and per-socket subscription fan-out for rover snapshot events.
 const io = require('../../globals/io');
 const logger = require('../../globals/logger').child('roverSnapshotSocket');
-const { getMode, MODES } = require('../modeManager');
-const { isAdmin, isLockdownAdmin, getRole } = require('../roleService');
+const { passesMode } = require('../modeManager');
 
 const SUBSCRIBE_LIMIT = 50;
 const SUBSCRIBE_WINDOW_MS = 10000;
 const STREAM_INTERVAL_MS = 333;
-
-function passesMode(socket) {
-  const mode = getMode();
-  if (mode === MODES.LOCKDOWN) return isLockdownAdmin(socket);
-  if (mode === MODES.ADMIN) {
-    const role = getRole(socket);
-    return role === 'spectator' || isAdmin(socket);
-  }
-  return true;
-}
 
 function registerRoverSnapshotSocketGateway({ roverManager, roverSnapshotEvents, getRoverSnapshotState }) {
   const roverSubscribers = new Map();

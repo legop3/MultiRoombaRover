@@ -122,6 +122,13 @@ const migrations = [
       );
     `,
   },
+  {
+    version: 6,
+    // Discard obsolete settings from stored revisions without importing any grants.
+    sql: `UPDATE configuration_revisions SET config_json = json_remove(config_json,
+      '$.roverLearning.training', '$.roverLearning.driving',
+      '$.bandwidthSavings.multiTabProtection', '$.bandwidthSavings.externalSpectatorAccess')`,
+  },
 ];
 
 function applySchemaMigrations(db) {

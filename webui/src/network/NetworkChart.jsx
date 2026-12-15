@@ -197,10 +197,10 @@ function Timeline({ width, height, samples: history, events, capacity, status, i
   const times = [];
   for (let t = Math.ceil(start / timeStep) * timeStep; t <= end; t += timeStep) times.push(t);
   const metrics = [
-    { label: 'Mbps', value: (latest?.mbps?.toFixed(1) ?? '—') + '/' + capacity, color: BLUE },
-    { label: 'tabs', value: latest?.connected ?? '—', color: PURPLE },
-    { label: 'WebRTC', value: latest?.ptzStreams == null ? '—' : latest.videoStreams + latest.audioStreams - latest.ptzStreams, color: lanes[1].color },
-    { label: 'PTZ', value: latest?.ptzStreams ?? '—', color: GREEN },
+    { label: 'Mbps', value: (latest?.mbps?.toFixed(1) ?? '-') + '/' + capacity, color: BLUE },
+    { label: 'tabs', value: latest?.connected ?? '-', color: PURPLE },
+    { label: 'WebRTC', value: latest?.ptzStreams == null ? '-' : latest.videoStreams + latest.audioStreams - latest.ptzStreams, color: lanes[1].color },
+    { label: 'PTZ', value: latest?.ptzStreams ?? '-', color: GREEN },
   ];
   const metricWidth = (width - 42) / metrics.length;
   const valueSize = compact ? 16 : 25;

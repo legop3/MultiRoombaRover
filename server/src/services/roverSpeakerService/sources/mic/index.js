@@ -61,7 +61,7 @@ io.on('connection', socket => {
   }, { requireAccess: false });
 });
 
-watchInputAccess(inputs, stop);
+watchInputAccess(inputs, stop, 'rover.transmit-microphone');
 speaker.events.on('inputClosed', ({ kind, id, token }) => {
   const input = inputs.get(id);
   if (kind === 'mic' && input?.token === token) stop(input);

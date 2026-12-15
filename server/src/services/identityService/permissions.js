@@ -1,23 +1,35 @@
-// Identity Permission Registry
-// Purpose: Defines every positive capability that can be granted to a canonical user.
-// Scope: Keeps stable database keys and operator-facing descriptions centralized so services and admin tools cannot invent mismatched permission names.
-const USER_PERMISSIONS = Object.freeze({});
+const fs = require('node:fs');
+const path = require('node:path');
+const catalog = new Map();
 
-function listRegisteredPermissions() {
-  return Object.values(USER_PERMISSIONS).map((permission) => ({ ...permission }));
+function register(permission) {
+  const { key, label, description, defaultEnabled } = permission;
+  if (!/^[a-z][a-z-]*\.[a-z][a-z-]*$/.test(key) || !label || !description || typeof defaultEnabled !== 'boolean') {
+    throw new Error(`Invalid permission declaration: ${key}`);
+  }
+  if (catalog.has(key)) throw new Error(`Duplicate permission: ${key}`);
+  catalog.set(key, Object.freeze({ ...permission, commandName: key }));
 }
 
-function requireRegisteredPermission(permissionKey) {
-  const key = String(permissionKey || '').trim().toLowerCase();
-  const permission = Object.values(USER_PERMISSIONS).find((entry) => (
-    entry.key.toLowerCase() === key || entry.commandName.toLowerCase() === key
-  ));
+// Load metadata independently of device availability and service startup order.
+const serviceRoot = path.dirname(__dirname);
+for (const entry of fs.readdirSync(serviceRoot, { withFileTypes: true })) {
+  if (!entry.isDirectory()) continue;
+  const manifest = path.join(serviceRoot, entry.name, 'registerPermissions.js');
+  if (fs.existsSync(manifest)) require(manifest)(register);
+}
+
+const permissions = Object.freeze([...catalog.values()].sort((a, b) =>
+  (a.order ?? 100) - (b.order ?? 100) || a.label.localeCompare(b.label)));
+
+function listRegisteredPermissions() {
+  return permissions;
+}
+
+function requireRegisteredPermission(key) {
+  const permission = catalog.get(key);
   if (!permission) throw new Error('Unknown user permission.');
   return permission;
 }
 
-module.exports = {
-  USER_PERMISSIONS,
-  listRegisteredPermissions,
-  requireRegisteredPermission,
-};
+module.exports = { listRegisteredPermissions, requireRegisteredPermission };

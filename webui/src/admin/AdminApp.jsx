@@ -29,7 +29,7 @@ const TOP_LEVEL_SECTIONS = [
   { key: 'overview', label: 'Overview' },
   { key: 'network', label: 'Network health' },
   { key: 'fleet', label: 'Fleet operations' },
-  { key: 'users', label: 'Users and administrators', lockdownOnly: true },
+  { key: 'users', label: 'Users' },
   { key: 'configuration', label: 'Configuration', lockdownOnly: true },
   { key: 'backup-restore', label: 'Backup and restore', lockdownOnly: true },
 ];
@@ -135,21 +135,19 @@ export default function AdminApp() {
   } else if (activeSection === 'fleet') {
     content = <AdminPanelContent />;
 
+  } else if (activeSection === 'users' && isAdmin) {
+    content = <div className="space-y-1">
+      <IdentityDatabasePanel lockdown={isLockdown} />
+      {isLockdown && snapshot && <AdministratorAccounts administrators={snapshot.administrators} socket={socket} runSensitive={runSensitive} onSnapshot={setSnapshot} />}
+    </div>;
   } else if (!isLockdown) {
     content = (
       <CardFrame title="Administrator access" bodyClassName="p-1 text-sm text-slate-300">
-        <p>Routine fleet operations are available. Configuration, users, secrets, and system administration require a lockdown administrator.</p>
+        <p>Routine fleet operations are available. Configuration, secrets, and system administration require a lockdown administrator.</p>
       </CardFrame>
     );
   } else if (!snapshot) {
     content = <CardFrame title="Loading administration" bodyClassName="p-1 text-sm text-slate-300"><p>{loadingError || 'Loading configuration and audit state…'}</p></CardFrame>;
-  } else if (activeSection === 'users') {
-    content = (
-      <div className="space-y-0.5">
-        <AdministratorAccounts administrators={snapshot.administrators} socket={socket} runSensitive={runSensitive} onSnapshot={setSnapshot} />
-        <IdentityDatabasePanel />
-      </div>
-    );
   } else if (activeSection === 'configuration') {
     content = <ConfigurationEditor snapshot={snapshot} socket={socket} runSensitive={runSensitive} onSnapshot={setSnapshot} onReload={loadSnapshot} />;
   } else if (activeSection === 'backup-restore') {

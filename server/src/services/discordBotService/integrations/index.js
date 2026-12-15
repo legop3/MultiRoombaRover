@@ -26,12 +26,12 @@ function createIntegrations(deps) {
   function register() {
     let stopped = false;
     const stopNetworkDelivery = require("./networkHealth")(deps);
+    const stopPermissionReviews = require("./permissionRequests")(deps);
     client.on('typingStart', (typing) => {
       chat.handleDiscordTypingStart(typing).catch((err) => logger.warn('Error handling Discord typing', err.message));
     });
 
     client.on('messageReactionAdd', (reaction, user) => {
-      dm.handleVerificationReaction(reaction, user).catch((err) => logger.warn('Error handling verification reaction', err.message));
       dm.handlePrivateAccessReaction(reaction, user).catch((err) => logger.warn('Error handling private access reaction', err.message));
     });
 
@@ -50,7 +50,6 @@ function createIntegrations(deps) {
 
     subscribeWhileReady('*', handleBusEvent);
     subscribeWhileReady('*', userAnnouncements.handleBusEvent);
-    subscribeWhileReady('verification.requested', dm.sendVerificationRequestDms);
     subscribeWhileReady('privateRoverAccess.requested', dm.sendPrivateRoverAccessRequestDms);
     subscribeWhileReady('chat:message', chat.handleChatBridgeOutbound);
     subscribeWhileReady('chat:typing', chat.handleChatTypingOutbound);
@@ -59,6 +58,7 @@ function createIntegrations(deps) {
       stop() {
         stopped = true;
         stopNetworkDelivery();
+        stopPermissionReviews();
         unsubscribe.forEach((remove) => remove());
       },
       handleBridgeInbound: chat.handleBridgeInbound,

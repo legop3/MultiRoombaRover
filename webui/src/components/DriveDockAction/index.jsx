@@ -119,7 +119,7 @@ export default function DriveDockAction({
   };
   const dockValue = docked ? 'Docked' : 'Undocked';
   const dockTone = docked ? 'good' : 'bad';
-  const chargeValue = charging ? 'Charging' : docked ? 'Charging soon...' : '—';
+  const chargeValue = charging ? 'Charging' : docked ? 'Charging soon...' : '-';
   const chargeTone = charging ? 'good' : docked ? 'warn' : 'bad';
 
   const handleStartDrive = () => {

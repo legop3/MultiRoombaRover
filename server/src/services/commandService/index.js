@@ -1,3 +1,4 @@
+const { canUse } = require('../identityService');
 // command Service
 // Purpose: Defines the command Service module and the helpers/state used by this service unit.
 // Scope: Keeps runtime behavior unchanged while isolating responsibilities into a clear module boundary.
@@ -7,7 +8,7 @@ const EventEmitter = require('events');
 const io = require('../../globals/io');
 const roverManager = require('../roverManager');
 const { isAdmin, isLockdownAdmin } = require('../roleService');
-const { isDeterred, isMuted } = require('../verificationService');
+const { isDeterred } = require('../verificationService');
 const logger = require('../../globals/logger').child('commandService');
 const { isHeadlightBlocked } = require('../../rewards/definitions/darkness');
 const homeAssistantService = require('../homeAssistantService');
@@ -285,19 +286,18 @@ function submitCommand(socket, { roverId, type, data } = {}, cb) {
     const isRebootCommand = type === 'reboot';
     const isUpdateCommand = type === 'update';
     const isManagementCommand = isRebootCommand || isUpdateCommand;
-    const isSongCommand = type === 'song' || (type === 'raw' && isSongRawPayload(payload));
+    const raw = type === 'raw' && payload.raw ? Buffer.from(payload.raw, 'base64') : null;
+    const isSongCommand = type === 'song' || raw?.[0] === 140 || raw?.[0] === 141;
+    // Roomba's raw motor, PWM and LED commands control the same accessories as structured commands.
+    const usesAccessory = ['motors', 'headlight', 'laser', 'servo', 'peripheral'].includes(type)
+      || (raw && [138, 139, 144].includes(raw[0]));
     const isAdminSocket = isAdmin(socket);
     if (!isAdminSocket && isDeterred(socket)) {
       throw new Error('Not authorized');
     }
-    /*
-      Both structured song commands and raw Open Interface song payloads
-      reach this shared flag. Enforcing mute here covers the VIP MIDI beeper
-      and any future browser beeper without affecting unrelated driving.
-    */
-    if (!isAdminSocket && isSongCommand && isMuted(socket)) {
-      throw new Error('Muted');
-    }
+    const permission = isSongCommand ? 'rover.play-midi' : type === 'horn' ? 'rover.sound-horn'
+      : usesAccessory ? 'rover.use-accessories' : null;
+    if (permission && !canUse(socket, permission)) throw new Error('Permission required');
     // Rover updates run a privileged, root-owned helper on the rover. Keep this
     // in the same explicit admin-only branch as reboot instead of relying on
     // drive ownership checks, because having a turn should not grant system
@@ -309,7 +309,7 @@ function submitCommand(socket, { roverId, type, data } = {}, cb) {
       reply({ id: issueCommand(roverId, { ...payload, type }) });
       return;
     }
-    if (!isSongCommand && !roverManager.canDrive(roverId, socket)) {
+    if (!roverManager.canDrive(roverId, socket)) {
       throw new Error('Not your turn or no control');
     }
     const record = roverManager.rovers.get(roverId);
@@ -468,20 +468,3 @@ roverManager.managerEvents.on('rover', (event = {}) => {
     enforceLaserRoomLightLock('roverUpsertWhileRoomLightsLockedOn');
   }
 });
-
-function isSongRawPayload(payload) {
-  if (!payload) return false;
-  const raw = payload.raw;
-  if (!raw) return false;
-  let bytes = null;
-  if (Buffer.isBuffer(raw)) {
-    bytes = raw;
-  } else if (Array.isArray(raw)) {
-    bytes = Buffer.from(raw);
-  } else if (typeof raw === 'string') {
-    bytes = Buffer.from(raw, 'base64');
-  }
-  if (!bytes || bytes.length === 0) return false;
-  const opcode = bytes[0];
-  return opcode === 140 || opcode === 141;
-}

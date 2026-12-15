@@ -1,3 +1,4 @@
+const { canUse } = require('../identityService');
 const listMediaMtxItems = require('../mediaMtxService/listItems');
 const { spawn } = require('child_process');
 const EventEmitter = require('events');
@@ -5,8 +6,8 @@ const io = require('../../globals/io');
 const logger = require('../../globals/logger').child('roomAudio');
 const { loadConfig, registerConfigurationHandler } = require('../../configuration');
 const { getSocketIp, isLocalNetwork } = require('../../helpers/ipResolver');
-const { getMode, MODES } = require('../modeManager');
-const { getRole, isAdmin, isLockdownAdmin } = require('../roleService');
+const { passesMode } = require('../modeManager');
+const { getRole, isAdmin } = require('../roleService');
 const { canBecomeSpectator } = require('../authService');
 const { isDeterred } = require('../verificationService');
 const videoSessions = require('../videoSessions');
@@ -19,14 +20,13 @@ let polling = false;
 let generation = 0;
 
 function canListen(socket) {
-  if (!enabled || !socket) return false;
-  const mode = getMode();
-  if (mode === MODES.LOCKDOWN) return isLockdownAdmin(socket);
+  if (!enabled || !socket || !canUse(socket, 'room.listen-audio')) return false;
+  if (!passesMode(socket)) return false;
   if (isAdmin(socket)) return true;
   if (getRole(socket) === 'spectator') return canBecomeSpectator(socket);
   // Room audio follows general driving eligibility, without tying listening
   // to rover assignment, private-rover access, or the current driving turn.
-  return getRole(socket) === 'user' && mode !== MODES.ADMIN && !isDeterred(socket);
+  return getRole(socket) === 'user' && !isDeterred(socket);
 }
 function canPublish(socket, id) {
   return enabled && isLocalNetwork(getSocketIp(socket)) && sources.get(id)?.socketId === socket.id;

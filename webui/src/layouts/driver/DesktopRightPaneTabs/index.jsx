@@ -27,8 +27,8 @@ import CardFrame from '../../../components/CardFrame/index.jsx';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { themeGapClass, themeStackClass } from '../../../themes/index.js';
 import ActivitiesTab from '../tabs/shared/ActivitiesTab/index.jsx';
-import VipTab from '../tabs/shared/VipTab/index.jsx';
-import VipTabButton from '../tabs/shared/VipTabButton/index.jsx';
+import AccessTab from '../tabs/shared/AccessTab/index.jsx';
+import AccessTabButton from '../tabs/shared/AccessTabButton/index.jsx';
 import HelpTab from '../tabs/shared/HelpTab/index.jsx';
 import SettingsTab from '../tabs/shared/SettingsTab/index.jsx';
 
@@ -323,7 +323,7 @@ export default function RightPaneTabs() {
         <TabList>
           <Tab id="telemetry">Controls</Tab>
           <Tab id="activities">Activities</Tab> 
-          <VipTabButton />
+          <AccessTabButton />
           <Tab id="help">Help</Tab>
           <Tab id="settings">Settings</Tab>
         </TabList>
@@ -383,7 +383,7 @@ export default function RightPaneTabs() {
           </TabPanel>
 
           <ActivitiesTab />
-          <VipTab />
+          <AccessTab />
           <HelpTab />
           <SettingsTab />
         </TabPanels>

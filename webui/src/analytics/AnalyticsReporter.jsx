@@ -37,7 +37,6 @@ export default function AnalyticsReporter() {
   const nickname = String(profile?.nickname || session?.nickname || '').trim();
   const roverId = String(session?.assignment?.roverId || '').trim();
   const role = String(session?.role || '').trim();
-  const verified = Boolean(session?.isVerified);
 
   const identity = useMemo(
     () => ({
@@ -46,9 +45,8 @@ export default function AnalyticsReporter() {
       roverId,
       assignedRover: Boolean(roverId),
       role,
-      verified,
     }),
-    [layout, nickname, role, roverId, verified],
+    [layout, nickname, role, roverId],
   );
 
   useEffect(() => {

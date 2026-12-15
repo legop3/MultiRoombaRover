@@ -3,21 +3,10 @@
 // Scope: Owns socket-level auth checks, subscription state, throttling, and event fan-out.
 const io = require('../../globals/io');
 const logger = require('../../globals/logger').child('roomCameraSocket');
-const { getMode, MODES } = require('../modeManager');
-const { isAdmin, isLockdownAdmin, getRole } = require('../roleService');
+const { passesMode } = require('../modeManager');
 
 const SUBSCRIBE_LIMIT = 50;
 const SUBSCRIBE_WINDOW_MS = 10000;
-
-function passesMode(socket) {
-  const mode = getMode();
-  if (mode === MODES.LOCKDOWN) return isLockdownAdmin(socket);
-  if (mode === MODES.ADMIN) {
-    const role = getRole(socket);
-    return role === 'spectator' || isAdmin(socket);
-  }
-  return true;
-}
 
 function registerRoomCameraSocketGateway({ getRoomCamera, getRoomCameras, getRoomCameraState, roomCameraStreamEvents, getStreamIntervalMs }) {
   const cameraSubscribers = new Map();

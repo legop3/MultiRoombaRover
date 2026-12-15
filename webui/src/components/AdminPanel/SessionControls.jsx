@@ -4,6 +4,7 @@ import CardFrame from '../CardFrame/index.jsx';
 
 const MODES = [
   { key: 'open', label: 'Open' },
+  { key: 'restricted', label: 'Restricted' },
   { key: 'turns', label: 'Turns' },
   { key: 'admin', label: 'Admin' },
   { key: 'lockdown', label: 'Lockdown' },
@@ -17,7 +18,7 @@ export default function SessionControls() {
   const currentReason = session?.adminReason?.text || '';
   const reasonUpdatedAt = session?.adminReason?.updatedAt || null;
   const [reasonDraft, setReasonDraft] = useState(currentReason);
-  const currentMode = session?.mode ?? 'open';
+  const currentMode = session?.serverMode ?? session?.mode ?? 'open';
 
   const handleModeChange = async (event) => {
     const mode = event.target.value;

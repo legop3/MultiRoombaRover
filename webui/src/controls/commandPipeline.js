@@ -16,6 +16,7 @@ export function useCommandPipeline(options = {}) {
   const { driveTransform, auxTransform } = options;
   const socket = useSocket();
   const roverId = useSessionSelector((state) => state.session?.assignment?.roverId ?? null);
+  const permissions = useSessionSelector(state => state.session?.permissions);
   const roster = useSessionSelector((state) => state.session?.roster ?? []);
 
   const rosterEntry = useMemo(() => {
@@ -24,21 +25,21 @@ export function useCommandPipeline(options = {}) {
   }, [roverId, roster]);
 
   const servoConfig = useMemo(() => {
-    if (!rosterEntry?.cameraServo || !rosterEntry.cameraServo.enabled) return null;
+    if (!permissions?.['rover.use-accessories'] || !rosterEntry?.cameraServo || !rosterEntry.cameraServo.enabled) return null;
     return rosterEntry.cameraServo;
-  }, [rosterEntry]);
+  }, [rosterEntry, permissions?.['rover.use-accessories']]);
 
   const headlight = useMemo(() => {
-    if (!rosterEntry?.headlight || !rosterEntry.headlight.enabled) return null;
+    if (!permissions?.['rover.use-accessories'] || !rosterEntry?.headlight || !rosterEntry.headlight.enabled) return null;
     return rosterEntry.headlight;
-  }, [rosterEntry]);
+  }, [rosterEntry, permissions?.['rover.use-accessories']]);
 
   const laser = useMemo(() => {
-    if (!rosterEntry?.laser || !rosterEntry.laser.enabled) return null;
+    if (!permissions?.['rover.use-accessories'] || !rosterEntry?.laser || !rosterEntry.laser.enabled) return null;
     return rosterEntry.laser;
-  }, [rosterEntry]);
+  }, [rosterEntry, permissions?.['rover.use-accessories']]);
 
-  const horn = Boolean(rosterEntry?.media?.audioPlayback?.enabled);
+  const horn = Boolean(permissions?.['rover.sound-horn'] && rosterEntry?.media?.audioPlayback?.enabled);
 
   const peripherals = useMemo(
     () => (Array.isArray(rosterEntry?.peripherals) ? rosterEntry.peripherals : []),

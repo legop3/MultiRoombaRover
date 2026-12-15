@@ -13,7 +13,7 @@ function clampCameraAngle(value, min, max) {
 }
 
 function formatCameraAngle(value) {
-  if (typeof value !== 'number' || Number.isNaN(value)) return '—';
+  if (typeof value !== 'number' || Number.isNaN(value)) return '-';
   return `${value > 0 ? '+' : ''}${value.toFixed(1)}°`;
 }
 

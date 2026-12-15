@@ -49,7 +49,7 @@ io.on('connection', socket => {
   }, { requireAccess: false });
 });
 
-watchInputAccess(inputs, stop);
+watchInputAccess(inputs, stop, 'rover.play-audio-file');
 speaker.events.on('fileReady', ({ id, token }) => {
   const input = inputs.get(id);
   if (input?.token !== token) return;

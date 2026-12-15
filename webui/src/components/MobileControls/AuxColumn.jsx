@@ -196,7 +196,7 @@ function MobileMicButton({ roverId }) {
   const { setMicPttActive } = useControlActions();
   const canControl = useCanControlRover(roverId);
   const allowed = useSessionSelector(({ connected, session }) => connected && Boolean(
-    session?.role === 'admin' || session?.role === 'lockdown' || (session?.isVerified && canControl)
+    session?.role === 'admin' || session?.role === 'lockdown' || (session?.permissions?.['rover.transmit-microphone'] && canControl)
   ));
   const live = useSessionSelector(({ session }) => session?.roverMics?.[roverId] === 'connected');
   const held = useControlSelector(control => control.state.mic?.touchRoverId === roverId);

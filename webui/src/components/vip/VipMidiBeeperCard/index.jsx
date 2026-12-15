@@ -4,7 +4,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import CardFrame from '../../CardFrame/index.jsx';
 import { useControlActions } from '../../../controls/index.js';
-import { useSessionSelector } from '../../../context/SessionContext.jsx';
 import { fieldClass } from '../constants.js';
 import {
   BEEPER_READY_GUARD_MS,
@@ -34,9 +33,9 @@ function getNow() {
   return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
 }
 
-export default function VipMidiBeeperCard() {
+export default function VipMidiBeeperCard({ roverId }) {
   const { sendSong } = useControlActions();
-  const ownRoverId = useSessionSelector((state) => String(state.session?.assignment?.roverId || '').trim());
+  const ownRoverId = roverId;
 
   const [selectedFileName, setSelectedFileName] = useState('');
   const [parsedMidi, setParsedMidi] = useState(null);

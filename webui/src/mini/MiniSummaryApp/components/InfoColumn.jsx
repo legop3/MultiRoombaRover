@@ -39,7 +39,7 @@ export default function InfoColumn({
         <div className="relative overflow-hidden bg-black">
           <BatteryBar visual={batteryVisual} variant="background" />
           <div className="relative z-10 px-1 py-1 text-center text-[clamp(28px,11vmin,80px)] font-bold leading-none text-white tabular-nums">
-            {batteryPercent == null ? '—' : `${batteryPercent}%`}
+            {batteryPercent == null ? '-' : `${batteryPercent}%`}
           </div>
         </div>
       </div>

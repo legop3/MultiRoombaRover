@@ -83,7 +83,7 @@ function compactAxisPairName(source) {
 }
 
 function compactSourceName(source, type) {
-  if (!source) return '—';
+  if (!source) return '-';
   if (source.kind === 'chord') {
     return (source.inputs ?? []).map((input) => compactSourceName(input, type)).join('+');
   }
@@ -94,7 +94,7 @@ function compactSourceName(source, type) {
   if (source.kind === 'axis' || source.kind === 'axisButton') {
     return compactAxisName(source);
   }
-  return '—';
+  return '-';
 }
 
 export function bindingForControllerAction(profile, actionId) {
@@ -118,7 +118,7 @@ export function formatControllerBinding(profile, actionId, controller) {
   if (profile?.calibration?.driveMode === 'tank' && TANK_DIRECTION_GLYPHS[actionId]) {
     const leftSource = profile?.bindings?.tankLeft?.sources?.[0];
     const rightSource = profile?.bindings?.tankRight?.sources?.[0];
-    if (!leftSource || !rightSource) return '—';
+    if (!leftSource || !rightSource) return '-';
     const type = controllerType(controller, profile?.promptStyle);
     const [leftDirection, rightDirection] = TANK_DIRECTION_GLYPHS[actionId];
     /* A tank movement is inherently a two-input gesture. Showing both compact stick directions
@@ -127,7 +127,7 @@ export function formatControllerBinding(profile, actionId, controller) {
   }
   const { binding, direction } = bindingForControllerAction(profile, actionId);
   const source = binding?.sources?.[0];
-  if (!source) return '—';
+  if (!source) return '-';
   const type = controllerType(controller, profile?.promptStyle);
   const label = compactSourceName(source, type);
   const directionLabel = direction ? DIRECTION_GLYPHS[direction] : null;

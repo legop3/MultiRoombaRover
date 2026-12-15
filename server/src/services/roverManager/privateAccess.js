@@ -1,3 +1,4 @@
+const { canUse } = require('../identityService');
 const { getOperatingMode } = require('../operatingModeService');
 // rover Manager private access
 // Purpose: Encapsulates private-rover visibility and control-authorization policy checks.
@@ -83,9 +84,10 @@ function createPrivateAccessPolicy(deps) {
     } = options;
     if (getOperatingMode(socket) !== 'rover') return 'Leave PTZ before requesting rover control';
     if (!record) return 'Unknown rover';
+    if (!canUse(socket, 'rover.drive')) return 'Driving permission required';
     if (!allowUser && !isAdmin(socket)) return 'Only admins can request control';
     if (record.locked && !isAdmin(socket)) return 'Rover locked';
-    const mode = getMode();
+    const mode = getMode(socket);
     if (!allowUser && mode === MODES.ADMIN && !isAdmin(socket)) return 'Admins only';
     if (!allowUser && mode === MODES.LOCKDOWN && !isLockdownAdmin(socket)) return 'Server in lockdown';
     if (
@@ -117,8 +119,7 @@ function createPrivateAccessPolicy(deps) {
       return null;
     }
     if (isLockdownAdmin(socket)) return null;
-    const { isVerified } = require('../verificationService');
-    if (!isVerified(socket)) return 'Private rover requires verification';
+    if (!canUse(socket, 'rover.drive-open-private')) return 'Private rover permission required';
     return null;
   }
 

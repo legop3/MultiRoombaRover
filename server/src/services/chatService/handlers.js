@@ -64,7 +64,7 @@ function createHandlers({ sendSystemMessage }) {
     }
 
     broadcastMessage(message);
-    maybeSendAccessNotice(message, sendSystemMessage);
+    maybeSendAccessNotice(message, sendSystemMessage, socket);
     if (!deterred) {
       maybeSpeak(socket, message, ttsOptions);
     }

@@ -96,7 +96,7 @@ export default function BottomRightPod({ roverId }) {
     ) : null}
     {/* Chat is an independent expansion. It remains usable even when this rover
         has no camera-servo configuration or the camera pod is collapsed. */}
-    <ChatExpansion podOpen={cameraPodOpen} />
+    <ChatExpansion roverId={roverId} podOpen={cameraPodOpen} />
     </>
   );
 }

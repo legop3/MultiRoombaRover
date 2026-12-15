@@ -5,11 +5,12 @@ const EventEmitter = require('events');
 const io = require('../../globals/io');
 const { sendAlert } = require('../alertService');
 const ALERT_COLOR = '#ff9800';
-const { isAdmin, isLockdownAdmin } = require('../roleService');
+const { isAdmin, isLockdownAdmin, getRole } = require('../roleService');
 const { publishEvent } = require('../eventBus');
 
 const MODES = {
   OPEN: 'open',
+  RESTRICTED: 'restricted',
   TURNS: 'turns',
   ADMIN: 'admin',
   LOCKDOWN: 'lockdown',
@@ -17,6 +18,14 @@ const MODES = {
 
 let currentMode = MODES.ADMIN;
 const modeEvents = new EventEmitter();
+
+// Camera and snapshot viewers share the spectator exception in Admin mode.
+function passesMode(socket) {
+  const mode = getMode(socket);
+  if (mode === MODES.LOCKDOWN) return isLockdownAdmin(socket);
+  if (mode === MODES.ADMIN) return isAdmin(socket) || getRole(socket) === 'spectator';
+  return true;
+}
 
 function canChangeMode(socket, nextMode) {
   if (currentMode === MODES.LOCKDOWN && nextMode !== MODES.LOCKDOWN) {
@@ -55,7 +64,11 @@ function setMode(nextMode, socket, options = {}) {
   return currentMode;
 }
 
-function getMode() {
+// Server controls use the configured mode. User-facing decisions pass their socket.
+function getMode(socket) {
+  if (socket && currentMode === MODES.RESTRICTED) {
+    return require('../identityService').canUse(socket, 'site.restricted-access') ? MODES.OPEN : MODES.ADMIN;
+  }
   return currentMode;
 }
 
@@ -64,6 +77,7 @@ module.exports = {
   getMode,
   setMode,
   modeEvents,
+  passesMode,
 };
 
 io.on('connection', (socket) => {
