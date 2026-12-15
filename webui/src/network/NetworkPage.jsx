@@ -49,11 +49,9 @@ export default function NetworkPage() {
   useUserIdentitySync();
   const ready = useSpectatorMode();
   const lockdown = useSessionSelector(state => state.session?.mode === 'lockdown');
-  const allowed = useSessionSelector(state => state.session?.bandwidthSavings?.canUseExternalSpectatorAccess !== false);
   const theme = usePageThemeClass(DEFAULT_PAGE_THEME_KEY);
   return <main className={theme + ' min-h-screen text-slate-100'}>
     {lockdown ? <p>Spectating is disabled during lockdown.</p>
-      : !allowed ? <p>Spectator access is restricted on this server.</p>
       : ready ? <><NetworkHealth socket={socket} minutes={minutes} onAlert={playAlert} />
         <SpectatorSettings options={options} preferences={{ ...Object.fromEntries(windows.map(n => [n, n === minutes])), soundDrop: !!value.soundDrop, soundLimit: !!value.soundLimit }}
           onToggle={(key, checked) => { if (windows.includes(Number(key))) {

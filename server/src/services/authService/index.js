@@ -1,4 +1,3 @@
-const { canUse } = require('../identityService');
 // auth Service
 // Purpose: Defines the auth Service module and the helpers/state used by this service unit.
 // Scope: Keeps runtime behavior unchanged while isolating responsibilities into a clear module boundary.
@@ -10,7 +9,6 @@ const { getConfigurationDatabase } = require('../../configuration');
 const { clearLockdownTimer } = require('../lockdownGuard');
 const { getMode, MODES } = require('../modeManager');
 const { setRole } = require('../roleService');
-const { getSocketIp, isLocalNetwork } = require('../../helpers/ipResolver');
 const configurationDatabase = getConfigurationDatabase();
 
 
@@ -36,12 +34,6 @@ function isAdmin(socket) {
 
 function isLockdownAdmin(socket) {
   return socket?.data?.role === 'lockdown';
-}
-
-function canBecomeSpectator(socket) {
-  const ip = getSocketIp(socket);
-  const local = isLocalNetwork(ip);
-  return local || canUse(socket, 'spectator.external-access');
 }
 
 const SESSION_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -97,15 +89,10 @@ function attachSession(socket, admin, hash, expiresAt) {
 
 io.on('connection', (socket) => {
   const requestedRole = socket.handshake?.auth?.role || socket.handshake?.query?.role;
-  /*
-    Role is assigned before the browser's full identity heartbeat has completed.
-    For admin-gated external spectators, fail closed here; the spectator page can
-    identify the socket and then retry session:setRole once the grant exists.
-  */
   const savedToken = socket.handshake.auth?.adminSessionToken;
   const hash = typeof savedToken === 'string' && /^[a-f0-9]{64}$/.test(savedToken) ? tokenHash(savedToken) : null;
   const savedAdmin = hash && configurationDatabase.findAdminSession(hash);
-  let initialRole = requestedRole === 'spectator' && canBecomeSpectator(socket) ? 'spectator' : 'user';
+  let initialRole = requestedRole === 'spectator' ? 'spectator' : 'user';
   if (savedAdmin && (getMode() !== MODES.LOCKDOWN || savedAdmin.role === 'lockdown')) {
     attachSession(socket, savedAdmin, hash, savedAdmin.expiresAt);
     initialRole = requestedRole === 'spectator' ? 'spectator' : savedAdmin.role;
@@ -140,13 +127,6 @@ io.on('connection', (socket) => {
       // admin service expires this timestamp before allowing sensitive writes.
       socket.data.adminPasswordConfirmedAt = Date.now();
       setRole(socket, role);
-      /*
-        In admin-gated external spectator mode, logging in from /spectate is the
-        approval action for this browser identity. Persist the grant before the
-        client retries switching back to spectator, otherwise the user would
-        lose the admin bypass and immediately fall back into the gate.
-      */
-
       socket.emit('auth:role', { role });
       clearLockdownTimer(socket);
       logger.info('Login success', socket.id, role);
@@ -166,12 +146,6 @@ io.on('connection', (socket) => {
 
   function handleRoleChange({ role } = {}, cb = () => {}) {
     if (role === 'spectator' || role === 'user') {
-      if (role === 'spectator' && !canBecomeSpectator(socket)) {
-        const error = 'Remote spectator permission required.';
-        logger.info('Spectator role denied by bandwidth policy', socket.id, { error });
-        cb({ error });
-        return;
-      }
       setRole(socket, role);
       socket.emit('auth:role', { role });
       logger.info('Role changed via client request', socket.id, role);
@@ -190,5 +164,4 @@ module.exports = {
   isAdmin,
   isLockdownAdmin,
   authenticate,
-  canBecomeSpectator,
 };

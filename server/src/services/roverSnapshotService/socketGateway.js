@@ -1,3 +1,5 @@
+const { allowsSpectatorMedia } = require('../authService/spectatorMedia');
+const { verificationEvents } = require('../verificationService');
 // Rover Snapshot Socket Gateway
 // Purpose: Handles rover snapshot socket subscriptions and streams rover frame/status updates to clients.
 // Scope: Owns auth/rate-limit checks and per-socket subscription fan-out for rover snapshot events.
@@ -41,6 +43,12 @@ function registerRoverSnapshotSocketGateway({ roverManager, roverSnapshotEvents,
     if (!bucket) return;
     bucket.forEach((roverId) => removeSubscription(socketId, roverId));
   }
+
+  verificationEvents.on('change', ({ socketId }) => {
+    if (!socketSubscriptions.has(socketId)) return;
+    const socket = io.sockets.sockets.get(socketId);
+    if (socket && !allowsSpectatorMedia(socket)) removeAllSubscriptions(socketId);
+  });
 
   function allowSubscribe(socketId) {
     const now = Date.now();
@@ -106,7 +114,7 @@ function registerRoverSnapshotSocketGateway({ roverManager, roverSnapshotEvents,
       const uniqueIds = Array.from(new Set(list));
       try {
         if (!allowSubscribe(socket.id)) return cb({ error: 'Rate limited' });
-        if (!passesMode(socket)) throw new Error('Not authorized for rover snapshots');
+        if (!passesMode(socket) || !allowsSpectatorMedia(socket)) throw new Error('Not authorized for rover snapshots');
         const rosterIds = new Set(visibleIds);
         const validIds = uniqueIds.filter((id) => rosterIds.has(String(id)));
         validIds.forEach((roverId) => addSubscription(socket, roverId));

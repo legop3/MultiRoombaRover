@@ -1,3 +1,5 @@
+const { allowsSpectatorMedia } = require('../authService/spectatorMedia');
+const { verificationEvents } = require('../verificationService');
 // Room Camera Socket Gateway
 // Purpose: Manages room-camera subscription sockets and forwards frame/status events to authorized viewers.
 // Scope: Owns socket-level auth checks, subscription state, throttling, and event fan-out.
@@ -39,6 +41,12 @@ function registerRoomCameraSocketGateway({ getRoomCamera, getRoomCameras, getRoo
     if (!bucket) return;
     bucket.forEach((cameraId) => removeSubscription(socketId, cameraId));
   }
+
+  verificationEvents.on('change', ({ socketId }) => {
+    if (!socketSubscriptions.has(socketId)) return;
+    const socket = io.sockets.sockets.get(socketId);
+    if (socket && !allowsSpectatorMedia(socket)) removeAllSubscriptions(socketId);
+  });
 
   function allowSubscribe(socketId) {
     const now = Date.now();
@@ -96,7 +104,7 @@ function registerRoomCameraSocketGateway({ getRoomCamera, getRoomCameras, getRoo
       const uniqueIds = Array.from(new Set(list));
       try {
         if (!allowSubscribe(socket.id)) return cb({ error: 'Rate limited' });
-        if (!passesMode(socket)) throw new Error('Not authorized for room camera');
+        if (!passesMode(socket) || !allowsSpectatorMedia(socket)) throw new Error('Not authorized for room camera');
         const validIds = uniqueIds.filter((id) => !!getRoomCamera(id));
         validIds.forEach((cameraId) => addSubscription(socket, cameraId));
         // validIds.forEach((cameraId) => {

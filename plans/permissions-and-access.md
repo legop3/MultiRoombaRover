@@ -58,7 +58,7 @@ Keep only the recording functionality. Remove learning-driven rover control and 
 | Operate Neato | `neato.operate` | On |
 | Vote in barcode games | `barcode.vote` | On |
 | Listen to room audio | `room.listen-audio` | On |
-| Spectate remotely | `spectator.external-access` | On |
+| View spectator media remotely | `spectator.external-access` | On |
 | Use PTZ camera | `camera.use-ptz` | Off |
 | Use multiple driver tabs | `session.multiple-driver-tabs` | Off |
 

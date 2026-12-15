@@ -262,7 +262,6 @@ identityEvents.on('change', ({ userId, reason, previousUserId, permissionKey } =
       refreshSocketIdentityFlags(socket);
       emitChange('access_default', { socketId: socket.id });
       if (permissionKey === 'site.access' && socket.data.isDeterred) socket.conn.close();
-      if (permissionKey === 'spectator.external-access' && socket.data.role === 'spectator' && !require('../authService').canBecomeSpectator(socket)) socket.conn.close();
     }
     return;
   }
@@ -271,12 +270,6 @@ identityEvents.on('change', ({ userId, reason, previousUserId, permissionKey } =
   // that socket through identifySocket. It does not change other sessions.
   if (reason === 'identify' && userId === previousUserId) return;
   refreshSocketsForUser(userId);
-  if (reason === 'access' && permissionKey === 'spectator.external-access') {
-    for (const socket of io.sockets.sockets.values()) {
-      if (socket.data.userId === userId && socket.data.role === 'spectator' && !require('../authService').canBecomeSpectator(socket)) socket.conn.close();
-    }
-  }
-
   if (reason === 'access' && permissionKey === 'site.access') {
     io.sockets.sockets.forEach((socket) => {
       if (getUserIdForSocket(socket) !== userId || !socket.data?.isDeterred) return;

@@ -8,7 +8,7 @@ const { loadConfig, registerConfigurationHandler } = require('../../configuratio
 const { getSocketIp, isLocalNetwork } = require('../../helpers/ipResolver');
 const { passesMode } = require('../modeManager');
 const { getRole, isAdmin } = require('../roleService');
-const { canBecomeSpectator } = require('../authService');
+const { allowsSpectatorMedia } = require('../authService/spectatorMedia');
 const { isDeterred } = require('../verificationService');
 const videoSessions = require('../videoSessions');
 const roomAudioEvents = new EventEmitter();
@@ -23,7 +23,7 @@ function canListen(socket) {
   if (!enabled || !socket || !canUse(socket, 'room.listen-audio')) return false;
   if (!passesMode(socket)) return false;
   if (isAdmin(socket)) return true;
-  if (getRole(socket) === 'spectator') return canBecomeSpectator(socket);
+  if (getRole(socket) === 'spectator') return allowsSpectatorMedia(socket);
   // Room audio follows general driving eligibility, without tying listening
   // to rover assignment, private-rover access, or the current driving turn.
   return getRole(socket) === 'user' && !isDeterred(socket);

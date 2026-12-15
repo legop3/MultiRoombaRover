@@ -93,7 +93,7 @@ function buildBandwidthSavingsSessionState(socket, controllableUserCount = 0) {
       decisions in auth and video services, so the UI remains advisory only.
     */
     externalSpectatorGranted: granted,
-    canUseExternalSpectatorAccess: local || granted,
+    canViewSpectatorMedia: local || granted,
   };
 }
 

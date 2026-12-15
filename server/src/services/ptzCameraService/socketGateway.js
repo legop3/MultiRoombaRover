@@ -1,3 +1,4 @@
+const { allowsSpectatorMedia } = require('../authService/spectatorMedia');
 // Socket transport delegates policy and lifecycle decisions to the PTZ service.
 
 // PTZ hardware use counts as server activity for the idle service. Read-only
@@ -123,7 +124,7 @@ function registerSocketGateway(deps) {
     socket.on('ptzCamera:snapshotSubscribe', (firstArg, secondArg) => {
       const { payload, cb } = normalizeSocketArgs(firstArg, secondArg);
       try {
-        if (!passesMode(socket)) throw new Error('Not authorized for PTZ snapshots');
+        if (!passesMode(socket) || !allowsSpectatorMedia(socket)) throw new Error('Not authorized for PTZ snapshots');
         const ids = normalizeSnapshotIds(payload);
         addSnapshotSubscription(socket, ids);
         const lastSnapshotState = getSnapshot();

@@ -1,3 +1,4 @@
+const { allowsSpectatorMedia } = require('../authService/spectatorMedia');
 const { canUse } = require('../identityService');
 // Video Auth Policy
 // Purpose: Encapsulates mode, role, and stream-specific authorization decisions for MediaMTX auth checks.
@@ -45,7 +46,7 @@ function createVideoAuthPolicy(deps) {
 
   function canView(socket) {
     if (!socket || !canUse(socket, 'site.access')) return false;
-    if (getRole(socket) === 'spectator' && !isLocalNetwork(getSocketIp(socket)) && !canUse(socket, 'spectator.external-access')) return false;
+    if (!allowsSpectatorMedia(socket)) return false;
     return passesMode(socket);
   }
 

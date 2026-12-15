@@ -1,3 +1,4 @@
+const { allowsSpectatorMedia } = require('../authService/spectatorMedia');
 const { canUse } = require('../identityService');
 // PTZ policy and session facade. Camera IO and participation each own their lifecycle.
 const { getNickname: getNicknameForQueue } = require('../nicknameService');
@@ -391,7 +392,7 @@ function reconcileAccess() {
     && !canRequestLiveVideo(io.sockets.sockets.get(info.socketId)));
   for (const socketId of socketSnapshotSubscriptions.keys()) {
     const socket = io.sockets.sockets.get(socketId);
-    if (!socket || !passesMode(socket)) removeSnapshotSubscriptions(socketId);
+    if (!socket || !passesMode(socket) || !allowsSpectatorMedia(socket)) removeSnapshotSubscriptions(socketId);
   }
 }
 modeEvents.on('change', reconcileAccess);

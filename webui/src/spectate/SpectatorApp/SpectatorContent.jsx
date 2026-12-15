@@ -44,7 +44,7 @@ export default function SpectatorContent() {
     SPECTATOR_VIEW_DEFAULTS,
   );
   const inLockdown = session?.mode === 'lockdown';
-  const canUseSpectatorAccess = session?.bandwidthSavings?.canUseExternalSpectatorAccess !== false;
+  const canViewMedia = session?.bandwidthSavings?.canViewSpectatorMedia === true;
   useDefaultNickname();
   // The spectator route is not rendered through App.jsx, so it must opt into
   // the same persisted identity heartbeat here. That keeps the existing
@@ -70,23 +70,6 @@ export default function SpectatorContent() {
         <div className="surface max-w-md space-y-0.5 p-1 text-center text-sm">
           <p className="text-lg font-semibold text-white">Spectate disabled during lockdown.</p>
           <p className="text-slate-300">Please wait until the server leaves lockdown to view streams.</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (session && !canUseSpectatorAccess) {
-    /*
-      The server keeps this socket in the normal user role when external
-      spectating is blocked. Rendering a full-page gate makes that intentional
-      state obvious instead of showing an empty spectator shell that repeatedly
-      fails to subscribe.
-    */
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-black text-slate-200">
-        <div className="surface max-w-md space-y-0.5 p-1 text-center text-sm">
-          <p className="text-lg font-semibold text-white">Spectate access required.</p>
-          <p className="text-slate-300">Remote spectator permission required.</p>
         </div>
       </div>
     );
@@ -133,16 +116,17 @@ export default function SpectatorContent() {
             WHEP peer connections and snapshot socket subscriptions active.
             Unmounting delegates cleanup to the media components that own them.
           */}
-          {showRovers || showPtz ? (
+          {!canViewMedia && session && <p>Remote spectator media permission required.</p>}
+          {canViewMedia && (showRovers || showPtz) ? (
             <RoverRow roster={roster} showRovers={showRovers} showPtz={showPtz} />
           ) : null}
-          {showRoomCameras ? <SecondaryRow /> : null}
+          {canViewMedia && showRoomCameras ? <SecondaryRow /> : null}
         </section>
       </main>
       <SpectatorSettings options={VIEW_OPTIONS} preferences={viewPreferences} onToggle={updateViewPreference} />
       <AlertFeed />
       <RewardRunOverlay />
-      <SpectatorReplayPopup enabled={viewPreferences?.showReplayPopups !== false} ready={settingsStatus !== 'loading'} />
+      {canViewMedia && <SpectatorReplayPopup enabled={viewPreferences?.showReplayPopups !== false} ready={settingsStatus !== 'loading'} />}
     </div>
   );
 }

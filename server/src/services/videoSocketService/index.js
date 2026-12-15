@@ -1,3 +1,5 @@
+const { allowsSpectatorMedia } = require('../authService/spectatorMedia');
+const { verificationEvents } = require('../verificationService');
 // video Socket Service
 // Purpose: Defines the video Socket Service module and the helpers/state used by this service unit.
 // Scope: Keeps runtime behavior unchanged while isolating responsibilities into a clear module boundary.
@@ -97,9 +99,16 @@ function normalizeRequest(payload = {}) {
   return null;
 }
 
+// Identity refreshes include role changes, individual grants and server defaults.
+verificationEvents.on('change', ({ socketId }) => {
+  const socket = io.sockets.sockets.get(socketId);
+  if (socket && !allowsSpectatorMedia(socket)) videoSessions.revokeBySocket(socketId);
+});
+
 io.on('connection', (socket) => {
   socket.on('video:request', (payload = {}, cb = () => {}) => {
     try {
+      if (!allowsSpectatorMedia(socket)) throw new Error('Spectator media restricted');
       const target = normalizeRequest(payload);
       if (!target) {
         throw new Error('video source required');
