@@ -58,7 +58,7 @@ function createChatBridgeHandlers(deps) {
 
   function handleChatBridgeOutbound(event) {
     const payload = event?.payload;
-    if (!payload) return;
+    if (!payload || payload.hidden === true) return;
     if (payload?.roverId && !isPublicChatTargetId(payload.roverId)) return;
     const guildConfigs = listGuildConfigs();
     if (!guildConfigs.length) return;
