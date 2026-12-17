@@ -5,6 +5,7 @@ import ReactPlayer from 'react-player';
 function ChatEmbed({ url }) {
   const [failed, setFailed] = useState(false);
   if (failed) return null;
+  if (!URL.canParse(url)) return null;
 
   // Only direct image paths are identifiable without fetching page metadata.
   const isImage = /\.(avif|gif|jpe?g|png|webp|svg)$/i.test(new URL(url).pathname);
