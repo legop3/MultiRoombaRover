@@ -205,17 +205,17 @@ export default function ChatMessageRow({ message, variant = 'message' }) {
   const rowText = isTyping ? 'typing...' : message.text;
   // Clip whenever collapsed, not only once overflow is known: a constrained
   // element is what makes scrollHeight > clientHeight detectable.
-  const clamped = !expanded && !isTyping;
+  const clamped = !isBot && !isTyping && !expanded;
   // Truncation is measured, not guessed from text length, because wrapping
   // depends on rendered width. Re-check when the text or layout mode changes;
-  // skip while expanded/typing so an unclipped element does not clear
+  // skip unclamped rows so an unclipped element does not clear
   // `overflowing`. `max-height` + `overflow: hidden` never shrink scrollHeight,
   // so clipped rows still report overflow correctly.
   useLayoutEffect(() => {
     const el = contentRef.current;
-    if (!el || expanded || isTyping) return;
+    if (!el || !clamped) return;
     setOverflowing(el.scrollHeight > el.clientHeight + 4);
-  }, [expanded, isTyping, rowText, isOpen]);
+  }, [clamped, rowText, isOpen]);
   return (
     <div className={`relative ${chatRowClass(message, variant)}`}>
       <div
@@ -272,7 +272,7 @@ export default function ChatMessageRow({ message, variant = 'message' }) {
             {isOpen ? '▼' : '▶'} Tools ({toolCalls.length})
           </ChatMessageAction>
         ) : null}
-        {overflowing && !expanded && !isTyping ? (
+        {clamped && overflowing ? (
           <ChatMessageAction onClick={() => setExpanded(true)}>Show more</ChatMessageAction>
         ) : null}
       </ChatMessageActions>
