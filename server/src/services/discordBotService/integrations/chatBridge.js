@@ -42,7 +42,11 @@ function createChatBridgeHandlers(deps) {
     if (String(message.channelId) !== String(guildConfig.channelId)) return;
     if (message.author.bot) return;
     const content = (message.content || '').trim();
-    if (!content) return;
+    const attachmentUrls = Array.from(message.attachments?.values?.() || [])
+      .map((attachment) => attachment?.url || attachment?.proxyURL)
+      .filter(Boolean);
+    const text = [content, ...attachmentUrls].filter(Boolean).join('\n');
+    if (!text) return;
 
     const nickname = message.member?.nickname || message.author?.globalName || message.author?.username || 'Discord';
     const role = isAdminUser(message.author.id) ? 'admin' : 'user';
@@ -50,7 +54,7 @@ function createChatBridgeHandlers(deps) {
     const userAvatarUrl = message.author.displayAvatarURL?.({ extension: 'png', size: 64 }) || null;
 
     try {
-      sendExternalMessage({ text: content, nickname, role, roverId: null, discordGuildId: message.guild.id, discordGuildName: message.guild.name, discordGuildIconUrl: guildIconUrl, discordChannelId: message.channelId, discordUserId: message.author?.id || null, discordUserName: message.author?.globalName || message.author?.username || null, discordUserAvatarUrl: userAvatarUrl });
+      sendExternalMessage({ text, nickname, role, roverId: null, discordGuildId: message.guild.id, discordGuildName: message.guild.name, discordGuildIconUrl: guildIconUrl, discordChannelId: message.channelId, discordUserId: message.author?.id || null, discordUserName: message.author?.globalName || message.author?.username || null, discordUserAvatarUrl: userAvatarUrl });
     } catch (err) {
       logger.warn('Failed to bridge inbound Discord chat', err.message);
     }
