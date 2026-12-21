@@ -19,6 +19,9 @@ function withinRateLimit(socketId) {
 }
 
 function pushHistory(message) {
+  // Hidden bot messages are only delivered live; storing them would push
+  // visible messages out of the bounded history sent on chat:init.
+  if (message?.hidden === true) return;
   history.push(message);
   if (history.length > MAX_HISTORY) {
     history.shift();

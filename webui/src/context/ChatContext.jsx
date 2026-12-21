@@ -13,6 +13,7 @@ import { trackAnalyticsEvent } from '../analytics/index.js';
 const CHAT_TIMELINE_DEFAULT = {
   messages: [],
   typing: [],
+  showHidden: false,
 };
 
 const CHAT_ACTIONS_DEFAULT = {
@@ -23,6 +24,7 @@ const CHAT_ACTIONS_DEFAULT = {
   onInputFocus: () => {},
   onInputBlur: () => {},
   setTypingActive: () => {},
+  setShowHidden: () => {},
 };
 
 const CHAT_FOCUS_DEFAULT = {
@@ -72,6 +74,11 @@ export function ChatProvider({ children }) {
   const [messages, setMessages] = useState([]);
   const [typing, setTyping] = useState([]);
   const [isChatFocused, setIsChatFocused] = useState(false);
+  // Hidden (bot-to-bot) messages are dropped on receipt unless the user opts in,
+  // so they never take up slots in the bounded message buffer.
+  const [showHidden, setShowHidden] = useState(false);
+  const showHiddenRef = useRef(false);
+  showHiddenRef.current = showHidden;
   const panelInputRef = useRef(null);
   const hudInputRef = useRef(null);
   const overlayInputRef = useRef(null);
@@ -116,8 +123,11 @@ export function ChatProvider({ children }) {
 
   useEffect(() => {
     function handleMessage(payload = {}) {
+      if (payload?.hidden === true) {
+        if (showHiddenRef.current) setMessages((prev) => [...prev.slice(-99), payload]);
+        return;
+      }
       setMessages((prev) => [...prev.slice(-99), payload]);
-      if (payload?.hidden === true) return;
       if (payload?.socketId && session?.socketId && payload.socketId === session.socketId) {
         return;
       }
@@ -194,6 +204,7 @@ export function ChatProvider({ children }) {
   useEffect(() => {
     function handleInit(payload = []) {
       if (!Array.isArray(payload)) return;
+      if (!showHiddenRef.current) payload = payload.filter((entry) => entry?.hidden !== true);
       setMessages((prev) => {
         if (prev.length === 0) {
           return payload.slice(-100);
@@ -307,8 +318,9 @@ export function ChatProvider({ children }) {
     () => ({
       messages,
       typing,
+      showHidden,
     }),
-    [messages, typing],
+    [messages, typing, showHidden],
   );
 
   const actionsValue = useMemo(
@@ -320,6 +332,7 @@ export function ChatProvider({ children }) {
       onInputFocus,
       onInputBlur,
       setTypingActive,
+      setShowHidden,
     }),
     [blurChat, focusChat, onInputBlur, onInputFocus, registerInputRef, sendMessage, setTypingActive],
   );

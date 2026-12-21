@@ -39,8 +39,8 @@ function useChatComposerSessionState(allowSpectatorInput) {
 // unpinning on rounding noise from sub-pixel/scaled layouts.
 const STICK_TO_BOTTOM_PX = 4;
 
-function ChatMessageList({ fillHeight = false, showHidden = false }) {
-  const { messages, typing } = useChatTimeline();
+function ChatMessageList({ fillHeight = false }) {
+  const { messages, typing, showHidden } = useChatTimeline();
   const listRef = useRef(null);
   // Whether the user is currently at/near the bottom. Scroll-position work only
   // re-pins when stuck; a user who scrolled up reading history stays put.
@@ -281,6 +281,22 @@ function ChatComposer({
 const MemoizedChatMessageList = memo(ChatMessageList);
 const MemoizedChatComposer = memo(ChatComposer);
 
+// Kept as its own component so only the button, not the whole panel,
+// subscribes to the high-churn timeline context.
+function ShowHiddenToggle() {
+  const { showHidden } = useChatTimeline();
+  const { setShowHidden } = useChatActions();
+  return (
+    <button
+      type="button"
+      className="button-dark text-xs"
+      onClick={() => setShowHidden((shown) => !shown)}
+    >
+      {showHidden ? 'Hide hidden' : 'Show hidden'}
+    </button>
+  );
+}
+
 export default function ChatPanel({
   hideInput = false,
   hideSpectatorNotice = false,
@@ -292,7 +308,6 @@ export default function ChatPanel({
   defaultHeight = null,
   resizable = false,
 }) {
-  const [showHidden, setShowHidden] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { canChat, ttsSupported } = useChatComposerSessionState(allowSpectatorInput);
   const speech = useChatSpeechSettings();
@@ -303,15 +318,7 @@ export default function ChatPanel({
   return (
     <CardFrame
       title={effectiveTitle}
-      actions={
-        <button
-          type="button"
-          className="button-dark text-xs"
-          onClick={() => setShowHidden((shown) => !shown)}
-        >
-          {showHidden ? 'Hide hidden' : 'Show hidden'}
-        </button>
-      }
+      actions={<ShowHiddenToggle />}
       hideHeader={minimal || !effectiveTitle}
       fillHeight={fillHeight}
       bodyClassName="relative text-base"
@@ -323,7 +330,7 @@ export default function ChatPanel({
       <div
         className={`space-y-0.5 ${fillHeight ? 'flex min-h-0 flex-1 flex-col' : ''}`}
       >
-        <MemoizedChatMessageList fillHeight={fillHeight} showHidden={showHidden} />
+        <MemoizedChatMessageList fillHeight={fillHeight} />
         {!effectiveHideInput && (
           <MemoizedChatComposer
             canChat={canChat}
