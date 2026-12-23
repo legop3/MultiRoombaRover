@@ -190,7 +190,7 @@ func (s *CameraServo) rateLimitAngleLocked(target float64) float64 {
 	if elapsed > maxElapsed {
 		elapsed = maxElapsed
 	}
-	maxDelta := maxServoDegPerSec * elapsed
+	maxDelta := s.cfg.MaxDegreesPerSecond * elapsed
 	delta := target - s.currentAngle
 	if math.Abs(delta) <= maxDelta {
 		s.lastMove = now

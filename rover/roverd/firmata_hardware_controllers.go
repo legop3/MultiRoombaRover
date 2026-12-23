@@ -41,6 +41,12 @@ func newFirmataCameraServo(peripheral *managedPeripheral, declaration Peripheral
 		AllowRawPulse: declaration.AllowRawPulse,
 		Invert:        declaration.Inverted,
 	}
+	// Older or minimal sketches may omit the speed, so fall back to the shared default.
+	if declaration.MaxDegreesPerSecond > 0 {
+		cfg.MaxDegreesPerSecond = declaration.MaxDegreesPerSecond
+	} else {
+		cfg.MaxDegreesPerSecond = defaultServoDegPerSec
+	}
 	servo := &FirmataCameraServo{
 		cfg:          cfg,
 		client:       peripheral.client,
@@ -165,7 +171,7 @@ func (servo *FirmataCameraServo) rateLimitAngleLocked(target float64) float64 {
 	if elapsed > servoStepInterval.Seconds() {
 		elapsed = servoStepInterval.Seconds()
 	}
-	maximumDelta := maxServoDegPerSec * elapsed
+	maximumDelta := servo.cfg.MaxDegreesPerSecond * elapsed
 	delta := target - servo.currentAngle
 	if math.Abs(delta) <= maximumDelta {
 		servo.lastMove = now

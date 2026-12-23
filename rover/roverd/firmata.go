@@ -201,6 +201,7 @@ type PeripheralCameraServo struct {
 	MaximumAngleDegrees      float64 `json:"maximumAngleDegrees"`
 	HomeAngleDegrees         float64 `json:"homeAngleDegrees"`
 	NudgeDegrees             float64 `json:"nudgeDegrees"`
+	MaxDegreesPerSecond      float64 `json:"maxDegreesPerSecond"`
 	MinimumPulseMicroseconds int     `json:"minimumPulseMicroseconds"`
 	MaximumPulseMicroseconds int     `json:"maximumPulseMicroseconds"`
 	AllowRawPulse            bool    `json:"allowRawPulse"`

@@ -332,6 +332,7 @@ void RoverPeripheralFirmata::buildAndSendDescription() {
       servo["maximumAngleDegrees"] = cameraServo_.maximumAngleDegrees;
       servo["homeAngleDegrees"] = cameraServo_.homeAngleDegrees;
       servo["nudgeDegrees"] = cameraServo_.nudgeDegrees;
+      servo["maxDegreesPerSecond"] = cameraServo_.maxDegreesPerSecond;
       servo["minimumPulseMicroseconds"] = cameraServo_.minimumPulseMicroseconds;
       servo["maximumPulseMicroseconds"] = cameraServo_.maximumPulseMicroseconds;
       servo["allowRawPulse"] = cameraServo_.allowRawPulse;

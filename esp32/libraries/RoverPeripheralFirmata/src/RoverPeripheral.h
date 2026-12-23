@@ -23,6 +23,8 @@ struct RoverCameraServoConfig {
   float maximumAngleDegrees = 30;
   float homeAngleDegrees = 0;
   float nudgeDegrees = 2;
+  /** Maximum tilt speed in logical degrees per second, enforced by roverd. */
+  float maxDegreesPerSecond = 60;
   uint16_t minimumPulseMicroseconds = 900;
   uint16_t maximumPulseMicroseconds = 2100;
   bool allowRawPulse = false;

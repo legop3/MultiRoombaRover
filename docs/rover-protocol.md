@@ -54,7 +54,7 @@ The following tables describe the nested objects carried by official roverd. Con
 | Object | Fields |
 | --- | --- |
 | `battery` | Integer `full`, `warn`, `urgent`, in mAh. Calibration only. |
-| `cameraServo` | Boolean `enabled`, `allowRawPulse`, `invert`; numeric `minAngle`, `maxAngle`, `homeAngle`, `nudgeDegrees` in degrees; integer `minPulseUs`, `maxPulseUs` in microseconds; integer hardware parameters `pin`, `freqHz`, `cycleLen`. The browser uses enabled/angle limits; hardware timing is executed locally. |
+| `cameraServo` | Boolean `enabled`, `allowRawPulse`, `invert`; numeric `minAngle`, `maxAngle`, `homeAngle`, `nudgeDegrees` in degrees; numeric `maxDegreesPerSecond` tilt speed (default 60); integer `minPulseUs`, `maxPulseUs` in microseconds; integer hardware parameters `pin`, `freqHz`, `cycleLen`. The browser uses enabled/angle limits; hardware timing is executed locally. |
 | `headlight`, `laser` | Boolean `enabled`, `initialOn`, `activeLow`; integer `gpioPin`; string `gpioChip`. Current state comes from roverState, not initialOn. |
 | `audio` | Strings `inputDevice`, `outputDevice`, `mixerCard`; integer `outputSampleRate` (8000–192000 Hz), `outputChannels` (1–8). Linux device names are local configuration, not sensor values. Speech synthesis is server-side. |
 | `speaker` | Integer `volume` (0–100) and boolean `sync1`, `sync2`. Save all three values on the rover and report them in every hello and in `roverState.speaker`. |
@@ -411,7 +411,7 @@ Optional `roverControls` supplies named roles instead of creating generic access
 
 | Role | Complete fields |
 | --- | --- |
-| `cameraServo` | Integer `pin` 0…127; numeric `minimumAngleDegrees`, `maximumAngleDegrees`, `homeAngleDegrees`, `nudgeDegrees`; integer `minimumPulseMicroseconds`, `maximumPulseMicroseconds`; boolean `allowRawPulse`, `inverted`. |
+| `cameraServo` | Integer `pin` 0…127; numeric `minimumAngleDegrees`, `maximumAngleDegrees`, `homeAngleDegrees`, `nudgeDegrees`, optional `maxDegreesPerSecond` (default 60); integer `minimumPulseMicroseconds`, `maximumPulseMicroseconds`; boolean `allowRawPulse`, `inverted`. |
 | `headlight`, `laser` | Integer `pin` 0…127; boolean `activeLow`, `initiallyOn`. |
 
 Camera minimum must be less than maximum; home must lie inside the angle interval; nudge must be positive; pulse minimum must be positive and less than maximum. Boolean properties default false when omitted. Example role object to add to a local declaration:

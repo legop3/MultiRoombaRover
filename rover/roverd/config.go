@@ -100,18 +100,20 @@ type AudioPlaybackConfig struct {
 }
 
 type CameraServoConfig struct {
-	Enabled       bool    `json:"enabled"`
-	Pin           int     `json:"pin"`
-	FreqHz        int     `json:"freqHz"`
-	CycleLen      int     `json:"cycleLen"`
-	MinPulseUs    int     `json:"minPulseUs"`
-	MaxPulseUs    int     `json:"maxPulseUs"`
-	MinAngle      float64 `json:"minAngle"`
-	MaxAngle      float64 `json:"maxAngle"`
-	HomeAngle     float64 `json:"homeAngle"`
-	NudgeDegrees  float64 `json:"nudgeDegrees"`
-	AllowRawPulse bool    `json:"allowRawPulse"`
-	Invert        bool    `json:"invert"`
+	Enabled      bool    `json:"enabled"`
+	Pin          int     `json:"pin"`
+	FreqHz       int     `json:"freqHz"`
+	CycleLen     int     `json:"cycleLen"`
+	MinPulseUs   int     `json:"minPulseUs"`
+	MaxPulseUs   int     `json:"maxPulseUs"`
+	MinAngle     float64 `json:"minAngle"`
+	MaxAngle     float64 `json:"maxAngle"`
+	HomeAngle    float64 `json:"homeAngle"`
+	NudgeDegrees float64 `json:"nudgeDegrees"`
+	// MaxDegreesPerSecond limits tilt speed in logical degrees; 0 uses the default.
+	MaxDegreesPerSecond float64 `json:"maxDegreesPerSecond"`
+	AllowRawPulse       bool    `json:"allowRawPulse"`
+	Invert              bool    `json:"invert"`
 }
 
 type GPIOToggleConfig struct {
@@ -394,6 +396,9 @@ func validateServoConfig(cfg *CameraServoConfig) error {
 	cfg.HomeAngle = clampFloat(cfg.HomeAngle, cfg.MinAngle, cfg.MaxAngle)
 	if cfg.NudgeDegrees <= 0 {
 		cfg.NudgeDegrees = 2
+	}
+	if cfg.MaxDegreesPerSecond <= 0 {
+		cfg.MaxDegreesPerSecond = defaultServoDegPerSec
 	}
 	return nil
 }

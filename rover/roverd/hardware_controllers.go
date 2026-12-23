@@ -8,11 +8,12 @@ import (
 
 // Both physical servo backends consume these exact motion constants. Keeping
 // them in shared code prevents Pi PWM and ESP32 Firmata movement from drifting
-// apart as either implementation evolves.
+// apart as either implementation evolves. The tilt speed itself comes from
+// CameraServoConfig.MaxDegreesPerSecond; this is only its fallback.
 const (
-	maxServoDegPerSec = 60.0
-	servoStepInterval = 20 * time.Millisecond
-	servoAngleEpsilon = 0.01
+	defaultServoDegPerSec = 60.0
+	servoStepInterval     = 20 * time.Millisecond
+	servoAngleEpsilon     = 0.01
 )
 
 // CameraServoController is the hardware-neutral camera-tilt contract used by

@@ -65,6 +65,7 @@ cameraServo.minimumAngleDegrees = -15;
 cameraServo.maximumAngleDegrees = 30;
 cameraServo.homeAngleDegrees = 0;
 cameraServo.nudgeDegrees = 2;
+cameraServo.maxDegreesPerSecond = 60;
 cameraServo.minimumPulseMicroseconds = 900;
 cameraServo.maximumPulseMicroseconds = 2100;
 cameraServo.allowRawPulse = false;
