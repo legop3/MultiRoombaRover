@@ -30,7 +30,9 @@ function createHandlers({ sendSystemMessage }) {
     // users can send long messages without hitting an arbitrary local cap.
     // Transport-specific integrations may still constrain their own payloads
     // where an external API or rover-side feature has a real hard limit.
-    if (hasProfanity(clean)) return cb({ error: 'Message blocked' });
+    // Hidden messages are collapsed by default and never bridged to Discord, so
+    // they are intentionally exempt from the profanity filter.
+    if (!hidden && hasProfanity(clean)) return cb({ error: 'Message blocked' });
 
     const roverId = resolveRoverId(socket?.id);
     const ttsOptions = normalizeTtsOptions(tts);
@@ -107,7 +109,8 @@ function createHandlers({ sendSystemMessage }) {
     // have hard platform limits, such as Discord replies or rover TTS, continue
     // to enforce their own transport-specific safeguards.
     if (!clean) throw new Error('Message invalid');
-    if (hasProfanity(clean)) throw new Error('Message blocked');
+    // Hidden messages are exempt from the profanity filter (see handleIncoming).
+    if (!hidden && hasProfanity(clean)) throw new Error('Message blocked');
     if (isKeymash(clean)) throw new Error('Message looks like spam');
     if (isPrivateClosedRoverId(roverId)) throw new Error('Private rover chat is closed');
 
