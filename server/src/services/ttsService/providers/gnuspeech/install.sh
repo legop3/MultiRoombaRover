@@ -10,6 +10,7 @@ dnf install -y --setopt=install_weak_deps=False gcc-c++ cmake make git
 git -C "$work_dir" init -q
 git -C "$work_dir" fetch -q --depth 1 https://github.com/mym-br/gnuspeech_sa.git "$revision"
 git -C "$work_dir" checkout -q --detach FETCH_HEAD
+sed -i 's/ -march=native//' "$work_dir/CMakeLists.txt"
 # The program links the engine's shared library; load it from beside the binary.
 cmake -S "$work_dir" -B "$work_dir/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_BUILD_RPATH='$ORIGIN'
 cmake --build "$work_dir/build" --parallel 4 --target gnuspeech_sa
