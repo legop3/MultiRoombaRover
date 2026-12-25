@@ -1,0 +1,44 @@
+#!/bin/sh
+# Engine paths the pack's own launchers export. The dynamic loader reads
+# LD_LIBRARY_PATH at startup, so it must be set before Python starts.
+dir=/usr/local/lib/roverd/tts/retropack
+export PYTHONPATH="$dir/app/src:$dir/vendor"
+export LD_LIBRARY_PATH="$dir/vendor/unicorn/lib"
+export UC_IGNORE_REG_BREAK=1
+export RETRO_TTS_AUDIO_LIB="$dir/lib/libretro_audio.so"
+export RETRO_TTS_SMOOTHTALKER_IMAGE="$dir/assets/smoothtalker/engine.bin"
+export RETRO_TTS_MONOLOGUE_BIN="$dir/assets/monologue"
+export RETRO_TTS_PROSE_CLI="$dir/bin/prose_cli"
+export RETRO_TTS_PROSE_HOST="$dir/bin/ProseHost"
+export RETRO_TTS_PROSE_ROMS="$dir/assets/prose2000"
+export RETRO_TTS_DTALK_CLI="$dir/bin/dtalk_cli"
+export RETRO_TTS_DTALK_ROM="$dir/assets/doubletalkpc/doubletalkpc.bin"
+export RETRO_TTS_BESTSPEECH_CLI="$dir/bin/bst_cli"
+export RETRO_TTS_SOFTVOICE_SHIM="$dir/lib/libsv_shim.so"
+export RETRO_TTS_SOFTVOICE_BASE_DLL="$dir/assets/softvoice/tibase32.dll"
+export RETRO_TTS_SOFTVOICE_LANGUAGE_DLL="$dir/assets/softvoice/tieng32.dll"
+export RETRO_TTS_SOFTVOICE_SPANISH_DLL="$dir/assets/softvoice/TISPAN32.DLL"
+export RETRO_TTS_ECHOTALK_LIB="$dir/lib/libechotalk.x86_64.so"
+export RETRO_TTS_ECHOTALK_DATA="$dir/assets/echotalk"
+export RETRO_TTS_TRUEVOICE_CLI="$dir/bin/tv_cli"
+export RETRO_TTS_SAPI4_CLI="$dir/bin/sapi4_speak"
+export RETRO_TTS_SAPI4_DATA="$dir/assets/sapi4"
+export RETRO_TTS_MSSAM_CLI="$dir/bin/sam_say"
+export RETRO_TTS_MSSAM_DATA="$dir/assets/mssam"
+export RETRO_TTS_ONECORE_CLI="$dir/bin/zira_say"
+export RETRO_TTS_ONECORE_DATA="$dir/assets/onecore"
+export RETRO_TTS_LHTTS_SHIM="$dir/lib/liblhtts_shim.x86_64.so"
+export RETRO_TTS_LHTTS_DATA="$dir/assets/lhtts"
+export RETRO_TTS_OUTSPOKEN_HOST="$dir/lib/libosp_host.x86_64.so"
+export RETRO_TTS_OUTSPOKEN_ROMS="$dir/assets/outspoken/outspoken-roms"
+export RETRO_TTS_TIGER_HOST="$dir/bin/panthera_host"
+export RETRO_TTS_TIGER_BACKEND=native
+export RETRO_TTS_TIGER_TREE="$dir/assets/tigerspeech/tigerspeech-data"
+export RETRO_TTS_LEOPARD_HOST="$dir/bin/panthera_host"
+export RETRO_TTS_LEOPARD_BACKEND=native
+export RETRO_TTS_LEOPARD_TREE="$dir/assets/leopardspeech/leopardspeech-data"
+export RETRO_TTS_LION_HOST="$dir/bin/panthera_host"
+export RETRO_TTS_LION_BACKEND=native
+export RETRO_TTS_LION_TREE="$dir/assets/lionspeech/lionspeech-data"
+# Some engines resolve helpers relative to the working directory.
+cd "$dir" && exec python3 "$dir/worker.py" "$@"

@@ -1,0 +1,14 @@
+#!/bin/bash
+# Usage: stream <speed> <f0 Hz> <monotone yes|no>  (text on stdin)
+# rsynth writes raw 11025 Hz mono PCM16; prefix a streaming WAV header with an
+# unspecified data length so the shared decoder reads samples to EOF.
+printf 'RIFF\377\377\377\377WAVEfmt \020\000\000\000\001\000\001\000\021\053\000\000\042\126\000\000\002\000\020\000data\377\377\377\377'
+# Either -M or +M enables rsynth's monotone mode; omit it otherwise.
+monotone=
+[ "$3" = yes ] && monotone=-M
+# -a disables ALSA playback. rsynth narrates spelled-out words on stderr,
+# which the service would log as warnings; failures surface through the exit status.
+# rsynth opens its output by path, and /dev/stdout cannot be opened when the
+# server connects stdout through a socket, so write through a pipe to cat.
+set -o pipefail
+/usr/local/lib/roverd/tts/rsynth/say -a -S "$1" -F "$2" $monotone -l /dev/stdout 2>/dev/null | cat

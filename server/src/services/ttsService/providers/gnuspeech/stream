@@ -1,0 +1,22 @@
+#!/bin/sh
+# Usage: stream <voice> <tempo> <pitch offset> <text>
+# Voice, tempo, and pitch are fields of the engine's control-model file, so
+# each request gets a private config directory that links the shared data.
+set -eu
+dir=/usr/local/lib/roverd/tts/gnuspeech
+job="$(mktemp -d)"
+trap 'rm -rf "$job"' EXIT
+trap 'exit 1' HUP INT TERM
+for file in "$dir/data/"*; do ln -s "$file" "$job/"; done
+rm "$job/trm_control_model.txt"
+sed -e "s/^voice_name = .*/voice_name = $1/" -e "s/^tempo = .*/tempo = $2/" \
+  -e "s/^pitch_offset = .*/pitch_offset = $3/" "$dir/data/trm_control_model.txt" > "$job/trm_control_model.txt"
+# Text goes through a file so input beginning with "-" is not parsed as an option.
+printf '%s' "$4" > "$job/text.txt"
+# The engine prints dictionary warnings on every run; show them only on failure.
+if ! "$dir/gnuspeech_sa" -c "$job" -i "$job/text.txt" -p "$job/param.txt" -o "$job/speech.wav" \
+  > "$job/log" 2>&1; then
+  cat "$job/log" >&2
+  exit 1
+fi
+cat "$job/speech.wav"

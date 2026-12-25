@@ -293,7 +293,7 @@ Examples:
 {"type":"cancelDocking","id":"a3"}
 {"type":"servo","id":"s1","servo":{"angle":15}}
 {"type":"headlight","id":"l1","headlight":{"action":"on"}}
-{"type":"tts","id":"t1","tts":{"text":"Hello","engine":"opentv","options":{"voice":"Peter (en)"},"speak":true,"serverGenerated":true}}
+{"type":"tts","id":"t1","tts":{"text":"Hello","engine":"truevoice","options":{"voice":"Peter"},"speak":true,"serverGenerated":true}}
 {"type":"speaker","id":"v1","speaker":{"volume":50,"sync1":true}}
 {"type":"motors","id":"m1","motorPwm":{"main":0,"side":50,"vacuum":0}}
 {"type":"song","id":"n1","song":{"slot":0,"notes":[{"note":72,"duration":16}]}}

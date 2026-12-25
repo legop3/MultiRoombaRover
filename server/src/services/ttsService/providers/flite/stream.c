@@ -9,6 +9,23 @@ cst_voice *register_cmu_us_kal16(const char *dir);
 cst_voice *register_cmu_us_awb(const char *dir);
 cst_voice *register_cmu_us_rms(const char *dir);
 cst_voice *register_cmu_us_slt(const char *dir);
+void usenglish_init(cst_voice *v);
+cst_lexicon *cmulex_init(void);
+void cmu_indic_lang_init(cst_voice *v);
+cst_lexicon *cmu_indic_lex_init(void);
+
+#define VOICE_DIR "/usr/local/lib/roverd/tts/flite/voices/"
+
+// Downloaded .flitevox voices are loaded by catalog name. Names are limited
+// to the characters the catalog uses so the argument cannot escape VOICE_DIR.
+static cst_voice *load_voice_file(const char *name)
+{
+    char path[256];
+    if (!*name || strspn(name, "abcdefghijklmnopqrstuvwxyz_") != strlen(name) ||
+        snprintf(path, sizeof(path), VOICE_DIR "%s.flitevox", name) >= (int)sizeof(path))
+        return NULL;
+    return flite_voice_load(path);
+}
 
 struct output {
     int started;
@@ -51,6 +68,10 @@ int main(int argc, char **argv)
     if (argc != 3 && argc != 6)
         return 1;
     flite_init();
+    // Voice files name the language modules they need at load time.
+    flite_add_lang("eng", usenglish_init, cmulex_init);
+    flite_add_lang("usenglish", usenglish_init, cmulex_init);
+    flite_add_lang("cmu_indic_lang", cmu_indic_lang_init, cmu_indic_lex_init);
     cst_voice *voice = NULL;
     if (!strcmp(argv[1], "kal"))
         voice = register_cmu_us_kal(NULL);
@@ -62,6 +83,8 @@ int main(int argc, char **argv)
         voice = register_cmu_us_rms(NULL);
     else if (!strcmp(argv[1], "slt"))
         voice = register_cmu_us_slt(NULL);
+    else
+        voice = load_voice_file(argv[1]);
     if (!voice) {
         fprintf(stderr, "Unknown Flite voice: %s\n", argv[1]);
         return 1;

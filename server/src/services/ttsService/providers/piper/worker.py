@@ -1,4 +1,5 @@
 import base64
+from collections import OrderedDict
 import json
 from pathlib import Path
 import sys
@@ -17,7 +18,10 @@ def send(kind, **fields):
 
 
 def synthesize(voice, request):
+    # Multi-speaker models name their speakers; unknown names use the default.
+    speaker = voice.config.speaker_id_map.get(request.get("speaker") or "")
     config = SynthesisConfig(
+        speaker_id=speaker,
         length_scale=request.get("duration"),
         noise_scale=request.get("noise"),
         noise_w_scale=request.get("timingNoise"),
@@ -49,10 +53,25 @@ def load_voice(path):
     )
 
 
-voices = {label: load_voice(path) for label, path in VOICES.items()}
+# Each resident model holds roughly 100 MB. Load the default voice up front
+# and the others on first use, keeping only the most recently used ones.
+CACHED_VOICES = 2
+voices = OrderedDict()
+
+
+def voice(label):
+    if label not in voices:
+        voices[label] = load_voice(VOICES[label])
+        while len(voices) > CACHED_VOICES:
+            voices.popitem(last=False)
+    voices.move_to_end(label)
+    return voices[label]
+
+
+voice(next(iter(VOICES)))
 for line in sys.stdin:
     try:
         request = json.loads(line)
-        synthesize(voices[request["voice"]], request)
+        synthesize(voice(request["voice"]), request)
     except Exception as error:
         send("error", error=str(error))

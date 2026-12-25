@@ -1,0 +1,21 @@
+{
+  "Czech": "vits-coqui-cs-cv",
+  "Danish": "vits-coqui-da-cv",
+  "Dutch": "vits-coqui-nl-css10",
+  "Estonian": "vits-coqui-et-cv",
+  "Finnish": "vits-coqui-fi-css10",
+  "French": "vits-coqui-fr-css10",
+  "German": "vits-coqui-de-css10",
+  "Irish": "vits-coqui-ga-cv",
+  "Croatian": "vits-coqui-hr-cv",
+  "Latvian": "vits-coqui-lv-cv",
+  "Lithuanian": "vits-coqui-lt-cv",
+  "Maltese": "vits-coqui-mt-cv",
+  "Polish": "vits-coqui-pl-mai_female",
+  "Portuguese": "vits-coqui-pt-cv",
+  "Romanian": "vits-coqui-ro-cv",
+  "Slovak": "vits-coqui-sk-cv",
+  "Slovenian": "vits-coqui-sl-cv",
+  "Spanish": "vits-coqui-es-css10",
+  "Swedish": "vits-coqui-sv-cv"
+}

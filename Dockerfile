@@ -7,8 +7,21 @@
 # image. Compose still isolates their processes, mounts, and privileges.
 
 ARG FEDORA_VERSION=43
+# Fedora republishes its version tags regularly, and a fresh CI builder always
+# resolves the newest one. Pinning the digest keeps an upstream refresh from
+# silently rebuilding the whole runtime stage, including every TTS install.
+# Update it deliberately with `docker buildx imagetools inspect fedora:43`.
+ARG FEDORA_DIGEST=sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5
 
-FROM fedora:${FEDORA_VERSION} AS architecture-check
+# TTS installers only read their own scripts and data lists. Leaving provider
+# modules and docs out of this stage means gain tweaks, option changes, and
+# README edits do not change the bind mount's checksum, so the large TTS layer
+# is reused instead of rerunning every installer.
+FROM scratch AS tts-installers
+COPY --exclude=README.md --exclude=*/index.js --exclude=*/README.md --exclude=**/__pycache__ \
+    server/src/services/ttsService/providers /
+
+FROM fedora:${FEDORA_VERSION}@${FEDORA_DIGEST} AS architecture-check
 ARG FEDORA_VERSION
 ARG TARGETARCH
 # The central server is currently deployed and verified only on amd64. Failing
@@ -95,7 +108,7 @@ RUN curl --fail --location --retry 3 \
     && test -n "${neolink_binary}" \
     && install -D -m 0755 "${neolink_binary}" /output/usr/local/bin/neolink
 
-FROM fedora:${FEDORA_VERSION} AS runtime
+FROM fedora:${FEDORA_VERSION}@${FEDORA_DIGEST} AS runtime
 ARG FEDORA_VERSION
 ARG TARGETARCH
 RUN test "${TARGETARCH}" = "amd64" || (echo "MultiRover server images support only linux/amd64." >&2; exit 1)
@@ -134,7 +147,7 @@ RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-runtime,target=/var/cache/libdnf
     && install -d -o multirover -g multirover -m 0755 /data /opt/multirover/server
 
 WORKDIR /opt/multirover/server
-RUN --mount=type=bind,source=server/src/services/ttsService/providers,target=/tmp/tts-providers \
+RUN --mount=type=bind,from=tts-installers,target=/tmp/tts-providers \
     --mount=type=cache,id=dnf-${FEDORA_VERSION}-tts,target=/var/cache/libdnf5,sharing=locked \
     bash -ec 'for installer in /tmp/tts-providers/*/install.sh; do bash "$installer"; done'
 COPY --from=server-dependencies /build/server/node_modules ./node_modules

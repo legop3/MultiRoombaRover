@@ -1,0 +1,9 @@
+#!/bin/sh
+# Usage: stream <voice> <duration> <pitch>  (text on stdin)
+# nanotts writes raw 16 kHz mono PCM16; prefix a streaming WAV header with an
+# unspecified data length so the shared decoder reads samples to EOF.
+dir=/usr/local/lib/roverd/tts/pico
+printf 'RIFF\377\377\377\377WAVEfmt \020\000\000\000\001\000\001\000\200\076\000\000\000\175\000\000\002\000\020\000data\377\377\377\377'
+# nanotts reports routine progress on stderr, which the service would log as
+# warnings for every utterance. Failures still surface through the exit status.
+exec "$dir/nanotts" -l "$dir/lang" -v "$1" --speed "$2" --pitch "$3" -c 2>/dev/null

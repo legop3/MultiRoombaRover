@@ -11,8 +11,15 @@ git -C "$work_dir" init -q
 git -C "$work_dir" fetch -q --depth 1 https://github.com/RHVoice/RHVoice.git "$revision"
 git -C "$work_dir" checkout -q --detach FETCH_HEAD
 # CMake modules and the selected voice packs are pinned by the checkout.
-languages=(English Russian Ukrainian)
-voices=(alan aleksandr volodymyr)
+# Every language and voice pack at this revision.
+languages=(Albanian Belarusian Brazilian-Portuguese Croatian Czech English Esperanto Georgian Kyrgyz
+  Luxembourgish Macedonian Polish Romanian Russian Serbian Slovak Spanish Tatar Ukrainian Uzbek)
+voices=(Leticia-F123 Mateo alan aleksandr aleksandr-hq alena-blr alicja anatol anna arina artemiy
+  azamat bdl cezary clb dasha-blr dasha-eng dasha-rus dilnavoz dragana elena evgeniy-eng evgeniy-rus
+  hana irina islom jasietka karmela kiko ksp lyubov lyudmila-blr lyudmila-rus magda marianna marija
+  mia michal michal-blr michal-rus mikhail mil natalia natan natia nazgul ondro paul pavel radek
+  ryhor-blr ryhor-rus seva sevinch slt spomenka suze talgat tatiana timofey umka victoria vitaliy
+  vitaliy-ng volodymyr vsevolod yuriy zdenek)
 git -C "$work_dir" submodule update --init --recursive --depth 1 --jobs 8 -- \
   cmake/thirdParty/CCache cmake/thirdParty/sanitizers "${languages[@]/#/data/languages/}" "${voices[@]/#/data/voices/}"
 cmake -S "$work_dir" -B "$work_dir/build" -G Ninja \

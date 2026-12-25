@@ -7,14 +7,17 @@ const providerDefinitions = [
   require('./providers/chromegtts'),
   require('./providers/espeak'),
   require('./providers/flite'),
-  require('./providers/opentv'),
-  require('./providers/opensapi4'),
   require('./providers/dectalk'),
   require('./providers/piper'),
   require('./providers/rhvoice'),
   require('./providers/pockettts'),
-  require('./providers/sam'),
-  require('./providers/outspoken'),
+  require('./providers/pico'),
+  require('./providers/gnuspeech'),
+  require('./providers/rsynth'),
+  require('./providers/mbrola'),
+  require('./providers/coqui'),
+  // One shared install exports a provider per retro engine.
+  ...require('./providers/retropack'),
 ];
 const providers = new Map(providerDefinitions.map((provider) => [provider.id, provider]));
 

@@ -9,7 +9,9 @@ installation steps, and option definitions.
 Create `server/src/services/ttsService/providers/<id>/index.js` and list that
 module in `providerDefinitions` in the [TTS service](../index.js).
 Export a stable `id`, a human-readable `label`, an `aliases` array containing the
-ID, and an `options` array. The browser renders these fields from the catalog.
+ID, and an `options` array. A module that installs several engines at once can
+export an array of providers instead; spread it into `providerDefinitions`, as
+the [retro pack](./retropack) does. The browser renders these fields from the catalog.
 
 - A choice field uses `{ id, label, type: 'select', values, default }`, where
   `values` contains strings.
