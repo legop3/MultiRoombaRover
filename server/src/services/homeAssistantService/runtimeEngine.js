@@ -15,6 +15,9 @@ const {
 } = require('./state');
 const { normalizeConfigEntry, normalizeTriggerEntry, buildState } = require('./entityHelpers');
 
+const DISCO_INTERVAL_MS = 1000;
+const DISCO_DURATION_MS = 5 * 60 * 1000;
+
 function arrayValuesEqual(left, right) {
   if (left === right) return true;
   if (!Array.isArray(left) || !Array.isArray(right)) return false;
@@ -79,6 +82,8 @@ function normalizeRgbColor(color) {
 
 function createRuntimeEngine(deps) {
   const { logger, enabled, haConfig, callHomeAssistantService } = deps;
+  // Active disco run, or null: { timer, endsAt, offAtEnd, pending }.
+  let disco = null;
 
   async function turnOnLightAtFullBrightness(entityId, serviceData = {}) {
     /*
@@ -177,6 +182,7 @@ function createRuntimeEngine(deps) {
 
   async function setAllControllableEntitiesState(desiredState, options = {}) {
     const source = String(options?.source || 'unknown');
+    if (disco) disco.offAtEnd = desiredState !== 'on';
     const ids = getControllableEntityIds();
     if (!ids.length) {
       logger.warn('Home Assistant bulk state update skipped; no controllable entities configured', {
@@ -288,6 +294,68 @@ function createRuntimeEngine(deps) {
       succeeded,
       failures,
     };
+  }
+
+  function getColorLightIds() {
+    return getControllableEntityIds().filter((id) => entityState.get(id)?.supportsColor);
+  }
+
+  function stopDisco() {
+    if (!disco) return;
+    clearInterval(disco.timer);
+    disco = null;
+    logger.info('Disco stopped');
+  }
+
+  function runDiscoStep(run) {
+    if (Date.now() >= run.endsAt) {
+      stopDisco();
+      if (run.offAtEnd) {
+        getColorLightIds().forEach((id) => {
+          setEntityState(id, 'off', { source: 'disco:end' }).catch((err) => {
+            logger.warn('Failed to turn off light after disco', { entityId: id, error: err.message });
+          });
+        });
+      }
+      return;
+    }
+    if (!runtime.connection) return;
+
+    getColorLightIds().forEach((id) => {
+      if (run.pending.has(id)) return;
+      run.pending.add(id);
+      turnOnLightAtFullBrightness(id, { rgb_color: createBrightRandomRgbColor() })
+        .catch((err) => {
+          logger.warn('Disco color change failed', { entityId: id, error: err.message });
+        })
+        .finally(() => run.pending.delete(id));
+    });
+  }
+
+  async function startDisco(options = {}) {
+    if (!enabled) throw new Error('Home Assistant not configured');
+    if (!runtime.connection) throw new Error('Home Assistant not connected');
+    const colorIds = getColorLightIds();
+    if (!colorIds.length) throw new Error('No RGB lights available');
+
+    stopDisco();
+    const run = { timer: null, endsAt: Date.now() + DISCO_DURATION_MS, offAtEnd: false, pending: new Set() };
+    disco = run;
+    run.timer = setInterval(() => runDiscoStep(run), DISCO_INTERVAL_MS);
+    runDiscoStep(run);
+
+    const source = String(options?.source || 'homeAssistant:startDisco');
+    logger.info('Disco started', { source, colorLights: colorIds.length });
+    const otherIds = getControllableEntityIds().filter((id) => !colorIds.includes(id));
+    const results = await Promise.allSettled(
+      otherIds.map((id) => setEntityState(id, 'off', { source: `${source}:non-rgb-off` })),
+    );
+    const failures = results
+      .map((result, index) => ({ result, entityId: otherIds[index] }))
+      .filter(({ result }) => result.status === 'rejected')
+      .map(({ result, entityId }) => ({ entityId, error: result.reason?.message || 'unknown error' }));
+    if (failures.length) logger.warn('Some non-RGB lights failed to turn off for disco', { failures });
+    return { colorLights: colorIds.length, durationMs: DISCO_DURATION_MS, failures };
   }
 
   async function setEntityLockedOnWhite(entityId, options = {}) {
@@ -523,6 +591,7 @@ function createRuntimeEngine(deps) {
     const nextLockState = next ? targetState : null;
     const changed = runtime.lightsLockState !== nextLockState;
     runtime.lightsLockState = nextLockState;
+    if (nextLockState != null) stopDisco();
 
     if (runtime.lightsLockState != null) {
       if (changed && enabled) {
@@ -593,6 +662,8 @@ function createRuntimeEngine(deps) {
     setLightWhite,
     setAllControllableEntitiesState,
     setRandomColorScene,
+    startDisco,
+    stopDisco,
     setAllControllableEntitiesLockedOnWhite,
     setLightsLockedOn,
     toggleLightsLockedOn,

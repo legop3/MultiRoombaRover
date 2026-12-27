@@ -40,6 +40,7 @@ function createHomeAssistantRuntime(haConfig = {}) {
 }
 
 function replaceHomeAssistantRuntime(haConfig) {
+  current?.runtimeEngine.stopDisco();
   current?.transport.disconnect();
   current = createHomeAssistantRuntime(haConfig);
 }
@@ -83,6 +84,8 @@ module.exports = {
   setLightWhite: (...args) => current.runtimeEngine.setLightWhite(...args),
   setAllControllableEntitiesState: (...args) => current.runtimeEngine.setAllControllableEntitiesState(...args),
   setRandomColorScene: (...args) => current.runtimeEngine.setRandomColorScene(...args),
+  startDisco: (...args) => current.runtimeEngine.startDisco(...args),
+  stopDisco: (...args) => current.runtimeEngine.stopDisco(...args),
   setLightsLockedOn: (...args) => current.runtimeEngine.setLightsLockedOn(...args),
   toggleLightsLockedOn: (...args) => current.runtimeEngine.toggleLightsLockedOn(...args),
   homeAssistantEvents: events,

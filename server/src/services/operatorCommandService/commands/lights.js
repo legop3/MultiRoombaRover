@@ -53,7 +53,7 @@ function createLightsCommand({ homeAssistantService, sanitizeMentions, config })
     // lock management remains available, but public scene commands must not
     // silently defeat a locked-on or locked-off room state.
     const lightPolicy = homeAssistantService.getLightPolicyState?.() || {};
-    if ((action === 'on' || action === 'off' || action === 'colors') && lightPolicy.locked) {
+    if (['on', 'off', 'colors', 'disco'].includes(action) && lightPolicy.locked) {
       await message.reply({
         content: describeLightPolicy(lightPolicy),
         allowedMentions: { parse: [], repliedUser: false },
@@ -69,8 +69,27 @@ function createLightsCommand({ homeAssistantService, sanitizeMentions, config })
       return;
     }
 
+    if (action === 'disco') {
+      try {
+        const result = await homeAssistantService.startDisco({ source: 'bot-command:lights:disco' });
+        const failed = result.failures.length;
+        const failureSuffix = failed ? ` ${failed} non-RGB lights failed to turn off.` : '';
+        await message.reply({
+          content: sanitizeMentions(`Disco started on ${result.colorLights} RGB lights for ${result.durationMs / 60000} minutes.${failureSuffix}`),
+          allowedMentions: { parse: [], repliedUser: false },
+        });
+      } catch (err) {
+        await message.reply({
+          content: sanitizeMentions(`Failed to start disco: ${err.message}`),
+          allowedMentions: { parse: [], repliedUser: false },
+        });
+      }
+      return;
+    }
+
     if (action === 'on' || action === 'off' || action === 'colors') {
       try {
+        if (action === 'off') homeAssistantService.stopDisco?.();
         const result = action === 'colors'
           ? await homeAssistantService.setRandomColorScene({ source: 'bot-command:lights:colors' })
           : await homeAssistantService.setAllControllableEntitiesState(action, {
@@ -97,7 +116,7 @@ function createLightsCommand({ homeAssistantService, sanitizeMentions, config })
 
     if (action !== 'lock' && action !== 'unlock') {
       await message.reply({
-        content: `Invalid lights command. Use \`${commandPrefix} lights on\`, \`${commandPrefix} lights off\`, \`${commandPrefix} lights colors\`, \`${commandPrefix} lights lock\`, \`${commandPrefix} lights unlock\`, or \`${commandPrefix} lights status\`.`,
+        content: `Invalid lights command. Use \`${commandPrefix} lights on\`, \`${commandPrefix} lights off\`, \`${commandPrefix} lights colors\`, \`${commandPrefix} lights disco\`, \`${commandPrefix} lights lock\`, \`${commandPrefix} lights unlock\`, or \`${commandPrefix} lights status\`.`,
         allowedMentions: { parse: [], repliedUser: false },
       });
       return;

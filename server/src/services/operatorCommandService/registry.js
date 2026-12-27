@@ -29,7 +29,7 @@ function buildCommandRegistry(prefix, timeCommand) {
       category: 'features',
       summary: 'Control room lights or manage the admin light lock.',
       usage: [
-        `${prefix} lights <on|off|colors>`,
+        `${prefix} lights <on|off|colors|disco>`,
         `${prefix} lights <status|lock|unlock>`,
       ],
       access: 'Light controls are public unless server access is restricted; lock controls require admin',
