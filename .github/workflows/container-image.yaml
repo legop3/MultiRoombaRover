@@ -25,8 +25,8 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      # The runner's preinstalled SDKs fill most of its disk. The TTS layer alone
-      # is several gigabytes uncompressed, and BuildKit also needs room to
+      # The runner's preinstalled SDKs fill most of its disk. The TTS layers
+      # are several gigabytes uncompressed, and BuildKit also needs room to
       # compress and push it, so drop toolchains this build never uses.
       - name: Free runner disk space
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
@@ -64,19 +64,22 @@ jobs:
       # replaced on each successful push, just as main replaces `latest`.
       # The layer cache lives in GHCR beside the image rather than in the
       # Actions cache, whose 10 GB repository cap would evict the multi-GB TTS
-      # layer. Each branch writes its own cache tag and also reads main's, so a
+      # layers. Each branch writes its own cache tag and also reads main's, so a
       # new branch starts warm. Pull requests only read, because they are not
       # logged in to GHCR.
       - name: Build and optionally publish
-        uses: docker/build-push-action@v7
+        uses: docker/bake-action@v7
         env:
           DOCKER_BUILD_RECORD_RETENTION_DAYS: 3
         with:
-          context: .
-          platforms: linux/amd64
-          push: ${{ github.event_name == 'push' }}
-          tags: ${{ steps.image-metadata.outputs.tags }}
-          cache-from: |
-            type=registry,ref=ghcr.io/legop3/multiroombarover:buildcache-latest
-            ${{ github.event_name == 'push' && format('type=registry,ref=ghcr.io/legop3/multiroombarover:buildcache-{0}', steps.image-metadata.outputs.version) || '' }}
-          cache-to: ${{ github.event_name == 'push' && format('type=registry,ref=ghcr.io/legop3/multiroombarover:buildcache-{0},mode=max', steps.image-metadata.outputs.version) || '' }}
+          # Build the checked-out files instead of a separate Git clone.
+          source: .
+          targets: server
+          # Every target reads the cache. Only the final one writes it, because
+          # mode=max also includes the stages of the targets it builds on.
+          set: |
+            *.cache-from=type=registry,ref=ghcr.io/legop3/multiroombarover:buildcache-latest
+            ${{ github.event_name == 'push' && format('*.cache-from=type=registry,ref=ghcr.io/legop3/multiroombarover:buildcache-{0}', steps.image-metadata.outputs.version) || '' }}
+            ${{ github.event_name == 'push' && format('server.cache-to=type=registry,ref=ghcr.io/legop3/multiroombarover:buildcache-{0},mode=max', steps.image-metadata.outputs.version) || '' }}
+            ${{ github.event_name == 'push' && format('server.tags={0}', steps.image-metadata.outputs.tags) || '' }}
+            ${{ github.event_name == 'push' && 'server.output=type=registry' || '' }}

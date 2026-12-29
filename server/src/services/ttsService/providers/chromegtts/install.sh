@@ -3,7 +3,7 @@ set -euo pipefail
 
 version=26.5
 sha256=6a9eae6726871788da52e767dad964a1c83e7feb7e7dbac508a2574a2345ac24
-asset_root="/opt/roverd/googletts"
+asset_root="/usr/local/lib/roverd/tts/chromegtts"
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 

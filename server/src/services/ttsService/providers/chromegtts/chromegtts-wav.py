@@ -17,7 +17,7 @@ import sys
 import wave
 
 
-ASSET_ROOT = "/opt/roverd/googletts"
+ASSET_ROOT = "/usr/local/lib/roverd/tts/chromegtts"
 LIB_PATH = os.path.join(ASSET_ROOT, "libchrometts.so")
 VOICE_DIR = os.path.join(ASSET_ROOT, "en-us-x-multi-r30")
 PIPELINE = "pipeline.pb"

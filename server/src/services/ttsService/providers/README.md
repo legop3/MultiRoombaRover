@@ -87,8 +87,9 @@ separate and avoid buffering audio to estimate live loudness.
 
 ## Install and check
 
-Put an `install.sh` in the provider directory. The Docker build discovers these
-scripts and invokes each with Bash. Install Fedora dependencies with DNF, pin
+Put an `install.sh` in the provider directory. In the
+[TTS Dockerfile](./Dockerfile), copy an existing provider stage and add its
+`COPY` line at the end. Install Fedora dependencies with DNF, pin
 upstream versions, and check downloaded assets before installing them. Build in
 a temporary directory since the installer sources are mounted read-only.
 Install provider-specific artifacts under
@@ -102,7 +103,15 @@ shows a native callback adapter, and the
 [Chrome provider](./chromegtts) shows a
 warm worker.
 
-Provider installation is a shared Docker layer. Ordinary application source or
-unrelated build artifact changes can reuse it. Changing the runtime base or
-files under `providers/` can rerun all installers. DNF uses a BuildKit cache
-mount during that step.
+Only `/usr/local/lib/roverd/tts/<id>/` is copied into the final image. If the
+engine needs system packages at runtime, name them in a `runtime-packages.txt`
+beside `install.sh`, and the build installs them there. The installer's own
+checks cannot catch a missing entry, because they run where all of its packages
+are installed.
+
+Each provider is a separate Docker stage and layer. Changing or adding one
+leaves the others cached, and servers download only the changed layers.
+Changing the runtime base in the main Dockerfile rebuilds every provider. Edits
+to `index.js` and `README.md` rebuild none. Build the image locally with
+`docker buildx bake --load`, or one provider with
+`docker buildx bake tts --set tts.target=<id> --set tts.output=type=cacheonly`.

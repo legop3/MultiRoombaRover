@@ -5,6 +5,7 @@
 # workers, and pinned runtime tools into one amd64 server image.
 # Scope: Packages the application and its private controller command in one
 # image. Compose still isolates their processes, mounts, and privileges.
+# Build with `docker buildx bake`, which joins this file with the TTS Dockerfile.
 
 ARG FEDORA_VERSION=43
 # Fedora republishes its version tags regularly, and a fresh CI builder always
@@ -12,14 +13,6 @@ ARG FEDORA_VERSION=43
 # silently rebuilding the whole runtime stage, including every TTS install.
 # Update it deliberately with `docker buildx imagetools inspect fedora:43`.
 ARG FEDORA_DIGEST=sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5
-
-# TTS installers only read their own scripts and data lists. Leaving provider
-# modules and docs out of this stage means gain tweaks, option changes, and
-# README edits do not change the bind mount's checksum, so the large TTS layer
-# is reused instead of rerunning every installer.
-FROM scratch AS tts-installers
-COPY --exclude=README.md --exclude=*/index.js --exclude=*/README.md --exclude=**/__pycache__ \
-    server/src/services/ttsService/providers /
 
 FROM fedora:${FEDORA_VERSION}@${FEDORA_DIGEST} AS architecture-check
 ARG FEDORA_VERSION
@@ -108,7 +101,7 @@ RUN curl --fail --location --retry 3 \
     && test -n "${neolink_binary}" \
     && install -D -m 0755 "${neolink_binary}" /output/usr/local/bin/neolink
 
-FROM fedora:${FEDORA_VERSION}@${FEDORA_DIGEST} AS runtime
+FROM fedora:${FEDORA_VERSION}@${FEDORA_DIGEST} AS runtime-base
 ARG FEDORA_VERSION
 ARG TARGETARCH
 RUN test "${TARGETARCH}" = "amd64" || (echo "MultiRover server images support only linux/amd64." >&2; exit 1)
@@ -119,9 +112,10 @@ RUN test "${TARGETARCH}" = "amd64" || (echo "MultiRover server images support on
 RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-runtime,target=/var/cache/libdnf5,sharing=locked \
     dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True \
       "https://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-${FEDORA_VERSION}.noarch.rpm"
-# This is the complete runtime package set. Build headers and compilers live in
-# earlier stages, while media, TTS, USB, and Bluetooth libraries remain here
-# because enabled services invoke them after startup. Weak dependencies are
+# This is the runtime package set for everything except the TTS engines, which
+# list theirs in their own Dockerfile. Build headers and compilers live in
+# earlier stages, while media, USB, and Bluetooth libraries remain here because
+# enabled services invoke them after startup. Weak dependencies are
 # deliberately disabled: Fedora otherwise installs desktop portals, graphical
 # themes, and GPU drivers that a headless server neither starts nor uses.
 RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-runtime,target=/var/cache/libdnf5,sharing=locked \
@@ -147,9 +141,11 @@ RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-runtime,target=/var/cache/libdnf
     && install -d -o multirover -g multirover -m 0755 /data /opt/multirover/server
 
 WORKDIR /opt/multirover/server
-RUN --mount=type=bind,from=tts-installers,target=/tmp/tts-providers \
-    --mount=type=cache,id=dnf-${FEDORA_VERSION}-tts,target=/var/cache/libdnf5,sharing=locked \
-    bash -ec 'for installer in /tmp/tts-providers/*/install.sh; do bash "$installer"; done'
+
+# docker-bake.hcl supplies `tts`: runtime-base above plus every speech engine
+# from server/src/services/ttsService/providers/Dockerfile.
+FROM tts AS runtime
+WORKDIR /opt/multirover/server
 COPY --from=server-dependencies /build/server/node_modules ./node_modules
 COPY --from=native-workers /build/kinect/kinect_worker ./src/services/kinectService/native/kinect_worker
 COPY --from=native-workers /build/balance-board/balance_board_worker ./src/services/balanceBoardService/native/balance_board_worker

@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -euo pipefail
+install_dir="$(cd "$(dirname "$0")" && pwd)"
+export WINEPREFIX="$install_dir/prefix"
+export WINEDEBUG=-all
+export WINEDLLOVERRIDES='mscoree,mshtml='
+unset DISPLAY WAYLAND_DISPLAY WINEARCH
+exec wine "$install_dir/worker.exe" "$@"

@@ -1,0 +1,5 @@
+# These files are not installer inputs. Leaving them out of the TTS build
+# context keeps gain, option, and documentation edits from rebuilding engines.
+**/index.js
+**/README.md
+**/__pycache__

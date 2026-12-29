@@ -16,6 +16,7 @@ const providerDefinitions = [
   require('./providers/rsynth'),
   require('./providers/mbrola'),
   require('./providers/coqui'),
+  require('./providers/ivona'),
   // One shared install exports a provider per retro engine.
   ...require('./providers/retropack'),
 ];
