@@ -5,6 +5,8 @@ import { memo, useMemo, useRef, useState } from 'react';
 import './styles.css';
 import '../../MobileControls/mobileControls.css';
 import { useChatActions } from '../../../context/ChatContext.jsx';
+import { useSettingsNamespace } from '../../../settings/index.js';
+import { DEFAULT_CHAT_TEXT_COLOR } from '../../../settings/namespaces.js';
 import { useSessionSelector } from '../../../context/SessionContext.jsx';
 import useChatSpeechSettings from '../../../hooks/useChatSpeechSettings.js';
 import useChatMessageHistoryNavigation from '../../../hooks/useChatMessageHistoryNavigation.js';
@@ -33,6 +35,7 @@ function HudChatInput({ compact = false, variant = 'legacy', open = true, onOpen
   const ptz = useSessionSelector((state) => state.session?.ptzCamera || null);
   const { sendMessage, onInputFocus, onInputBlur, blurChat, registerInputRef, setTypingActive } = useChatActions();
   const { payload: speechPayload } = useChatSpeechSettings();
+  const { value: chatSettings } = useSettingsNamespace('chat');
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const formRef = useRef(null);
@@ -110,6 +113,7 @@ function HudChatInput({ compact = false, variant = 'legacy', open = true, onOpen
     <form ref={formRef} onSubmit={handleSend} className={containerClass}>
       <input
         className={inputClass}
+        style={{ color: chatSettings.textColor ?? DEFAULT_CHAT_TEXT_COLOR }}
         value={draft}
         onChange={(event) => {
           const next = event.target.value;

@@ -8,6 +8,8 @@ import { useChatActions, useChatTimeline } from '../../context/ChatContext.jsx';
 import { useSessionSelector } from '../../context/SessionContext.jsx';
 import useChatSpeechSettings from '../../hooks/useChatSpeechSettings.js';
 import useChatMessageHistoryNavigation from '../../hooks/useChatMessageHistoryNavigation.js';
+import { useSettingsNamespace } from '../../settings/index.js';
+import { DEFAULT_CHAT_TEXT_COLOR } from '../../settings/namespaces.js';
 import ChatColorPicker from '../ChatColorPicker/index.jsx';
 import ChatMessageRow from '../ChatMessageRow/index.jsx';
 import CardFrame from '../CardFrame/index.jsx';
@@ -176,6 +178,7 @@ function ChatComposer({
   } = useChatActions();
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const { value: chatSettings } = useSettingsNamespace('chat');
   const [speak, setSpeak] = useState(true);
   const { navigateHistory, resetHistoryNavigation } = useChatMessageHistoryNavigation();
   const ttsPayload = speak ? speechPayload : null;
@@ -216,6 +219,7 @@ function ChatComposer({
       </div>
       <input
         className="field-input chat-composer-input"
+        style={{ color: chatSettings.textColor ?? DEFAULT_CHAT_TEXT_COLOR }}
         value={draft}
         onChange={(event) => {
           const next = event.target.value;
