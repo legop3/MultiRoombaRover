@@ -1,95 +1,58 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useSessionSelector } from '../../../context/SessionContext.jsx';
 
 const DISMISS_AFTER_INPUT_MS = 3000;
-const LARGE_FADE_MS = 400;
+const FADE_MS = 400;
 
-export default function RoverDescriptionOverlay({
-  roverId = null,
-  description,
-  variant = 'default',
-  mobileHud = false,
-  displayKey = '',
-  controlIntentAt,
-}) {
-  const assignedRoverId = useSessionSelector((state) => state.session?.assignment?.roverId ?? null);
-  const effectiveRoverId = roverId ?? assignedRoverId;
-  const rosterDescription = useSessionSelector((state) => {
-    if (!effectiveRoverId) return null;
-    const roster = state.session?.roster || [];
-    const rover = roster.find((entry) => String(entry.id) === String(effectiveRoverId));
+export default function RoverDescriptionOverlay({ mobileHud = false, controlIntentAt = 0 }) {
+  const roverId = useSessionSelector((state) => state.session?.assignment?.roverId ?? null);
+  // Read the assignment inside this selector instead of using roverId from above. Selectors only
+  // rerun on session updates, so a captured id would still be the previous rover's after a switch.
+  const description = useSessionSelector((state) => {
+    const assignedId = state.session?.assignment?.roverId;
+    const rover = state.session?.roster?.find((entry) => String(entry.id) === String(assignedId));
     return rover?.description || null;
   });
-  const resolvedDescription = description ?? rosterDescription;
-  const resolvedControlIntentAt =
-    typeof controlIntentAt === 'number' ? controlIntentAt : 0;
-  const resolvedDisplayKey =
-    displayKey || `${effectiveRoverId || ''}::${resolvedDescription || ''}`;
-  const [largeVisible, setLargeVisible] = useState(false);
-  const [largeFading, setLargeFading] = useState(false);
-  const fadeTimerRef = useRef(null);
-  const hideTimerRef = useRef(null);
 
-  useEffect(
-    () => () => {
-      clearTimeout(fadeTimerRef.current);
-      clearTimeout(hideTimerRef.current);
-    },
-    [],
+  if (!roverId || !description) return null;
+
+  // The key gives every rover a new box, so no dismissal state survives a switch.
+  return (
+    <DescriptionBox
+      key={roverId}
+      description={description}
+      mobileHud={mobileHud}
+      controlIntentAt={controlIntentAt}
+    />
   );
+}
 
-  useEffect(() => {
-    if (variant !== 'default' || !resolvedDescription) {
-      setLargeVisible(false);
-      setLargeFading(false);
-      clearTimeout(fadeTimerRef.current);
-      clearTimeout(hideTimerRef.current);
-      return undefined;
-    }
-    clearTimeout(fadeTimerRef.current);
-    clearTimeout(hideTimerRef.current);
-    setLargeVisible(true);
-    setLargeFading(false);
-    return undefined;
-  }, [resolvedDescription, resolvedDisplayKey, variant]);
-
-  useEffect(() => {
-    if (variant !== 'default' || !resolvedDescription || !largeVisible || largeFading) return;
-    const nextIntent = Number(resolvedControlIntentAt) || 0;
-    if (nextIntent <= 0) return;
-    if (fadeTimerRef.current || hideTimerRef.current) return;
-    fadeTimerRef.current = setTimeout(() => {
-      setLargeFading(true);
-      fadeTimerRef.current = null;
-    }, DISMISS_AFTER_INPUT_MS);
-    hideTimerRef.current = setTimeout(() => {
-      setLargeVisible(false);
-      hideTimerRef.current = null;
-    }, DISMISS_AFTER_INPUT_MS + LARGE_FADE_MS);
-  }, [resolvedControlIntentAt, resolvedDescription, largeFading, largeVisible, variant]);
-
-  if (!resolvedDescription) return null;
-
-  if (variant === 'spectator') {
-    return (
-      <div className="pointer-events-none absolute inset-x-0 top-1 z-50 flex justify-center">
-        <div className="surface max-w-[92%] border border-slate-600/80 px-1 py-0.5 text-center text-[0.62rem] leading-tight text-slate-100 shadow-lg">
-          {resolvedDescription}
-        </div>
-      </div>
-    );
-  }
-
-  if (variant !== 'default' || !largeVisible) return null;
+function DescriptionBox({ description, mobileHud, controlIntentAt }) {
+  // The last input time carries over between rovers, so only input made after this box
+  // appeared counts. CSS then runs the whole countdown and fade without any timers.
+  const [initialIntentAt] = useState(controlIntentAt);
+  const dismissing = controlIntentAt > initialIntentAt;
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center">
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-50 flex h-1/3 items-center justify-center">
       <div
-        className={`surface max-w-[94%] border border-slate-400 bg-neutral-900 px-2 py-1 text-center font-semibold text-slate-100 shadow-xl transition-opacity duration-700 ${
-          largeFading ? 'opacity-0' : 'opacity-100'
-        } ${mobileHud ? 'text-[1rem] leading-tight' : 'text-[1.5rem] leading-tight'}`}
+        className={`surface relative overflow-hidden max-w-[60%] border border-slate-400 bg-neutral-900 px-2 py-1 text-center font-semibold leading-tight text-slate-100 shadow-xl ${
+          mobileHud ? 'text-[1rem]' : 'text-[1.5rem]'
+        }`}
+        style={{
+          opacity: dismissing ? 0 : 1,
+          // The delay holds the box fully visible until the bar has emptied.
+          transition: `opacity ${FADE_MS}ms ease ${DISMISS_AFTER_INPUT_MS}ms`,
+        }}
       >
-        <p>{resolvedDescription}</p>
+        <p>{description}</p>
+        <div
+          className="absolute inset-x-0 bottom-0 h-0.5 origin-left bg-slate-100"
+          style={{
+            transform: `scaleX(${dismissing ? 0 : 1})`,
+            transition: `transform ${DISMISS_AFTER_INPUT_MS}ms linear`,
+          }}
+        />
       </div>
     </div>
   );

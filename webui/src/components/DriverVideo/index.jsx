@@ -38,7 +38,6 @@ export default function DriverVideo({ layoutFormat = 'desktop' }) {
           <RoverMediaPlayer roverId={roverId} videoMode={videoMode} />
           <TurnsOverlay mobileHud={mobileHud} />
           <RoverDescriptionOverlay
-            variant="default"
             mobileHud={mobileHud}
             controlIntentAt={lastControlIntentAt}
           />

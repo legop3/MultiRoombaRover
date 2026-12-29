@@ -76,7 +76,7 @@ export default function NewDriveVideo() {
               account for whether the rover is driving, docking, or already charging. */}
           <MicConnectionNotice />
           <OvercurrentOverlay roverId={roverId} compact={mobileHud} />
-          <RoverDescriptionOverlay roverId={roverId} mobileHud={mobileHud} controlIntentAt={lastControlIntentAt} />
+          <RoverDescriptionOverlay mobileHud={mobileHud} controlIntentAt={lastControlIntentAt} />
         </div>
       </div>
     </section>
