@@ -49,6 +49,12 @@ function normalizeProfileImageUrl(value) {
   }
 }
 
+// Colors come straight from clients and are stored in shared history, so only
+// the hex format produced by the browser color picker is accepted.
+function normalizeColors(colors) {
+  const textColor = colors?.textColor;
+  return typeof textColor === 'string' && /^#[0-9a-f]{6}$/i.test(textColor) ? { textColor } : null;
+}
 
 function buildRoverCtxSnapshot(roverId) {
   if (!roverId) return null;
@@ -140,6 +146,7 @@ function buildMessage(socket, text, meta = {}) {
     discordUserName: meta.discordUserName || null,
     discordUserAvatarUrl: meta.discordUserAvatarUrl || null,
     profileImage: normalizeProfileImageUrl(meta.profileImage),
+    colors: normalizeColors(meta.colors),
     roverCtx: meta.roverCtx || null,
     text,
     toolCalls,

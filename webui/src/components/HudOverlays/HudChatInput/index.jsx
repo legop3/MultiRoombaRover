@@ -4,6 +4,7 @@
 import { memo, useMemo, useRef, useState } from 'react';
 import './styles.css';
 import '../../MobileControls/mobileControls.css';
+import ChatColorPicker from '../../ChatColorPicker/index.jsx';
 import { useChatActions } from '../../../context/ChatContext.jsx';
 import { useSessionSelector } from '../../../context/SessionContext.jsx';
 import useChatSpeechSettings from '../../../hooks/useChatSpeechSettings.js';
@@ -168,6 +169,7 @@ function HudChatInput({ compact = false, variant = 'legacy', open = true, onOpen
         placeholder={canChat ? (newDrivePresentation ? 'Type a message…' : 'Chat (tts)') : 'Spectator'}
         disabled={!canChat}
       />
+      <ChatColorPicker disabled={!canChat} />
       <button type="submit" disabled={!canChat || sending} className={buttonClass}>
         {sending ? '...' : newDrivePresentation ? 'Send' : 'Speak'}
       </button>

@@ -8,6 +8,7 @@ import { useChatActions, useChatTimeline } from '../../context/ChatContext.jsx';
 import { useSessionSelector } from '../../context/SessionContext.jsx';
 import useChatSpeechSettings from '../../hooks/useChatSpeechSettings.js';
 import useChatMessageHistoryNavigation from '../../hooks/useChatMessageHistoryNavigation.js';
+import ChatColorPicker from '../ChatColorPicker/index.jsx';
 import ChatMessageRow from '../ChatMessageRow/index.jsx';
 import CardFrame from '../CardFrame/index.jsx';
 import NicknameForm from '../NicknameForm/index.jsx';
@@ -252,6 +253,7 @@ function ChatComposer({
         placeholder={canChat ? 'Type a message…' : hideSpectatorNotice ? '' : 'Spectators cannot chat'}
         disabled={!canChat}
       />
+      <ChatColorPicker disabled={!canChat} className="chat-composer-color" />
       <button
         type="submit"
         disabled={!canChat || sending}

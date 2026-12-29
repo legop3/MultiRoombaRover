@@ -202,6 +202,8 @@ export default function ChatMessageRow({ message, variant = 'message' }) {
   // row open even when there is no dropdown content to show.
   const isOpen = hasToolCalls && (isSpectator || open);
   const hasText = Boolean(String(message?.text || '').trim());
+  // Absent on Discord, bot, and typing rows, which keep the row's own text color.
+  const textStyle = { color: message?.colors?.textColor };
   const rowText = isTyping ? 'typing...' : message.text;
   // Clip whenever collapsed, not only once overflow is known: a constrained
   // element is what makes scrollHeight > clientHeight detectable.
@@ -228,7 +230,9 @@ export default function ChatMessageRow({ message, variant = 'message' }) {
           >
             <ChatIdentity message={message} />
             {!isOpen && (hasText || isTyping) ? (
-              <Linkify options={LINK_OPTIONS}>{` ${rowText}`}</Linkify>
+              <span style={textStyle}>
+                <Linkify options={LINK_OPTIONS}>{` ${rowText}`}</Linkify>
+              </span>
             ) : null}
           </span>
           {!isTyping ? (
@@ -255,6 +259,7 @@ export default function ChatMessageRow({ message, variant = 'message' }) {
         {isOpen && hasText ? (
           <div
             className={`w-full wrap-break-word leading-tight whitespace-pre-wrap ${isBot ? 'text-emerald-100' : 'text-slate-100'}`}
+            style={textStyle}
           >
             <Linkify options={LINK_OPTIONS}>{message.text}</Linkify>
           </div>

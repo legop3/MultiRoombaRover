@@ -7,7 +7,7 @@ import { useSocket } from './SocketContext.jsx';
 import { useSessionActions, useSessionSelector } from './SessionContext.jsx';
 import messageSound from '../assets/message.mp3';
 import { useSettingsNamespace } from '../settings/index.js';
-import { AUDIO_SETTINGS_DEFAULTS } from '../settings/namespaces.js';
+import { AUDIO_SETTINGS_DEFAULTS, DEFAULT_CHAT_TEXT_COLOR } from '../settings/namespaces.js';
 import { trackAnalyticsEvent } from '../analytics/index.js';
 
 const CHAT_TIMELINE_DEFAULT = {
@@ -71,6 +71,7 @@ export function ChatProvider({ children }) {
   const { value: audioSettings } = useSettingsNamespace('audio', AUDIO_SETTINGS_DEFAULTS);
   const { value: profileSettings } = useSettingsNamespace('profile', { nickname: '', profileImageUrl: '' });
   const { value: chatSettings, save: saveChatSettings } = useSettingsNamespace('chat', CHAT_HISTORY_DEFAULT);
+  const textColor = chatSettings?.textColor ?? DEFAULT_CHAT_TEXT_COLOR;
   const [messages, setMessages] = useState([]);
   const [typing, setTyping] = useState([]);
   const [isChatFocused, setIsChatFocused] = useState(false);
@@ -238,7 +239,7 @@ export function ChatProvider({ children }) {
   const sendMessage = useCallback(
     (text, tts = null) =>
       new Promise((resolve, reject) => {
-        const payload = { text, tts };
+        const payload = { text, tts, colors: { textColor } };
         if (profileImage) payload.profileImage = profileImage;
         socket.emit('chat:send', payload, (resp = {}) => {
           if (resp.error) {
@@ -275,7 +276,7 @@ export function ChatProvider({ children }) {
           }
         });
       }),
-    [profileImage, saveChatSettings, socket],
+    [profileImage, saveChatSettings, socket, textColor],
   );
 
   const registerInputRef = useCallback((el, options = {}) => {

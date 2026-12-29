@@ -181,6 +181,9 @@ export const AUDIO_SETTINGS_DEFAULTS = {
   mainBrushDuckAmount: 0.75,
 };
 
+// Matches the slate-100 used for chat text that carries no color of its own.
+export const DEFAULT_CHAT_TEXT_COLOR = '#f1f5f9';
+
 export const VIDEO_SETTINGS_DEFAULTS = {
   // Keep the default as unfiltered color because most rovers still provide useful color
   // information. The filter is an operator preference, so it belongs in persisted UI

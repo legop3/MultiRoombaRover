@@ -12,7 +12,7 @@ const { playTypingNote, normalizeTtsOptions, maybeSendAccessNotice, maybeSpeak, 
 const { isTextCommand, runChatTextCommand } = require('./textCommands');
 
 function createHandlers({ sendSystemMessage }) {
-  async function handleIncoming({ text, tts, bot = false, hidden = false, profileImage = null } = {}, socket, cb = () => {}) {
+  async function handleIncoming({ text, tts, bot = false, hidden = false, profileImage = null, colors = null } = {}, socket, cb = () => {}) {
     const role = getRole(socket);
     void role;
     const normalized = normalizeUserText(text);
@@ -44,6 +44,7 @@ function createHandlers({ sendSystemMessage }) {
       bot,
       hidden,
       profileImage,
+      colors,
     });
 
     logger.info('Chat message', { socket: socket.id, roverId: message.roverId });

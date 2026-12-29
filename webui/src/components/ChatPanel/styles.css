@@ -4,6 +4,8 @@
      from technically fitting by crushing all three into unreadable widths. */
   .chat-composer-nickname { flex: 1 1 100%; min-width: 0; order: 1; }
   .chat-composer-input { flex: 1 1 0%; min-width: 0; order: 2; }
+  /* Shares the input's order so it stays directly after it in both layouts. */
+  .chat-composer-color { order: 2; }
   .chat-composer-send { flex: 0 0 auto; align-self: stretch; order: 3; }
   .chat-composer-tts { display: flex; flex: 1 1 100%; align-items: center; gap: 0.5rem; min-width: 0; order: 4; }
   /* Speech settings are a nested CardFrame on top of chat; it only takes the
