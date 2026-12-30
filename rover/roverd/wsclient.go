@@ -201,6 +201,22 @@ func (c *WSClient) dispatch(ctx context.Context, msg *inboundMessage) error {
 	if c.docking.operation != nil {
 		return nil
 	}
+	// While docking itself the rover ignores motor commands, as the Roomba's own
+	// seek does. A driver takes over by changing the mode, undocking or cancelling;
+	// anything else here is a resting joystick or the server's bump protection.
+	if c.docking.smart != nil {
+		if msg.DriveDirect != nil || msg.MotorPWM != nil {
+			return nil
+		}
+		if raw, err := base64.StdEncoding.DecodeString(msg.Raw); err == nil && len(raw) > 0 {
+			switch {
+			case isModeOpcode(raw[0]) || raw[0] == 143:
+				c.stopSmartDock()
+			case raw[0] == 137 || raw[0] == 138 || raw[0] == 144 || raw[0] == 145 || raw[0] == 146:
+				return nil
+			}
+		}
+	}
 	// Hold incoming motor commands while contact is present so they cannot
 	// undo the contact stop before charging starts. Contact loss releases this.
 	if c.runtime.sample.ChargeSources&sourceHomeBase != 0 {
@@ -643,6 +659,9 @@ func (c *WSClient) handleDisconnectTimeout() {
 	c.connMu.Unlock()
 
 	c.console.Notify("Control server has been disconnected for 1 minute. Seeking the dock now.")
+	if c.docking.operation == nil && c.runtime.sample.ChargeSources&sourceHomeBase == 0 {
+		c.startSmartDock()
+	}
 	if err := c.adapter.SeekDock(); err != nil {
 		c.log.Printf("seek dock on disconnect failed: %v", err)
 		return
@@ -774,6 +793,7 @@ func (c *WSClient) PrepareShutdown() error {
 	if c.docking.operation != nil {
 		return fmt.Errorf("wait for undocking to finish")
 	}
+	c.stopSmartDock()
 	c.stopping.Store(true)
 	if c.autoCharge != nil {
 		c.autoCharge.SetPaused(true)

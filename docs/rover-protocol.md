@@ -91,7 +91,7 @@ The server uses this state for operational displays, battery locking, docking po
 
 Official roverd computes its displayed percentage using configured urgent/warn/full calibration (0/10/100%). It remembers low-battery recovery across daemon restarts. Recovery clears after five continuous minutes of docked waiting and `(charge-warn)/(full-warn) >= 0.01`, not merely when the display reaches 100%. Missing hardware samples reset the waiting interval and produce null hardware state. An unchanged valid state needs no periodic resend.
 
-Official roverd reports drivingMode true for observed OI safe/full (3/4 in the supported rovers' reported mapping); passive/off are false. Docking is true when the reported mode is passive, Home Base contact is absent, and successive encoder samples indicate movement. It is a display indication, never a gate for autoDock. Docked comes from the Home Base bit. Charging is true for OI states 1–4. Low is charge ≤ configured warn, critical is charge ≤ urgent. The calibrated percent is rounded and clamped to 0…100; if calibration is unusable but capacity is positive it falls back to charge/capacity. Hardware state becomes null after 1.5 seconds without samples; headlight/laser state remains independent. A custom rover is responsible for reporting null when its own hardware observations become unavailable.
+Official roverd reports drivingMode true for observed OI safe/full (3/4 in the supported rovers' reported mapping); passive/off are false. While smart docking runs, docking is true and drivingMode false in every mode. Otherwise docking is true when the reported mode is passive, Home Base contact is absent, and successive encoder samples indicate movement. It is a display indication, never a gate for autoDock. Docked comes from the Home Base bit. Charging is true for OI states 1–4. Low is charge ≤ configured warn, critical is charge ≤ urgent. The calibrated percent is rounded and clamped to 0…100; if calibration is unusable but capacity is positive it falls back to charge/capacity. Hardware state becomes null after 1.5 seconds without samples; headlight/laser state remains independent. A custom rover is responsible for reporting null when its own hardware observations become unavailable.
 
 Malformed roverState is ignored rather than partially merged or acknowledged. All required leaves must exist. The current validator permits extra keys, but extra keys have no defined consumers.
 
@@ -257,7 +257,7 @@ On rejection: `{"type":"ack","id":"command-id","status":"error","error":"reason"
 | `drive` | `driveDirect: {left, right}`; signed mm/s. Zero speeds stop ordinary driving. |
 | `undock` | Optional integer `speed` in mm/s (defaults to maxWheelSpeed). Perform Start → Seek Dock → Full, then reverse at that speed until contact is lost or three seconds of reversing elapse. |
 | `dockAssist` | Prepare user-driven docking; stop on contact and arrange charging locally. Rover manages camera positioning and assist speed limiting; server only requests the action and displays reported state. Already docked is a no-op. |
-| `autoDock` | Send Seek Dock regardless of mode, contact, remembered commands, or telemetry freshness. Ignored only during an active undock. |
+| `autoDock` | Send Seek Dock regardless of mode, contact, remembered commands, or telemetry freshness. Ignored during an active undock or while smart docking already runs. With `smartDocking` on, roverd then lines the rover up itself and keeps trying until it is docked; meanwhile it ignores drive and motor commands. `cancelDocking`, `undock`, `dockAssist`, or a raw mode change ends it. It also starts by itself when the rover is knocked off its dock. |
 | `cancelDocking` | Stop docking assistance; ignored during an active undock. |
 | `servo` | `servo: {angle}` or `{nudge}` in degrees, or `{pulseUs}` for supported hardware. |
 | `headlight`, `laser` | Matching object with `action`: on/off/toggle. |
@@ -458,10 +458,11 @@ The server holds these in memory. Management can connect independently of contro
 
 A profile has five string fields: `id`, `name`, `description`, `setup`, `run`. Setup and run are full command strings, including newlines where needed, not paths to scripts provided by this protocol. The catalog includes built-in profiles and each category's optional custom profile. Name and run must be nonempty; setup and description may be empty.
 
-Config's root fields are `name`, `description`, `color`, `serverUrl`, `serial`, `battery`, `maxWheelSpeed`, `media`, `audio`, `autoSideBrush`, `private`, and `piGpio`. The overlapping hello objects are described above. Additional configuration shapes:
+Config's root fields are `name`, `description`, `color`, `serverUrl`, `serial`, `battery`, `maxWheelSpeed`, `media`, `audio`, `autoSideBrush`, `private`, `smartDocking`, and `piGpio`. The overlapping hello objects are described above. Additional configuration shapes:
 
 - `serial`: string device and positive integer baud.
 - `autoSideBrush`: boolean enabled, integer speed.
+- `smartDocking`: boolean, on by default. Off leaves `autoDock` entirely to the Roomba's own seek.
 - `piGpio`: boolean enabled and nested brc, cameraServo, headlight, laser. Disabling it disables the Pi peripheral.
 - `piGpio.brc`: boolean enabled, string output (`gpio`, `rts`, or `dtr`), integer gpioPin, string gpioChip, and duration strings pulseEvery/pulseWidth.
 - `serverUrl`: rover control WebSocket URL; control and management always use TCP port 65037 on this host. Management uses the path `/rover/management`. Restrict this port to the rover network and keep it outside public proxy routes and port forwarding.

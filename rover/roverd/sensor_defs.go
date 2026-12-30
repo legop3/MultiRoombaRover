@@ -25,4 +25,9 @@ type SensorSample struct {
 	Capacity      uint16
 	LeftEncoder   uint16
 	RightEncoder  uint16
+	// Used for self-docking.
+	Bump, WheelOvercurrent          bool
+	IROmni, IRLeft, IRRight         byte
+	CliffFrontLeft, CliffFrontRight uint16
+	LightBump                       [6]uint16 // left to right
 }

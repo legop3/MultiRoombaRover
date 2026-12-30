@@ -23,10 +23,19 @@ type dockingController struct {
 	assist             bool
 	moving             bool
 	operation          *undockOperation
+	smart              *smartDock
+	knockedOff         bool // left the dock without being asked to
 }
 
 func (c *WSClient) observeDocking(sample SensorSample) {
 	d := &c.docking
+	if d.smart != nil {
+		// Dropping one is harmless: encoders count on and the rest is repeated.
+		select {
+		case d.smart.samples <- sample:
+		default:
+		}
+	}
 	previous, hadSample := d.sample, d.seen
 	elapsed := sample.Timestamp - previous.Timestamp
 	// The old controller received the 50 ms network sensor stream. Preserve
@@ -48,11 +57,23 @@ func (c *WSClient) observeDocking(sample SensorSample) {
 	}
 	if !docked {
 		d.contactDockPending = false
-		if hadSample && previous.ChargeSources&sourceHomeBase != 0 && d.assist {
-			c.dockBeep(1, 6, 72)
+		if hadSample && previous.ChargeSources&sourceHomeBase != 0 {
+			d.knockedOff = true
+			if d.assist {
+				c.dockBeep(1, 6, 72)
+			}
+		}
+		if sample.Mode != oiModePassive {
+			d.knockedOff = false
+		} else if d.knockedOff && d.moving && d.smart == nil {
+			// Bumped off its dock, the Roomba already tries to get back by itself.
+			d.knockedOff = false
+			c.log.Printf("dock: knocked off the dock")
+			c.startSmartDock()
 		}
 		return
 	}
+	d.knockedOff = false
 	// Stop on each new contact before requesting charging.
 	if !hadSample || previous.ChargeSources&sourceHomeBase == 0 {
 		if err := c.stopAtDock(); err != nil {
@@ -102,6 +123,12 @@ func (c *WSClient) dockingCommand(msg *inboundMessage) error {
 		return nil
 	}
 	c.docking.error = nil
+	// The server repeats this request while a rover is seeking; that must not
+	// start docking over.
+	if msg.Type == "autoDock" && c.docking.smart != nil {
+		return nil
+	}
+	c.stopSmartDock()
 	if msg.Type == "cancelDocking" {
 		if err := c.adapter.DriveDirect(0, 0); err != nil {
 			return err
@@ -112,6 +139,9 @@ func (c *WSClient) dockingCommand(msg *inboundMessage) error {
 	// An explicit dock request must reach the hardware even with stale telemetry.
 	if msg.Type == "autoDock" {
 		c.setDockAssist(false)
+		if c.runtime.sample.ChargeSources&sourceHomeBase == 0 {
+			c.startSmartDock()
+		}
 		return c.adapter.SeekDock()
 	}
 	if time.Since(c.runtime.seen) > 1500*time.Millisecond {
@@ -265,7 +295,7 @@ func (c *WSClient) stopAtDock() error {
 	}
 	c.lastAux = motorPWMPayload{}
 	c.autoSideOn = false
-	if c.docking.assist {
+	if c.docking.assist || c.docking.smart != nil {
 		c.dockBeep(1, 6, 84)
 	}
 	return nil
@@ -302,10 +332,10 @@ func (c *WSClient) dockingSnapshot(valid bool) dockingStatus {
 	case c.observedSeeking():
 		phase = "seeking"
 	}
-	return dockingStatus{Phase: phase, MovementLocked: !valid || d.operation != nil || (s.ChargeSources&sourceHomeBase != 0 || (s.Mode != oiModeSafe && s.Mode != oiModeFull)), CameraLocked: d.assist, Error: d.error}
+	return dockingStatus{Phase: phase, MovementLocked: !valid || d.operation != nil || d.smart != nil || (s.ChargeSources&sourceHomeBase != 0 || (s.Mode != oiModeSafe && s.Mode != oiModeFull)), CameraLocked: d.assist, Error: d.error}
 }
 
 func (c *WSClient) observedSeeking() bool {
 	s := c.runtime.sample
-	return s.ChargeSources&sourceHomeBase == 0 && s.Mode == oiModePassive && c.docking.moving
+	return s.ChargeSources&sourceHomeBase == 0 && (c.docking.smart != nil || (s.Mode == oiModePassive && c.docking.moving))
 }

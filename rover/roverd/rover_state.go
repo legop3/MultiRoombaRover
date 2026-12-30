@@ -85,8 +85,8 @@ func (c *WSClient) ObserveHardware(ctx context.Context, samples <-chan SensorSam
 				}
 			}
 			c.publishHardwareState(true)
-			// Do not let automatic charging interrupt a local undock sequence.
-			if c.autoCharge != nil && c.docking.operation == nil {
+			// Do not let automatic charging interrupt a local docking or undock sequence.
+			if c.autoCharge != nil && c.docking.operation == nil && c.docking.smart == nil {
 				c.autoCharge.processSample(sample)
 			}
 			c.commandMu.Unlock()
@@ -123,7 +123,7 @@ func (c *WSClient) publishHardwareState(valid bool) {
 		s.Battery = BatteryState{}
 	} else {
 		sample := c.runtime.sample
-		s.DrivingMode = boolValue(sample.Mode == oiModeSafe || sample.Mode == oiModeFull)
+		s.DrivingMode = boolValue(c.docking.smart == nil && (sample.Mode == oiModeSafe || sample.Mode == oiModeFull))
 		s.Docked = boolValue(sample.ChargeSources&sourceHomeBase != 0)
 		s.Docking = boolValue(c.observedSeeking())
 		charge, full, warn, urgent := float64(sample.Charge), float64(c.cfg.Battery.Full), float64(c.cfg.Battery.Warn), float64(c.cfg.Battery.Urgent)

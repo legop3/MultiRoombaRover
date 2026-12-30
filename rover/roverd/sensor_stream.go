@@ -137,6 +137,14 @@ func decodeSensorSample(frame []byte) (SensorSample, bool) {
 			sample.Capacity = binary.BigEndian.Uint16(segment[24:26])
 			sample.LeftEncoder = binary.BigEndian.Uint16(segment[52:54])
 			sample.RightEncoder = binary.BigEndian.Uint16(segment[54:56])
+			sample.Bump = segment[0]&0x03 != 0
+			sample.WheelOvercurrent = segment[7]&0x18 != 0
+			sample.IROmni, sample.IRLeft, sample.IRRight = segment[10], segment[69], segment[70]
+			sample.CliffFrontLeft = binary.BigEndian.Uint16(segment[30:32])
+			sample.CliffFrontRight = binary.BigEndian.Uint16(segment[32:34])
+			for i := range sample.LightBump {
+				sample.LightBump[i] = binary.BigEndian.Uint16(segment[57+2*i:])
+			}
 		}
 		idx += size
 	}

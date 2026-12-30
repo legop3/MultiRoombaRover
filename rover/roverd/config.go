@@ -182,13 +182,14 @@ type Config struct {
 	Audio         AudioConfig         `json:"audio"`
 	AutoSideBrush AutoSideBrushConfig `json:"autoSideBrush"`
 	Private       PrivateConfig       `json:"private"`
+	SmartDocking  bool                `json:"smartDocking" jsonschema:"title=Smart docking,description=Measure the dock and line up with it when docking automatically. Off leaves docking to the Roomba itself."`
 }
 
 // DefaultConfig supplies initial settings; persisted and remotely submitted
 // configuration is always a complete object.
 func DefaultConfig() Config {
 	cfg := Config{
-		Name: "rover", ServerURL: "ws://localhost:65037/rover",
+		Name: "rover", ServerURL: "ws://localhost:65037/rover", SmartDocking: true,
 		Serial:  SerialConfig{Device: "/dev/ttyUSB0", Baud: 115200},
 		Battery: BatteryConfig{Full: 2068, Warn: 1700, Urgent: 1650},
 		PiGPIO: PiGPIOConfig{
