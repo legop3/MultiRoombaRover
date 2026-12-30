@@ -38,6 +38,7 @@ type smartDock struct {
 	slip       time.Time // wheels skidded then, earlier positions do not fit later ones
 	sent       [2]int
 	stuckTimes int
+	doubts     int // base scans in a row that did not find both of its sides
 }
 
 type dockReading struct {
@@ -65,7 +66,10 @@ const (
 	dockBaseFar  = 124.0
 	// Docks in a row send identical codes. A rover's width is as close as they
 	// can stand, so only readings within half of that belong to this one.
-	dockLane     = 175.0
+	dockLane = 175.0
+	// The base only has to be clearly darker than the floor next to it: some
+	// front cliff sensors still read four fifths of their floor level over it.
+	dockBaseDark = .86
 	dockBeamHalf = 25.0 // half the width of the overlap of both beams (mm)
 	dockSlow     = 28   // the slowest speed the wheels really hold (mm/s)
 	dockSpeed    = 57
@@ -459,13 +463,32 @@ func (d *smartDock) driveToBase(line dockLine, dist float64) (dockLine, string) 
 	if why != "base" {
 		return line, why
 	}
+	shifted := 0.0 // the last move, if it was only a guess
 	for i := 0; i < 6; i++ {
+		from := time.Now()
 		right, result := d.measureBase(line.axis)
 		if d.settled() {
 			return line, d.seatedOr("contact lost")
 		}
-		if result == baseUnclear {
-			return line, "base not clear"
+		if result == baseMeasured {
+			d.doubts = 0
+		} else {
+			// A weak or dirty cliff sensor never sees its side of the base, and
+			// would send us away from a dock we are lined up with. The beams are
+			// too wide to tell the middle, but when they also say we are in front,
+			// trying costs less than shifting again.
+			d.doubts++
+			if d.doubts > 1 && d.betweenBeams(from, line.axis) {
+				d.say("base check disagrees with the beams, trying anyway")
+				if shifted != 0 && !d.shiftOver(line.axis, -shifted) {
+					return line, d.missedShift()
+				}
+				line.offset += d.leftOf(line)
+				return line, "centered"
+			}
+			if result == baseUnclear {
+				return line, "base not clear"
+			}
 		}
 		d.say("base is %.0fmm to the right", right)
 		line.offset += d.leftOf(line) - right
@@ -473,28 +496,53 @@ func (d *smartDock) driveToBase(line dockLine, dist float64) (dockLine, string) 
 			d.beep(8, 76, 79)
 			return line, "centered"
 		}
-		// Correct right here with short moves: wheels slip on a long trip out and
-		// back, which loses more than was measured.
-		shift := math.Max(-50, math.Min(50, right))
-		lean := math.Asin(shift / 90)
-		d.turnTo(line.axis + lean)
-		d.move(-90, dockSpeed, nil)
-		d.turnTo(line.axis)
-		at = time.Now()
-		why = d.move(150, dockSpeed, func() string {
-			if d.overBase(at) {
-				return "base"
-			}
-			return ""
-		})
-		if d.dockedNow() {
-			return line, d.seatedOr("contact lost")
+		shifted = 0
+		if result == baseSideOnly {
+			shifted = right
 		}
-		if why != "base" {
-			return line, "base not met again"
+		if !d.shiftOver(line.axis, right) {
+			return line, d.missedShift()
 		}
 	}
 	return line, "could not get centered"
+}
+
+// shiftOver moves right by up to 50mm right at the dock, ending over its base again.
+// Short moves, because wheels slip on a long trip out and back, which loses more
+// than was measured.
+func (d *smartDock) shiftOver(axis, right float64) bool {
+	right = math.Max(-50, math.Min(50, right))
+	d.turnTo(axis + math.Asin(right/90))
+	d.move(-90, dockSpeed, nil)
+	d.turnTo(axis)
+	at := time.Now()
+	return d.move(150, dockSpeed, func() string {
+		if d.overBase(at) {
+			return "base"
+		}
+		return ""
+	}) == "base"
+}
+
+func (d *smartDock) missedShift() string {
+	if d.dockedNow() {
+		return d.seatedOr("contact lost")
+	}
+	return "base not met again"
+}
+
+// betweenBeams is true when both beams were heard with the nose on the axis.
+func (d *smartDock) betweenBeams(from time.Time, axis float64) bool {
+	both, heard := 0, 0
+	for _, o := range d.since(from) {
+		if o.side() != 0 && math.Abs(wrapAngle(o.h-axis)) < .1 {
+			heard++
+			if o.side() == 'B' {
+				both++
+			}
+		}
+	}
+	return both >= 2 && both*2 > heard
 }
 
 func (d *smartDock) seatedOr(otherwise string) string {
@@ -622,7 +670,7 @@ func (d *smartDock) floorLevels() (left, right float64) {
 	for _, o := range recent {
 		left, right = math.Max(left, o.cliffLeft), math.Max(right, o.cliffRight)
 	}
-	return left * .62, right * .62
+	return left * dockBaseDark, right * dockBaseDark
 }
 
 type baseResult int
