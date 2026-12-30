@@ -299,6 +299,16 @@ async function runRestart() {
   writeStatus(await inspectImageStatus());
   return 'The application container restarted successfully.';
 }
+async function removeUnusedImages() {
+  try {
+    const { SpaceReclaimed } = await docker.pruneImages({
+      filters: { dangling: ['false'], label: ['org.opencontainers.image.title=MultiRoombaRover'] },
+    });
+    logOutput(`Removed unused images, freeing ${Math.round(SpaceReclaimed / 1e6)} MB`);
+  } catch (error) {
+    logOutput(`Image cleanup failed: ${error.message}`);
+  }
+}
 
 async function runUpdate({ imageReference, tag }) {
   writeStatus({ message: `Pulling ${imageReference}…`, rollback: null });
@@ -328,6 +338,7 @@ async function runUpdate({ imageReference, tag }) {
       availableImage: targetImage.Id,
       updateAvailable: false,
     });
+    await removeUnusedImages();
     return previousImage === targetImage.Id
       ? 'The current application image was restarted successfully.'
       : 'The application was updated successfully.';
