@@ -1,23 +1,26 @@
-import { dockTelemetryEqual, selectDockTelemetry } from '../../telemetry/telemetryViews.js';
-import { useTelemetrySelector } from '../../telemetry/TelemetryContext.jsx';
 // Gamepad Input Manager
 // Purpose: Converts polled gamepad state into normalized control actions/commands. Scope: Integrates bindings, deadzone math, and dispatch callbacks for driving.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useControlActions, useControlSelector } from '../ControlContext.jsx';
+import { dockTelemetryEqual, selectDockTelemetry } from '../../telemetry/telemetryViews.js';
+import { useTelemetrySelector } from '../../telemetry/TelemetryContext.jsx';
 import { useSettingsNamespace } from '../../settings/index.js';
 import {
   GAMEPAD_SETTINGS_DEFAULTS,
   GAMEPAD_PROFILE_DEFAULT,
   VIDEO_SETTINGS_DEFAULTS,
 } from '../../settings/namespaces.js';
+import { computeGamepadOutputs } from './gamepadBindings.js';
 import {
-  advanceCameraAngle,
-  computeGamepadOutputs,
   createProfileForPad,
   getPadSignature,
   pickActivePad,
   resolveGamepadProfile,
-} from './gamepadBindings.js';
+} from './gamepadProfiles.js';
+import { computeGamepadAuxMotors } from './gamepadAuxMotors.js';
+import { createCameraStick } from './gamepadCameraStick.js';
+import { hasMeaningfulControllerChange, isControllerNeutral } from './gamepadActivity.js';
+import { ZERO_AUX, ZERO_VECTOR, areAuxEqual, areVectorsEqual } from './motionState.js';
 import { subscribeGamepadHub } from './gamepadHub.js';
 import { isTextEntryActive } from './inputFocusUtils.js';
 import {
@@ -25,55 +28,20 @@ import {
   markControllerDisconnected,
   markControllerInputActive,
 } from './controllerRuntime.js';
-import { useChatActions, useChatFocus } from '../../chat/ChatContext.jsx';
+import { useChatActions, useChatFocus } from '../../chat/chatContexts.js';
 import { useSessionActions, useSessionSelector } from '../../session/SessionContext.jsx';
 import { cycleRoomLights, cycleVideoFilter, stepSongNote, toggleDocking } from './inputActions.js';
 
 const SOURCE = 'gamepad';
-const ZERO_VECTOR = { x: 0, y: 0, boost: false };
-const ZERO_AUX = { main: 0, side: 0, vacuum: 0 };
 const DRIVE_RATE_MS = 100;
 const AUX_RATE_MS = 100;
-const CONTROLLER_ACTIVITY_AXIS_MIN = 0.24;
-const CONTROLLER_ACTIVITY_AXIS_DELTA = 0.08;
-
-function areVectorsEqual(a, b) {
-  return a && b && a.x === b.x && a.y === b.y && a.boost === b.boost;
-}
-
-function areAuxEqual(a, b) {
-  return a && b && a.main === b.main && a.side === b.side && a.vacuum === b.vacuum;
-}
 
 function vectorMagnitude(vector) {
-  if (!vector) return 0;
   return Math.hypot(vector.x || 0, vector.y || 0);
 }
 
 function isAuxIdle(aux) {
-  if (!aux) return true;
   return !aux.main && !aux.side && !aux.vacuum;
-}
-
-function hasMeaningfulControllerChange(pad, previous) {
-  if (!previous) {
-    return pad.buttons.some((button) => button.pressed) ||
-      pad.axes.some((axis) => Math.abs(axis) >= CONTROLLER_ACTIVITY_AXIS_MIN);
-  }
-  const buttonPressed = pad.buttons.some(
-    (button, index) => button.pressed && !previous.buttons?.[index]?.pressed,
-  );
-  if (buttonPressed) return true;
-  return pad.axes.some((axis, index) => {
-    const oldAxis = previous.axes?.[index] ?? 0;
-    return Math.abs(axis) >= CONTROLLER_ACTIVITY_AXIS_MIN &&
-      Math.abs(axis - oldAxis) >= CONTROLLER_ACTIVITY_AXIS_DELTA;
-  });
-}
-
-function isControllerNeutral(pad) {
-  return !pad.buttons.some((button) => button.pressed || button.value > 0.1) &&
-    !pad.axes.some((axis) => Math.abs(axis) > 0.2);
 }
 
 export default function GamepadInputManager() {
@@ -113,8 +81,7 @@ export default function GamepadInputManager() {
   const buttonStateRef = useRef(new Map());
   const lastDriveSentAtRef = useRef(0);
   const lastAuxSentAtRef = useRef(0);
-  const lastServoAtRef = useRef(0);
-  const lastServoAngleRef = useRef(null);
+  const [cameraStick] = useState(createCameraStick);
   const previousPadRef = useRef(null);
   const lastConnectedSignatureRef = useRef(null);
   const lastConnectedInstanceKeyRef = useRef(null);
@@ -158,55 +125,6 @@ export default function GamepadInputManager() {
     const wasPressed = buttonStateRef.current.get(actionId) || false;
     buttonStateRef.current.set(actionId, pressed);
     return pressed === wasPressed ? null : pressed;
-  }, []);
-
-  const handleCameraAxis = useCallback((axisValue, calibration) => {
-    const latest = latestRef.current;
-    const config = latest?.cameraConfig;
-    if (!latest || !config) return;
-    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    const cameraMode = calibration?.cameraMode ?? 'velocity';
-    const sensitivity = calibration?.cameraSensitivity ?? 60;
-    const min = typeof config.minAngle === 'number' ? config.minAngle : -45;
-    const max = typeof config.maxAngle === 'number' ? config.maxAngle : 45;
-    if (cameraMode === 'velocity') {
-      if (Math.abs(axisValue) <= 0.001) {
-        /* Neutral is the safe synchronization point: no controller motion is being integrated, so
-           an angle changed by another UI can replace our accumulator without causing jitter. */
-        if (typeof latest.cameraAngle === 'number') lastServoAngleRef.current = latest.cameraAngle;
-        lastServoAtRef.current = now;
-        return;
-      }
-      const dt = Math.min(50, now - lastServoAtRef.current || 16);
-      const baseline =
-        typeof lastServoAngleRef.current === 'number'
-          ? lastServoAngleRef.current
-          : typeof latest.cameraAngle === 'number'
-          ? latest.cameraAngle
-          : typeof config.homeAngle === 'number'
-          ? config.homeAngle
-          : 0;
-      const nextAngle = advanceCameraAngle(baseline, axisValue, sensitivity, dt, { min, max });
-      latest.setServoAngle(nextAngle);
-      lastServoAngleRef.current = nextAngle;
-      lastServoAtRef.current = now;
-      return;
-    }
-    const home = typeof config.homeAngle === 'number' ? config.homeAngle : (min + max) / 2;
-    const angle =
-      axisValue < 0
-        ? home + axisValue * (home - min)
-        : home + axisValue * (max - home);
-    if (
-      typeof lastServoAngleRef.current === 'number' &&
-      Math.abs(lastServoAngleRef.current - angle) < 0.35 &&
-      now - lastServoAtRef.current < 80
-    ) {
-      return;
-    }
-    lastServoAtRef.current = now;
-    lastServoAngleRef.current = angle;
-    latest.setServoAngle(angle);
   }, []);
 
   const neutralizeController = useCallback((latest) => {
@@ -368,39 +286,7 @@ export default function GamepadInputManager() {
         }
       }
 
-      const auxSideScale = profile.calibration?.auxSideScale ?? 0.55;
-      const mainMagnitude = Math.round(Math.min(Math.abs(outputs.auxAxis.main), 1) * 127);
-      const sideMagnitude = Math.round(Math.min(Math.abs(outputs.auxAxis.side), 1) * 127);
-      const main = reverseStateRef.current.main ? -mainMagnitude : mainMagnitude;
-      const side = reverseStateRef.current.side
-        ? -Math.round(sideMagnitude * auxSideScale)
-        : Math.round(sideMagnitude * auxSideScale);
-      /* Digital bindings intentionally override proportional axes. This mirrors keyboard aux
-         precedence exactly while preserving the controller-friendly analog defaults. */
-      let aux = {
-        main: outputs.buttons.auxMainForward
-          ? 127
-          : outputs.buttons.auxMainReverse
-          ? -127
-          : outputs.auxAxis.main !== 0
-          ? main
-          : 0,
-        side: outputs.buttons.auxSideForward
-          ? 127
-          : outputs.buttons.auxSideReverse
-          ? -70
-          : outputs.auxAxis.side !== 0
-          ? side
-          : 0,
-        vacuum: (outputs.buttons.vacuum || outputs.buttons.auxVacuumFast)
-          ? 127
-          : outputs.buttons.auxVacuumSlow
-          ? 50
-          : 0,
-      };
-      if (outputs.buttons.allAux || outputs.buttons.auxAllForward) {
-        aux = { main: 127, side: 127, vacuum: 127 };
-      }
+      const aux = computeGamepadAuxMotors(outputs, reverseStateRef.current, profile.calibration);
       if (!areAuxEqual(aux, lastAuxRef.current)) {
         const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
         if (isAuxIdle(aux) || now - lastAuxSentAtRef.current >= AUX_RATE_MS) {
@@ -452,7 +338,13 @@ export default function GamepadInputManager() {
         !handledAsPtzZoom &&
         (cameraCalibration?.cameraMode === 'velocity' || Math.abs(outputs.cameraAxis) > 0.001)
       ) {
-        handleCameraAxis(outputs.cameraAxis, cameraCalibration);
+        cameraStick({
+          axisValue: outputs.cameraAxis,
+          calibration: cameraCalibration,
+          config: latest.cameraConfig,
+          currentAngle: latest.cameraAngle,
+          setAngle: latest.setServoAngle,
+        });
       }
 
       /* Raw values remain in the dedicated hub used by diagnostics. The shared reducer only
@@ -474,7 +366,7 @@ export default function GamepadInputManager() {
       if (latest) neutralizeController(latest);
       markControllerDisconnected(lastConnectedSignatureRef.current);
     };
-  }, [ensureProfile, takeButtonChange, handleCameraAxis, neutralizeController]);
+  }, [ensureProfile, takeButtonChange, cameraStick, neutralizeController]);
 
   return null;
 }

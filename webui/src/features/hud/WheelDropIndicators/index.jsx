@@ -1,10 +1,8 @@
 // New Generation Wheel Drop Indicators
 // Purpose: Mirrors the top-down map's red wheel overlay at the left and right video edges.
 // Scope: Displays the two physical wheel-drop booleans without generic HUD chrome or control behavior.
-import {
-  shallowObjectEqual,
-  useVisualTelemetrySelector,
-} from '../../../core/telemetry/TelemetryContext.jsx';
+import { useVisualTelemetrySelector } from '../../../core/telemetry/TelemetryContext.jsx';
+import { shallowObjectEqual } from '../../../lib/shallowEqual.js';
 import './styles.css';
 
 const EMPTY_WHEEL_DROPS = Object.freeze({ left: false, right: false });

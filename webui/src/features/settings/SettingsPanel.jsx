@@ -3,7 +3,7 @@
 import Tabs, { Tab, TabList, TabPanel, TabPanels } from '../../ui/Tabs.jsx';
 import AdminTab from './AdminTab.jsx';
 import GamepadMappingSettings from './GamepadMappingSettings/index.jsx';
-import KeymapSettings from './KeymapSettings.jsx';
+import KeymapSettings from './KeymapSettings/index.jsx';
 import UserOptionsTab from './UserOptionsTab.jsx';
 
 export default function SettingsPanel() {

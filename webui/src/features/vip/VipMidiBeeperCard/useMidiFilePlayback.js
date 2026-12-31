@@ -9,14 +9,10 @@ import {
   DEFAULT_FILE_NOTE_TICKS,
   MAX_FILE_NOTE_TICKS,
 } from './constants.js';
-import {
-  arrangeRoombaBeeperEvents,
-  buildRoombaSongChunks,
-  getDefaultSelectedPartIds,
-  getNow,
-  getPresetPartIds,
-  parseMidiFile,
-} from './midiBeeperUtils.js';
+import { getNow } from './roombaNotes.js';
+import { arrangeRoombaBeeperEvents, buildRoombaSongChunks } from './songArranger.js';
+import { getDefaultSelectedPartIds, getPresetPartIds } from './playableParts.js';
+import { parseMidiFile } from './midiFile.js';
 
 export default function useMidiFilePlayback({ roverId, beeper, onStart }) {
   const { resetStats, sendChunk, setMessage } = beeper;

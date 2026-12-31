@@ -6,6 +6,7 @@ const fs = require('fs');
 const fsp = require('fs/promises');
 const sharp = require('sharp');
 
+const config = require('../../globals/config');
 const logger = require('../../globals/logger').child('embedService');
 const { getMode } = require('../modeManager');
 const roverManager = require('../roverManager');
@@ -14,8 +15,8 @@ const { getRoomCameras, getRoomCameraState } = require('../roomCameraService');
 const { resolveDataPath } = require('../../helpers/dataPaths');
 const { resolveSiteMetadata } = require('../../helpers/siteMetadata');
 
-const INDEX_HTML_PATH = path.join(__dirname, '..', '..', '..', 'public', 'index.html');
-const BITMAP_PATH = path.join(__dirname, '..', '..', '..', 'public', 'bitmap.png');
+const INDEX_HTML_PATH = path.join(config.staticDir, 'index.html');
+const BITMAP_PATH = path.join(config.staticDir, 'bitmap.png');
 const ANALYTICS_HTML_PATH = resolveDataPath('analytics.html');
 const ANALYTICS_PLACEHOLDER = '<!-- analytics:inject -->';
 const SITE_METADATA_PLACEHOLDER = '<!-- site-metadata:inject -->';

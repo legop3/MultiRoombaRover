@@ -1,17 +1,16 @@
-import { dockTelemetryEqual, selectDockTelemetry } from '../../telemetry/telemetryViews.js';
-import { useTelemetrySelector } from '../../telemetry/TelemetryContext.jsx';
 // Keyboard Input Manager
 // Purpose: Captures and translates keyboard events into normalized control intents. Scope: Owns keydown/keyup listeners and dispatch coordination for drive controls.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useControlActions, useControlSelector } from '../ControlContext.jsx';
-import { useChatActions, useChatFocus } from '../../chat/ChatContext.jsx';
+import { dockTelemetryEqual, selectDockTelemetry } from '../../telemetry/telemetryViews.js';
+import { useTelemetrySelector } from '../../telemetry/TelemetryContext.jsx';
+import { useChatActions, useChatFocus } from '../../chat/chatContexts.js';
 import { useSessionActions, useSessionSelector } from '../../session/SessionContext.jsx';
 import { normalizeKeymapEntries, tokensForEvent } from '../keymapUtils.js';
 import { isKeyboardCaptureLocked } from './keyboardCaptureLock.js';
 import { markKeyboardInputActive } from './controllerRuntime.js';
 import { isTextInputElement } from './inputFocusUtils.js';
 import { useSettingsNamespace } from '../../settings/index.js';
-import { INPUT_SETTINGS_DEFAULTS } from '../../settings/namespaces.js';
 import { SONG_REPEAT_MS } from '../constants.js';
 import {
   bindingActive,
@@ -21,13 +20,13 @@ import {
   isPrecisionDriveActive,
   resolveKeyboardSpeeds,
 } from './driveIntent.js';
-import { clampTiltSpeed, mapTiltIntervalToSpeed, mapTiltSpeedToInterval } from './tiltSpeed.js';
+import { mapTiltSpeedToInterval, resolveTiltSpeed } from './tiltSpeed.js';
 import { cycleRoomLights, cycleVideoFilter, stepSongNote, toggleDocking } from './inputActions.js';
 import { normalizeVideoFilter } from '../../../lib/videoFilters.js';
+import { createHoldRepeater } from './holdRepeater.js';
+import { ZERO_AUX, ZERO_VECTOR, areAuxEqual, areVectorsEqual } from './motionState.js';
 
 const SOURCE = 'keyboard';
-const ZERO_VECTOR = { x: 0, y: 0, boost: false };
-const ZERO_AUX = { main: 0, side: 0, vacuum: 0 };
 const PRECISION_SERVO_NUDGE_DEGREES = 0.25;
 
 function shouldIgnoreEvent(event) {
@@ -81,19 +80,7 @@ export default function KeyboardInputManager() {
   const keyboardSpeeds = useMemo(() => {
     return resolveKeyboardSpeeds(inputSettings);
   }, [inputSettings]);
-  const servoRepeatMs = useMemo(() => {
-    const defaults = INPUT_SETTINGS_DEFAULTS.keyboard;
-    const current = inputSettings?.keyboard ?? {};
-    const tiltSpeed = clampTiltSpeed(
-      typeof current.tiltSpeed === 'number'
-        ? current.tiltSpeed
-        : typeof current.tiltIntervalMs === 'number'
-          ? mapTiltIntervalToSpeed(current.tiltIntervalMs)
-          : defaults.tiltSpeed,
-      defaults.tiltSpeed,
-    );
-    return mapTiltSpeedToInterval(tiltSpeed);
-  }, [inputSettings?.keyboard]);
+  const servoRepeatMs = mapTiltSpeedToInterval(resolveTiltSpeed(inputSettings?.keyboard));
   const servoStep = useMemo(
     () => Math.abs(cameraNudgeDegrees || 1),
     [cameraNudgeDegrees],
@@ -102,8 +89,6 @@ export default function KeyboardInputManager() {
   const activeTokensRef = useRef(new Set());
   const lastVectorRef = useRef(ZERO_VECTOR);
   const lastAuxRef = useRef(ZERO_AUX);
-  const servoIntervalRef = useRef(null);
-  const songIntervalRef = useRef(null);
   const hornActiveRef = useRef(false);
   // Global keyboard listeners must stay mounted while React state churns underneath them. This
   // ref is rewritten after every commit so the stable handlers can still use fresh settings,
@@ -124,19 +109,11 @@ export default function KeyboardInputManager() {
       servo UI in lockstep with the actual precision-driving intent.
     */
     latest.setCameraPrecisionMode(precisionActive);
-    if (
-      vector.x !== lastVectorRef.current.x ||
-      vector.y !== lastVectorRef.current.y ||
-      vector.boost !== lastVectorRef.current.boost
-    ) {
+    if (!areVectorsEqual(vector, lastVectorRef.current)) {
       lastVectorRef.current = vector;
       latest.setDriveVector(vector, { source: SOURCE, speedOptions });
     }
-    if (
-      aux.main !== lastAuxRef.current.main ||
-      aux.side !== lastAuxRef.current.side ||
-      aux.vacuum !== lastAuxRef.current.vacuum
-    ) {
+    if (!areAuxEqual(aux, lastAuxRef.current)) {
       lastAuxRef.current = aux;
       latest.setAuxMotors(aux);
     }
@@ -147,25 +124,34 @@ export default function KeyboardInputManager() {
     });
   }, []);
 
-  const stopServoLoop = useCallback(() => {
-    if (servoIntervalRef.current) {
-      clearTimeout(servoIntervalRef.current);
-      servoIntervalRef.current = null;
-    }
-  }, []);
-
-  const computeServoDirection = useCallback(() => {
+  // Signed direction of a pair of opposing keys; pressing both cancels out.
+  const heldDirection = useCallback((upAction, downAction) => {
     const latest = latestRef.current;
     if (!latest) return 0;
-    const tokensSnapshot = new Set(activeTokensRef.current);
-    const up = bindingActive(latest.keymap.cameraUp, tokensSnapshot);
-    const down = bindingActive(latest.keymap.cameraDown, tokensSnapshot);
+    const up = bindingActive(latest.keymap[upAction], activeTokensRef.current);
+    const down = bindingActive(latest.keymap[downAction], activeTokensRef.current);
     return (up ? 1 : 0) - (down ? 1 : 0);
   }, []);
 
-  const ensureServoLoop = useCallback(() => {
-    const direction = computeServoDirection();
-    if (direction === 0) {
+  const cameraRepeater = useMemo(() => createHoldRepeater(() => {
+    const direction = heldDirection('cameraUp', 'cameraDown');
+    if (direction === 0) return null;
+    const latest = latestRef.current;
+    const precisionActive = isPrecisionDriveActive(activeTokensRef.current, latest.keymap);
+    const step = precisionActive ? PRECISION_SERVO_NUDGE_DEGREES : latest.servoStep;
+    if (!latest.setCameraAxisIntent(direction)) latest.nudgeServo(direction * step);
+    return latest.servoRepeatMs;
+  }), [heldDirection]);
+
+  const songRepeater = useMemo(() => createHoldRepeater(() => {
+    const direction = heldDirection('songNoteUp', 'songNoteDown');
+    if (direction === 0) return null;
+    stepSongNote(latestRef.current, direction);
+    return SONG_REPEAT_MS;
+  }), [heldDirection]);
+
+  const updateRepeaters = useCallback(() => {
+    if (heldDirection('cameraUp', 'cameraDown') === 0) {
       /*
         Keyup must publish a real neutral PTZ zoom intent before the repeat loop
         disappears. Rover servos ignore this generic axis release and retain
@@ -173,78 +159,21 @@ export default function KeyboardInputManager() {
         whenever PTZ is not the active target.
       */
       latestRef.current?.setCameraAxisIntent(0);
-      stopServoLoop();
-      return;
+      cameraRepeater.stop();
+    } else {
+      cameraRepeater.start();
     }
-    if (servoIntervalRef.current) {
-      return;
-    }
-    const tick = () => {
-      const nextDirection = computeServoDirection();
-      if (nextDirection === 0) {
-        stopServoLoop();
-        return;
-      }
-      const latest = latestRef.current;
-      if (!latest) {
-        stopServoLoop();
-        return;
-      }
-      const tokensSnapshot = new Set(activeTokensRef.current);
-      const precisionActive = isPrecisionDriveActive(tokensSnapshot, latest.keymap);
-      const servoStep = precisionActive ? PRECISION_SERVO_NUDGE_DEGREES : latest.servoStep;
-      if (!latest.setCameraAxisIntent(nextDirection)) {
-        latest.nudgeServo(nextDirection * servoStep);
-      }
-      servoIntervalRef.current = setTimeout(tick, latest.servoRepeatMs);
-    };
-    servoIntervalRef.current = setTimeout(tick, 0);
-  }, [computeServoDirection, stopServoLoop]);
-
-  const stopSongLoop = useCallback(() => {
-    if (songIntervalRef.current) {
-      clearTimeout(songIntervalRef.current);
-      songIntervalRef.current = null;
-    }
-  }, []);
-
-  const computeSongDirection = useCallback(() => {
-    const latest = latestRef.current;
-    if (!latest) return 0;
-    const tokensSnapshot = new Set(activeTokensRef.current);
-    const up = bindingActive(latest.keymap.songNoteUp, tokensSnapshot);
-    const down = bindingActive(latest.keymap.songNoteDown, tokensSnapshot);
-    return (up ? 1 : 0) - (down ? 1 : 0);
-  }, []);
-
-  const ensureSongLoop = useCallback(() => {
-    const direction = computeSongDirection();
-    if (direction === 0) {
-      stopSongLoop();
-      return;
-    }
-    if (songIntervalRef.current) {
-      return;
-    }
-    const tick = () => {
-      const nextDirection = computeSongDirection();
-      if (nextDirection === 0) {
-        stopSongLoop();
-        return;
-      }
-      if (latestRef.current) stepSongNote(latestRef.current, nextDirection);
-      songIntervalRef.current = setTimeout(tick, SONG_REPEAT_MS);
-    };
-    songIntervalRef.current = setTimeout(tick, 0);
-  }, [computeSongDirection, stopSongLoop]);
+    if (heldDirection('songNoteUp', 'songNoteDown') === 0) songRepeater.stop();
+    else songRepeater.start();
+  }, [cameraRepeater, heldDirection, songRepeater]);
 
   const resetAll = useCallback(() => {
     const latest = latestRef.current;
     activeTokensRef.current.clear();
     lastVectorRef.current = ZERO_VECTOR;
     lastAuxRef.current = ZERO_AUX;
-    stopServoLoop();
-    stopSongLoop();
+    cameraRepeater.stop();
+    songRepeater.stop();
     if (hornActiveRef.current) {
       hornActiveRef.current = false;
       latest?.stopHorn();
@@ -253,7 +182,7 @@ export default function KeyboardInputManager() {
     latest?.setCameraPrecisionMode(false);
     latest?.stopAllMotion();
     latest?.registerInputState(SOURCE, { keys: [], vector: ZERO_VECTOR, aux: ZERO_AUX });
-  }, [stopServoLoop, stopSongLoop]);
+  }, [cameraRepeater, songRepeater]);
 
   useLayoutEffect(() => {
     // The assignment lives in a layout effect instead of render because the current React lint
@@ -325,33 +254,23 @@ export default function KeyboardInputManager() {
       const newlyPressed = tokens.filter((token) => !activeTokensRef.current.has(token));
       newlyPressed.forEach((token) => activeTokensRef.current.add(token));
 
-      if (newlyPressed.length > 0) {
-        if (newlyPressed.some((token) => latest.keymap.driveMacro?.has(token))) {
-          latest.undock();
-        } else if (newlyPressed.some((token) => latest.keymap.dockMacro?.has(token))) {
-          toggleDocking(latest);
-        } else if (newlyPressed.some((token) => latest.keymap.headlightToggle?.has(token))) {
-          latest.toggleHeadlight();
-        } else if (newlyPressed.some((token) => latest.keymap.laserToggle?.has(token))) {
-          latest.toggleLaser();
-        } else if (newlyPressed.some((token) => latest.keymap.videoFilterCycle?.has(token))) {
-          cycleVideoFilter(latest);
-        } else if (newlyPressed.some((token) => latest.keymap.hornHonk?.has(token))) {
-          if (!hornActiveRef.current) {
-            const started = latest.startHorn();
-            hornActiveRef.current = Boolean(started);
-          }
-        } else if (newlyPressed.some((token) => latest.keymap.micPtt?.has(token))) {
-          latest.setMicPttActive(true);
-        } else if (newlyPressed.some((token) => latest.keymap.homeAssistantOn?.has(token))) {
-          cycleRoomLights(latest, 'on');
-        } else if (newlyPressed.some((token) => latest.keymap.homeAssistantOff?.has(token))) {
-          cycleRoomLights(latest, 'off');
-        }
-      }
+      // A key bound to several actions only runs the first one in this order.
+      const pressActions = {
+        driveMacro: latest.undock,
+        dockMacro: () => toggleDocking(latest),
+        headlightToggle: latest.toggleHeadlight,
+        laserToggle: latest.toggleLaser,
+        videoFilterCycle: () => cycleVideoFilter(latest),
+        hornHonk: () => { if (!hornActiveRef.current) hornActiveRef.current = Boolean(latest.startHorn()); },
+        micPtt: () => latest.setMicPttActive(true),
+        homeAssistantOn: () => cycleRoomLights(latest, 'on'),
+        homeAssistantOff: () => cycleRoomLights(latest, 'off'),
+      };
+      const pressedAction = Object.keys(pressActions).find((actionId) =>
+        newlyPressed.some((token) => latest.keymap[actionId]?.has(token)));
+      if (pressedAction) pressActions[pressedAction]();
 
-      ensureServoLoop();
-      ensureSongLoop();
+      updateRepeaters();
       driveFromKeys();
     }
 
@@ -368,8 +287,7 @@ export default function KeyboardInputManager() {
       if (!bindingActive(latest.keymap.micPtt, activeTokensRef.current)) {
         latest.setMicPttActive(false);
       }
-      ensureServoLoop();
-      ensureSongLoop();
+      updateRepeaters();
       driveFromKeys();
     }
 
@@ -388,7 +306,7 @@ export default function KeyboardInputManager() {
       window.removeEventListener('keyup', handleKeyUp, { capture: true });
       window.removeEventListener('blur', handleBlur);
     };
-  }, [driveFromKeys, ensureServoLoop, ensureSongLoop, resetAll]);
+  }, [driveFromKeys, resetAll, updateRepeaters]);
 
   const latestResetAllRef = useRef(resetAll);
   useEffect(() => {
@@ -405,10 +323,10 @@ export default function KeyboardInputManager() {
 
   useEffect(
     () => () => {
-      stopServoLoop();
-      stopSongLoop();
+      cameraRepeater.stop();
+      songRepeater.stop();
     },
-    [stopServoLoop, stopSongLoop],
+    [cameraRepeater, songRepeater],
   );
 
   return null;

@@ -7,7 +7,7 @@ import {
   createProfileForPad,
   pickActivePad,
   resolveGamepadProfile,
-} from '../../../core/controls/inputs/gamepadBindings.js';
+} from '../../../core/controls/inputs/gamepadProfiles.js';
 import { useGamepadHubState } from '../../../core/controls/inputs/gamepadHub.js';
 import { acquireControllerControlLock } from '../../../core/controls/inputs/controllerRuntime.js';
 import { ACTIONS } from './constants.js';

@@ -2,7 +2,7 @@
 // Purpose: Defines small, stable telemetry projections for UI components.
 // Scope: Keeps rendering subscriptions focused on the sensor fields each view actually uses.
 
-import { shallowArrayEqual, shallowObjectEqual } from './TelemetryContext.jsx';
+import { shallowArrayEqual, shallowObjectEqual } from '../../lib/shallowEqual.js';
 
 const EMPTY_BATTERY_TELEMETRY = Object.freeze({
   batteryChargeMah: null,

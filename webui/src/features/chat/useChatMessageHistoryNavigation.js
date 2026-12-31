@@ -2,7 +2,7 @@
 // Purpose: Gives each chat input Bash-style traversal over the shared persisted send history.
 // Scope: Owns only draft/navigation state; it does not register global keys or interact with rover controls.
 import { useCallback, useRef } from 'react';
-import { useChatHistory } from '../../core/chat/ChatContext.jsx';
+import { useChatHistory } from '../../core/chat/chatContexts.js';
 
 export default function useChatMessageHistoryNavigation() {
   const { messageHistory } = useChatHistory();

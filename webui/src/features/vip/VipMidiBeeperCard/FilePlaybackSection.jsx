@@ -9,7 +9,7 @@ import {
   PLAYBACK_MODES,
   PRACTICAL_MIN_NOTE_TICKS,
 } from './constants.js';
-import { clampRoombaDurationTicks } from './midiBeeperUtils.js';
+import { clampRoombaDurationTicks } from './roombaNotes.js';
 
 const PART_PRESETS = [
   { id: 'default', label: 'Default' },

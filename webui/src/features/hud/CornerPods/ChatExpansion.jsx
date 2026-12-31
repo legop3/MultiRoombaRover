@@ -5,7 +5,7 @@ import { FaComment, FaMusic } from 'react-icons/fa';
 import RoverMic from '../../audio/RoverMic/index.jsx';
 import RoverAudioFile from '../../audio/RoverAudioFile.jsx';
 import VipMidiBeeperCard from '../../vip/VipMidiBeeperCard/index.jsx';
-import { useChatActions } from '../../../core/chat/ChatContext.jsx';
+import { useChatActions } from '../../../core/chat/chatContexts.js';
 import { useSessionSelector } from '../../../core/session/SessionContext.jsx';
 import ControlHint from '../../../ui/ControlHint/index.jsx';
 import HudChatInput from '../../chat/HudChatInput.jsx';

@@ -1,5 +1,5 @@
 // Neato Card
-// Purpose: Defines the public Neato activity card and the local helpers/components used in this file.
+// Purpose: Shows the Neato robovac's state and lets people start, dock and locate it.
 // Scope: Keeps Neato state display and commands together because each button's availability depends on the same shared robot telemetry.
 import { useState } from 'react';
 import { useSessionActions, useSessionSelector } from '../../core/session/SessionContext.jsx';
@@ -30,6 +30,28 @@ function StatusTile({ label, value, tone = 'muted', hideLabel = false }) {
   );
 }
 
+const LARGE_BUTTON = 'px-1 py-1 text-base';
+const SMALL_BUTTON = 'w-full px-1 py-0.5 text-xs';
+// `control` names the availability flag the server reports for each action.
+const MAIN_ACTIONS = [
+  { control: 'start', action: 'neatoStart', label: 'Start cleaning', busyLabel: 'Starting...', tone: 'border-sky-300 bg-emerald-600 text-white hover:border-sky-500 hover:bg-emerald-500' },
+  { control: 'sendHome', action: 'neatoSendHome', label: 'Send to dock', busyLabel: 'Sending...', tone: 'border-sky-300 bg-sky-600 text-white hover:border-sky-500 hover:bg-sky-500' },
+];
+const EXTRA_ACTIONS = [
+  { control: 'locate', action: 'neatoLocate', label: 'Play sound', busyLabel: 'Playing...', tone: 'border-sky-300 bg-fuchsia-600 text-white hover:border-sky-500 hover:bg-fuchsia-500' },
+  { control: 'clearErrors', action: 'neatoClearErrors', label: 'Clear errors', busyLabel: 'Clearing...', tone: 'border-sky-300 bg-amber-500 text-slate-900 hover:border-sky-500 hover:bg-amber-400' },
+  { control: 'powerCycle', action: 'neatoPowerCycle', label: 'Power cycle', busyLabel: 'Cycling...', tone: 'border-rose-300 bg-rose-600 text-white hover:border-rose-500 hover:bg-rose-500' },
+];
+
+function RawStatus({ label, value }) {
+  return (
+    <div className="rounded-md bg-slate-800 px-1 py-0.5">
+      <div className="text-[0.72rem] text-slate-300">{label}</div>
+      <div className="font-mono text-sm text-slate-100 break-all">{displayRawState(value)}</div>
+    </div>
+  );
+}
+
 export default function NeatoCard() {
   const enabled = useSessionSelector((state) => isFeatureEnabled(state, 'neato'));
 
@@ -49,14 +71,7 @@ function NeatoCardContent() {
     keep a parallel list of Neato props in every tab layout.
   */
   const neato = useSessionSelector((state) => state.session?.neato || null);
-  const {
-    neatoStart,
-    neatoSendHome,
-    neatoLocate,
-    neatoClearErrors,
-    neatoPowerCycle,
-    neatoSetNavigationMode,
-  } = useSessionActions();
+  const actions = useSessionActions();
   const [working, setWorking] = useState('');
 
   const configured = Boolean(neato?.configured);
@@ -64,38 +79,20 @@ function NeatoCardContent() {
   const docked = Boolean(neato?.telemetry?.extPowerPresent);
   const charging = Boolean(neato?.telemetry?.chargingActive);
 
-  // These values deliberately stay raw. BrainSlug owns their meaning, and a
-  // partial frontend translation would create a second, potentially incorrect
-  // state model instead of showing what the robot actually reported.
-  const uiStateRaw = displayRawState(neato?.telemetry?.uiState);
-  const robotStateRaw = displayRawState(neato?.telemetry?.robotState);
   const battery = neato?.telemetry?.batteryPercent;
   const batteryLabel = Number.isFinite(battery) ? `${battery}%` : '--';
   const voltage = neato?.telemetry?.batteryVoltage;
   const voltageLabel = Number.isFinite(voltage) ? `${voltage.toFixed(2)} V` : '--';
-  const robotError = displayRawState(neato?.telemetry?.robotError);
-  const robotAlert = displayRawState(neato?.telemetry?.robotAlert);
 
   const controls = neato?.controls || {};
-  const canStart = Boolean(controls?.start?.available);
-  const canSendHome = Boolean(controls?.sendHome?.available);
-  const canLocate = Boolean(controls?.locate?.available);
-  const canClearErrors = Boolean(controls?.clearErrors?.available);
-  const canPowerCycle = Boolean(controls?.powerCycle?.available);
+  const usable = (control) => configured && connected && Boolean(controls[control]?.available);
   const navigationMode = controls?.navigationMode || {};
-  const canSetNavigationMode = Boolean(navigationMode.available);
   const navigationModeValue = normalizeState(navigationMode.value);
   const navigationModeOptions = Array.isArray(navigationMode.options) ? navigationMode.options : [];
 
-  const canRunStart = configured && connected && canStart;
-  const canRunSendHome = configured && connected && canSendHome;
-  const canRunLocate = configured && connected && canLocate;
-  const canRunClearErrors = configured && connected && canClearErrors;
-  const canRunPowerCycle = configured && connected && canPowerCycle;
-  const canRunNavigationMode = configured && connected && canSetNavigationMode;
+  const missingControls = [...MAIN_ACTIONS, ...EXTRA_ACTIONS].some(({ control }) => !controls[control]?.available);
 
   const runAction = async (key, fn) => {
-    if (!fn) return;
     setWorking(key);
     try {
       await fn();
@@ -106,6 +103,18 @@ function NeatoCardContent() {
     }
   };
 
+  const renderAction = ({ control, action, label, busyLabel, tone }, size) => (
+    <button
+      key={control}
+      type="button"
+      disabled={!usable(control) || Boolean(working)}
+      onClick={() => runAction(control, actions[action])}
+      className={`rounded-md border font-semibold transition disabled:opacity-50 ${size} ${tone}`}
+    >
+      {working === control ? busyLabel : label}
+    </button>
+  );
+
   const headerStatus = !configured ? 'Not configured' : !connected ? 'Offline' : 'Online';
   const headerTone = !configured ? 'warn' : !connected ? 'danger' : 'good';
 
@@ -115,7 +124,6 @@ function NeatoCardContent() {
   return (
     <CardFrame
       title="Neato Controls"
-     
       className="w-full"
       bodyClassName="text-sm text-slate-200"
       actions={
@@ -134,57 +142,19 @@ function NeatoCardContent() {
         <div className="grid grid-cols-1 gap-0.5 @[28rem]:grid-cols-2">
           <div className="surface-muted grid gap-0.5">
             <p className="text-xs text-slate-300 text-center">Controls</p>
-            <button
-              type="button"
-              disabled={!canRunStart || Boolean(working)}
-              onClick={() => runAction('start', neatoStart)}
-              className="rounded-md border border-sky-300 bg-emerald-600 px-1 py-1 text-base font-semibold text-white transition hover:border-sky-500 hover:bg-emerald-500 disabled:opacity-50"
-            >
-              {working === 'start' ? 'Starting...' : 'Start cleaning'}
-            </button>
-            <button
-              type="button"
-              disabled={!canRunSendHome || Boolean(working)}
-              onClick={() => runAction('sendHome', neatoSendHome)}
-              className="rounded-md border border-sky-300 bg-sky-600 px-1 py-1 text-base font-semibold text-white transition hover:border-sky-500 hover:bg-sky-500 disabled:opacity-50"
-            >
-              {working === 'sendHome' ? 'Sending...' : 'Send to dock'}
-            </button>
+            {MAIN_ACTIONS.map((entry) => renderAction(entry, LARGE_BUTTON))}
             <div className="grid grid-cols-3 gap-0.5">
-              <button
-                type="button"
-                disabled={!canRunLocate || Boolean(working)}
-                onClick={() => runAction('locate', neatoLocate)}
-                className="w-full rounded-md border border-sky-300 bg-fuchsia-600 px-1 py-0.5 text-xs font-semibold text-white transition hover:border-sky-500 hover:bg-fuchsia-500 disabled:opacity-50"
-              >
-                {working === 'locate' ? 'Playing...' : 'Play sound'}
-              </button>
-              <button
-                type="button"
-                disabled={!canRunClearErrors || Boolean(working)}
-                onClick={() => runAction('clearErrors', neatoClearErrors)}
-                className="w-full rounded-md border border-sky-300 bg-amber-500 px-1 py-0.5 text-xs font-semibold text-slate-900 transition hover:border-sky-500 hover:bg-amber-400 disabled:opacity-50"
-              >
-                {working === 'clearErrors' ? 'Clearing...' : 'Clear errors'}
-              </button>
-              <button
-                type="button"
-                disabled={!canRunPowerCycle || Boolean(working)}
-                onClick={() => runAction('powerCycle', neatoPowerCycle)}
-                className="w-full rounded-md border border-rose-300 bg-rose-600 px-1 py-0.5 text-xs font-semibold text-white transition hover:border-rose-500 hover:bg-rose-500 disabled:opacity-50"
-              >
-                {working === 'powerCycle' ? 'Cycling...' : 'Power cycle'}
-              </button>
+              {EXTRA_ACTIONS.map((entry) => renderAction(entry, SMALL_BUTTON))}
             </div>
             <div className="surface-muted grid gap-0.5 pt-0.25">
               <label className="grid gap-0.25 text-xs text-slate-300">
                 <span className="text-center">Navigation mode</span>
                 <select
                   value={navigationModeValue}
-                  disabled={!canRunNavigationMode || Boolean(working)}
+                  disabled={!usable('navigationMode') || Boolean(working)}
                   onChange={(event) => runAction(
                     'navigationMode',
-                    () => neatoSetNavigationMode(event.target.value),
+                    () => actions.neatoSetNavigationMode(event.target.value),
                   )}
                   className="field-input w-full text-sm disabled:opacity-50"
                 >
@@ -222,28 +192,18 @@ function NeatoCardContent() {
             <div className="surface-muted grid gap-0.5">
               <p className="text-xs text-slate-300 text-center">Robot Status</p>
               <div className="grid gap-0.5">
-                <div className="rounded-md bg-slate-800 px-1 py-0.5">
-                  <div className="text-[0.72rem] text-slate-300">Robot alert</div>
-                  <div className="font-mono text-sm text-slate-100 break-all">{robotAlert}</div>
-                </div>
-                <div className="rounded-md bg-slate-800 px-1 py-0.5">
-                  <div className="text-[0.72rem] text-slate-300">Robot error</div>
-                  <div className="font-mono text-sm text-slate-100 break-all">{robotError}</div>
-                </div>
-                <div className="rounded-md bg-slate-800 px-1 py-0.5">
-                  <div className="text-[0.72rem] text-slate-300">Robot state</div>
-                  <div className="font-mono text-sm text-slate-100 break-all">{robotStateRaw}</div>
-                </div>
-                <div className="rounded-md bg-slate-800 px-1 py-0.5">
-                  <div className="text-[0.72rem] text-slate-300">UI state</div>
-                  <div className="font-mono text-sm text-slate-100 break-all">{uiStateRaw}</div>
-                </div>
+                {/* Shown raw on purpose: BrainSlug owns what these values mean, and a partial
+                    translation here could contradict what the robot actually reported. */}
+                <RawStatus label="Robot alert" value={neato?.telemetry?.robotAlert} />
+                <RawStatus label="Robot error" value={neato?.telemetry?.robotError} />
+                <RawStatus label="Robot state" value={neato?.telemetry?.robotState} />
+                <RawStatus label="UI state" value={neato?.telemetry?.uiState} />
               </div>
             </div>
           </div>
         </div>
 
-        {!configured || !connected || !canStart || !canSendHome || !canLocate || !canClearErrors || !canPowerCycle ? (
+        {!configured || !connected || missingControls ? (
           <p className="text-xs text-slate-400 text-center">
             {!configured
               ? 'Set homeAssistant.neato.device in server config to enable Neato controls.'

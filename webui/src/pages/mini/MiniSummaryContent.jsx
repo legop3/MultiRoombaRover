@@ -1,10 +1,9 @@
 // Mini Summary Content
-// Purpose: Defines the Mini Summary Content module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Purpose: Room-display page that rotates through the rovers in use, or shows the whole fleet when none are.
 import { useSettingsNamespace } from '../../core/settings/index.js';
 import SpectatorSettings from '../../features/settings/SpectatorSettings/index.jsx';
 import SpectatorReplayPopup from '../../features/settings/SpectatorSettings/ReplayPopup.jsx';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import { useSession } from '../../core/session/SessionContext.jsx';
 import { useVisualTelemetryFrames } from '../../core/telemetry/TelemetryContext.jsx';
 import { useRoverSnapshots } from '../../features/video/useSnapshotFeeds.js';
@@ -12,71 +11,11 @@ import { useSpectatorMode } from '../../features/session/useSpectatorMode.js';
 import useDefaultNickname from '../../features/session/useDefaultNickname.js';
 import useUserIdentitySync from '../../features/session/useUserIdentitySync.js';
 import PtzLiveVideo from '../../features/ptz/PtzLiveVideo.jsx';
-import RoverMediaPlayer from '../../features/video/RoverMediaPlayer/index.jsx';
-import RoverHelpOverlay from '../../features/rovers/RoverHelpOverlay/index.jsx';
-import BatteryBar from '../../ui/BatteryBar/index.jsx';
-import AutoFitText from '../../ui/AutoFitText.jsx';
-import { displayDriverNameStyle, normalizeRoverColor } from '../../features/rovers/roverColor.js';
 import InfoColumn from './components/InfoColumn.jsx';
-import { ROTATE_MS } from './constants.js';
-import { formatDriverLabel, getBatteryVisual } from './utils.js';
-
-function MiniPtzUserColumn({ label }) {
-  const columnRef = useRef(null);
-  const [columnSize, setColumnSize] = useState({ width: 0, height: 0 });
-
-  useLayoutEffect(() => {
-    const column = columnRef.current;
-    if (!column) return undefined;
-
-    const updateSize = () => {
-      /*
-        The label box is measured before rotation, so the blue column's screen
-        height becomes the label's unrotated width, and the blue column's screen
-        width becomes the label's unrotated height. That swapped geometry is the
-        key difference from normal horizontal auto-fit text.
-      */
-      setColumnSize({
-        width: column.clientWidth,
-        height: column.clientHeight,
-      });
-    };
-
-    updateSize();
-    const ro = new ResizeObserver(updateSize);
-    ro.observe(column);
-    return () => ro.disconnect();
-  }, []);
-
-  return (
-    <div ref={columnRef} className="relative flex h-full w-full min-w-0 items-center justify-center overflow-hidden bg-sky-600 text-white">
-      {/*
-        The mini page is intended for glanceable room displays, so the PTZ user
-        gets the same right-side identity treatment as rover metadata while
-        letting the blue column absorb any extra horizontal room after the
-        full-height PTZ video takes the camera-shaped part of the viewport.
-      */}
-      {columnSize.width > 16 && columnSize.height > 16 ? (
-        <div
-          className="absolute left-1/2 top-1/2 origin-center -translate-x-1/2 -translate-y-1/2 rotate-90 px-2 text-center leading-none"
-          style={{
-            width: `${columnSize.height - 16}px`,
-            height: `${columnSize.width - 16}px`,
-          }}
-        >
-          {/*
-            This fitter checks both text width and text height before rotation.
-            After rotation, that means the username fits both the vertical
-            reading length and the visible thickness of the blue column.
-          */}
-          <AutoFitText fitHeight className="font-black text-white" minSize={16}>
-            {label}
-          </AutoFitText>
-        </div>
-      ) : null}
-    </div>
-  );
-}
+import PtzUserColumn from './components/PtzUserColumn.jsx';
+import RoverPane from './components/RoverPane.jsx';
+import useCameraRotation from './useCameraRotation.js';
+import { formatDriverLabel } from './utils.js';
 
 const VIEW_OPTIONS = [
   { key: 'rotateCameras', label: 'Rotate cameras' },
@@ -119,43 +58,7 @@ export default function MiniSummaryContent() {
   if (showFleet) {
     for (let start = 0; start < mediaRovers.length; start += pageSize) keys.push(`page:${start / pageSize}`);
   }
-  const [selected, setSelected] = useState(null);
-  const current = keys.includes(selected) ? selected : keys[0];
-  const [alternate, setAlternate] = useState(null);
-  const following = keys[(keys.indexOf(current) + 1) % keys.length];
-  const next = alternate && alternate.after === current && keys.includes(alternate.key) ? alternate.key : following;
-  const afterNext = keys[(keys.indexOf(next) + 1) % keys.length];
-  const standbyRef = useRef(null);
-  const countdownRef = useRef(null);
-  useEffect(() => {
-    if (current !== selected) setSelected(current);
-    if (next === current) return undefined;
-    let timer;
-    const switchWhenReady = () => {
-      const pane = standbyRef.current;
-      const video = pane?.querySelector('video');
-      const image = pane?.querySelector('img');
-      if (showFleet || video?.readyState >= 2 || (image?.complete && image.naturalWidth > 0)) {
-        setAlternate(null);
-        setSelected(next);
-      } else if (afterNext !== current || following !== next) {
-        // Give another camera a turn if this one failed to produce a frame.
-        setAlternate({ after: current, key: afterNext === current ? following : afterNext });
-      } else {
-        timer = setTimeout(switchWhenReady, 500);
-      }
-    };
-    const countdown = countdownRef.current?.animate(
-      [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }],
-      { duration: ROTATE_MS, easing: 'linear', fill: 'forwards' },
-    );
-    timer = setTimeout(switchWhenReady, ROTATE_MS);
-    return () => {
-      clearTimeout(timer);
-      countdown?.cancel();
-    };
-  }, [current, selected, next, following, afterNext, showFleet]);
-
+  const { current, next, standbyRef, countdownRef } = useCameraRotation(keys, showFleet);
   const pageStart = showFleet ? Math.max(0, keys.indexOf(current)) * pageSize : 0;
   const pageCount = Math.min(pageSize, mediaRovers.length - pageStart);
   const activeRover = eligible.find((rover) => current === `rover:${rover.id}`);
@@ -197,49 +100,18 @@ export default function MiniSummaryContent() {
             style={showFleet ? { '--columns': pageCount > 4 ? 3 : Math.min(2, pageCount), '--portrait-columns': pageCount > 2 ? 2 : 1 } : undefined}
           >
             {mountedRovers.map((rover) => {
-              const isTile = showFleet;
-              const standby = !isTile && rover !== activeRover;
-              const preview = snapshotFeeds[rover.id];
-              const frame = frames[rover.id];
-              const battery = isTile ? getBatteryVisual({ rover, frame }) : null;
+              const standby = !showFleet && rover !== activeRover;
               return (
-                <div key={rover.id} ref={standby ? standbyRef : null} aria-hidden={standby}
-                  className={isTile ? 'relative flex min-h-0 min-w-0 flex-col overflow-hidden border-4 bg-black' :
-                    standby ? 'pointer-events-none absolute inset-0 opacity-0' : 'absolute inset-0'}
-                  style={isTile ? { borderColor: normalizeRoverColor(rover.color) || '#262626' } : undefined}
-                >
-                  <div className="relative flex h-full min-h-0 flex-1 items-center justify-center overflow-hidden">
-                    {isTile ? (
-                      preview?.objectUrl ? (
-                        <img src={preview.objectUrl} alt={rover.name || rover.id} className="h-full w-full object-cover" />
-                      ) : (
-                        <span className="text-sm text-slate-300">{preview?.error ? 'Preview unavailable' : 'Waiting for frame…'}</span>
-                      )
-                    ) : (
-                      <RoverMediaPlayer
-                        roverId={rover.id}
-                        monitorViewing={!standby}
-                        forceMute={standby}
-                        pauseVideoWhenHidden={false}
-                        videoMode={canSpectateVideo ? 'whep' : 'snapshot'}
-                        label={rover.name || rover.id}
-                        sensors={frame?.sensors || null}
-                      />
-                    )}
-                    <RoverHelpOverlay active={Boolean(rover.needsHelp)} />
-                  </div>
-                  {isTile && (
-                    <div className="relative flex shrink-0 items-center justify-between gap-1 bg-black px-1 py-0.5 text-[clamp(16px,4.5vmin,36px)] font-bold leading-tight">
-                      {battery?.available && <BatteryBar visual={battery} />}
-                      <span className="relative z-10 truncate rounded-sm px-1" style={displayDriverNameStyle(rover.color)}>
-                        {rover.name || rover.id}
-                      </span>
-                      <span className="relative z-10 shrink-0 px-1 tabular-nums">
-                        {battery?.available ? `${battery.percentDisplay}%` : '-'}
-                      </span>
-                    </div>
-                  )}
-                </div>
+                <RoverPane
+                  key={rover.id}
+                  ref={standby ? standbyRef : null}
+                  rover={rover}
+                  frame={frames[rover.id]}
+                  preview={snapshotFeeds[rover.id]}
+                  tile={showFleet}
+                  standby={standby}
+                  liveVideo={canSpectateVideo}
+                />
               );
             })}
             {activePtz || next === 'ptz' ? (
@@ -262,7 +134,7 @@ export default function MiniSummaryContent() {
         className="flex h-full min-w-0 flex-1 flex-col border-l border-slate-800/60 bg-black portrait:h-[30%] portrait:flex-none"
       >
         {activePtz ? (
-          <MiniPtzUserColumn label={ptzOperatorLabel} />
+          <PtzUserColumn label={ptzOperatorLabel} />
         ) : activeRover ? (
           <InfoColumn
             rover={activeRover}

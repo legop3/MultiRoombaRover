@@ -14,32 +14,12 @@ import { usePtzControlAdapter } from './ptzControlAdapter.js';
 import useAutomaticRoomLights from './useAutomaticRoomLights.js';
 import useHorn from './useHorn.js';
 import useKeymapSettings from './useKeymapSettings.js';
+import useRoverLights from './useRoverLights.js';
 import useServoCamera from './useServoCamera.js';
+import useStableActions from './useStableActions.js';
 import { trackAnalyticsEvent } from '../analytics/index.js';
 
 const ControlSystemContext = createContext(null);
-
-/*
-  Public action functions keep stable identities. Each wrapper reads the current
-  implementation at call time, so consumers can depend on actions without
-  re-rendering just because the implementation now closes over a new state slice,
-  pipeline object, or settings value.
-*/
-function useStableActions(implementations) {
-  const implementationsRef = useRef(implementations);
-  useLayoutEffect(() => {
-    implementationsRef.current = implementations;
-  });
-  const [stableActions] = useState(() =>
-    Object.fromEntries(
-      Object.keys(implementations).map((name) => [
-        name,
-        (...args) => implementationsRef.current[name](...args),
-      ]),
-    ),
-  );
-  return stableActions;
-}
 
 export function ControlSystemProvider({ children }) {
   const [state, dispatch] = useReducer(controlReducer, initialControlState);
@@ -177,47 +157,7 @@ export function ControlSystemProvider({ children }) {
     [pipeline],
   );
 
-  const setHeadlight = useCallback(
-    (headlightOn) => {
-      if (ptzControls.setSpotlight(headlightOn)) {
-        recordControlIntent();
-        return;
-      }
-      if (!pipeline.headlight) return;
-      // Web controls now speak in logical device state. Any electrical
-      // inversion needed by the actual GPIO driver is handled by roverd's
-      // activeLow config, so this command stays readable and direct.
-      const action = typeof headlightOn === 'boolean' ? (headlightOn ? 'on' : 'off') : 'toggle';
-      pipeline.sendHeadlight(action);
-      recordControlIntent();
-    },
-    [pipeline, ptzControls, recordControlIntent],
-  );
-
-  const toggleHeadlight = useCallback(() => {
-    setHeadlight();
-  }, [setHeadlight]);
-
-  const setLaser = useCallback(
-    (laserOn) => {
-      if (ptzControls.setIr(laserOn)) {
-        recordControlIntent();
-        return;
-      }
-      if (!pipeline.laser) return;
-      if (roomLightsLockedOn && laserOn !== false) return;
-      // The laser shares the same logical toggle contract as the headlight; it
-      // is separate only because it has its own GPIO pin, UI control, and keybind.
-      const action = typeof laserOn === 'boolean' ? (laserOn ? 'on' : 'off') : 'toggle';
-      pipeline.sendLaser(action);
-      recordControlIntent();
-    },
-    [pipeline, ptzControls, recordControlIntent, roomLightsLockedOn],
-  );
-
-  const toggleLaser = useCallback(() => {
-    setLaser();
-  }, [setLaser]);
+  const lights = useRoverLights({ pipeline, ptzControls, recordControlIntent, roomLightsLockedOn });
 
   const setSongNote = useCallback(
     (note) => {
@@ -276,10 +216,7 @@ export function ControlSystemProvider({ children }) {
     stopAllMotion,
     sendOiCommand,
     setSensorStream,
-    setHeadlight,
-    toggleHeadlight,
-    setLaser,
-    toggleLaser,
+    ...lights,
     updateKeyBinding,
     resetKeyBindings,
     registerInputState,

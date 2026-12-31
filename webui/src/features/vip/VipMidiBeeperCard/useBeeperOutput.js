@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useControlActions } from '../../../core/controls/index.js';
 import { BEEPER_READY_GUARD_MS } from './constants.js';
-import { clampRoombaDurationTicks, clampRoombaNote, getNow, roombaTicksToMs } from './midiBeeperUtils.js';
+import { clampRoombaDurationTicks, clampRoombaNote, getNow, roombaTicksToMs } from './roombaNotes.js';
 
 const NO_NOTES = { sent: 0, dropped: 0 };
 

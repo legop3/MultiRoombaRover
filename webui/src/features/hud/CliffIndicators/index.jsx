@@ -2,10 +2,8 @@
 // Purpose: Projects the four underside cliff sensors just below the front bumper curve.
 // Scope: Uses the rover's cliff booleans directly without interpreting raw cliff signal values.
 import { useId } from 'react';
-import {
-  shallowObjectEqual,
-  useVisualTelemetrySelector,
-} from '../../../core/telemetry/TelemetryContext.jsx';
+import { useVisualTelemetrySelector } from '../../../core/telemetry/TelemetryContext.jsx';
+import { shallowObjectEqual } from '../../../lib/shallowEqual.js';
 import { CLIFF_ARCS } from '../BottomSensorHud/geometry.js';
 import './styles.css';
 

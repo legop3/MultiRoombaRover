@@ -2,7 +2,7 @@
 // Purpose: Owns the draft, sending, typing indicator and message history of one chat input.
 // Scope: The chat panel and the HUD each hold their own instance, so their drafts stay independent.
 import { useState } from 'react';
-import { useChatActions } from '../../core/chat/ChatContext.jsx';
+import { useChatActions } from '../../core/chat/chatContexts.js';
 import { useSettingsNamespace } from '../../core/settings/index.js';
 import { DEFAULT_CHAT_TEXT_COLOR } from '../../core/settings/namespaces.js';
 import useChatMessageHistoryNavigation from './useChatMessageHistoryNavigation.js';

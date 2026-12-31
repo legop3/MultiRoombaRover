@@ -9,6 +9,7 @@ import RoverLabel from '../../rovers/RoverLabel.jsx';
 import ChatEmbeds from './ChatEmbeds.jsx';
 import { ChatMessageAction, ChatMessageActions } from './ChatMessageActions.jsx';
 import { roleColors } from '../../../lib/colors.js';
+import { ProfileAvatar, DiscordAvatar } from './ChatAvatars.jsx';
 
 const LINK_OPTIONS = {
   target: '_blank',
@@ -22,6 +23,7 @@ const LINK_OPTIONS = {
 // overflow check below. `max-h-20` is a plain Tailwind spacing unit; expanding
 // simply removes this class.
 const CLAMP_CLASS = 'max-h-20 overflow-hidden';
+
 // Inset bottom shadow hints content is cut off; only when clamped AND overflowing.
 const CLAMP_SHADOW_CLASS = 'shadow-[inset_0_-16px_16px_-8px_rgb(0_0_0/0.9)]';
 
@@ -36,72 +38,6 @@ function formatTime(ts) {
 
 function displayName(message) {
   return message.nickname || message.socketId?.slice(0, 6) || 'unknown';
-}
-
-// The chat rows use py-0.5 for their compact vertical rhythm, but the desired avatar
-// treatment is edge-to-edge inside that same row height. The negative vertical margin
-// lets the image cover the row padding visually without increasing the row's measured
-// height, while the matching calc() size keeps the avatar square after adding that
-// top/bottom coverage.
-const CHAT_ROW_FULL_HEIGHT_AVATAR_CLASS =
-  '-my-0.5 flex h-5 w-5 shrink-0 overflow-hidden rounded-none';
-
-function DiscordAvatar({ guildIconUrl, userAvatarUrl, label }) {
-  if (!guildIconUrl && !userAvatarUrl) return null;
-  return (
-    <span
-      className={CHAT_ROW_FULL_HEIGHT_AVATAR_CLASS}
-      title={label}
-    >
-      <span
-        // Empty Discord icon halves stay transparent so missing image data does
-        // not draw a boxed placeholder behind the remaining chat row identity.
-        // The half-width spans are still kept because a Discord identity may
-        // provide only one side of the combined guild/user avatar, and preserving
-        // the split layout avoids changing the icon footprint between states.
-        className={`h-full w-1/2 ${guildIconUrl ? 'bg-cover' : ''}`}
-        style={
-          guildIconUrl
-            ? {
-                backgroundImage: `url(${guildIconUrl})`,
-                backgroundPosition: 'left center',
-                backgroundSize: '200% 100%',
-              }
-            : undefined
-        }
-      />
-      <span
-        // This side mirrors the guild half above: transparent when absent, but
-        // still occupying half the avatar slot so partial Discord avatar data
-        // does not cause the rendered identity row to shift horizontally.
-        className={`h-full w-1/2 ${userAvatarUrl ? 'bg-cover' : ''}`}
-        style={
-          userAvatarUrl
-            ? {
-                backgroundImage: `url(${userAvatarUrl})`,
-                backgroundPosition: 'right center',
-                backgroundSize: '200% 100%',
-              }
-            : undefined
-        }
-      />
-    </span>
-  );
-}
-
-function ProfileAvatar({ imageUrl, label }) {
-  if (!imageUrl) return null;
-  return (
-    <span
-      className={CHAT_ROW_FULL_HEIGHT_AVATAR_CLASS}
-      title={label}
-    >
-      <span
-        className="h-full w-full bg-cover bg-center bg-no-repeat"
-        style={{ backgroundImage: `url(${imageUrl})` }}
-      />
-    </span>
-  );
 }
 
 function ChatIdentity({ message }) {

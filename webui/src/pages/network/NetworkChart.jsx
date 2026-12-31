@@ -1,91 +1,12 @@
+// Network Chart
+// Purpose: Draws upload speed over time with the connection events and people online stacked above it.
 import { useEffect, useId, useRef, useState } from 'react';
+import { eventStyles, PURPLE, lanes, GREEN } from './chartEvents.js';
+import { groupEvents, placeAttendance, placeBands, timeWindow } from './chartLayout.js';
+import { textWidth, uploadPaths, BLUE, FONT } from './chartDrawing.js';
 
-const BLUE = '#489fff';
-const PURPLE = '#b78aff';
-const GREEN = '#54d3a0';
-const FONT = 'Inter, system-ui, sans-serif';
-const eventStyles = {
-  switch: { label: 'Switch', color: '#ff9d32' },
-  startFailed: { label: 'Start failed', color: '#ff6950' },
-  timeout: { label: 'Timeout', color: '#ff6040' },
-  join: { label: 'Join', color: '#aaff00' },
-  leave: { label: 'Leave', color: '#ffffff' },
-  unknown: { label: 'End?', color: '#9aa1ad' },
-  drop: { label: 'Drop', color: '#ff3838' },
-  stall: { label: 'Stall', color: '#ffbb00' },
-  back: { label: 'Back', color: '#00dfff' },
-};
 const minute = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
 const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-let ruler;
-function textWidth(value, size, weight = 500) {
-  ruler ??= document.createElement('canvas').getContext('2d');
-  ruler.font = weight + ' ' + size + 'px ' + FONT;
-  return ruler.measureText(value).width;
-}
-
-function uploadPaths(samples, x, y, bottom, capacity) {
-  const paths = [];
-  let points = [], first, last;
-  let previous, runs = [];
-  function finish() {
-    if (!points.length) return;
-    const line = points.join(' ');
-    paths.push({ runs, area: line + ' L' + last + ',' + bottom + ' H' + first + ' Z' });
-    points = [];
-    runs = [];
-    previous = null;
-  }
-  for (const sample of samples) {
-    if (!Number.isFinite(sample.mbps)) { finish(); continue; }
-    if (previous) {
-      // Split at the actual crossing before clamping the line to the chart ceiling.
-      const delta = sample.mbps - previous.mbps;
-      const cuts = [capacity * .85, capacity].map(limit => (limit - previous.mbps) / delta)
-        .filter(t => t > 0 && t < 1).sort((a, b) => a-b);
-      const point = t => x(previous.ts + t*(sample.ts-previous.ts)).toFixed(1) + ',' + y(previous.mbps+t*delta).toFixed(1);
-      let from = 0;
-      for (const to of [...cuts, 1]) {
-        const rate = previous.mbps + (from+to)/2 * delta;
-        const color = rate >= capacity ? '#ff4545' : rate >= capacity*.85 ? '#ffba28' : BLUE;
-        if (runs.at(-1)?.color !== color) runs.push({ color, d: 'M'+point(from) });
-        runs.at(-1).d += ' L'+point(to);
-        from = to;
-      }
-    }
-    previous = sample;
-    last = x(sample.ts).toFixed(1);
-    if (!points.length) first = last;
-    points.push((points.length ? 'L' : 'M') + last + ',' + y(sample.mbps).toFixed(1));
-  }
-  finish();
-  return paths;
-}
-
-// All rows share a timestamp axis; PTZ readers are separate from other WebRTC readers.
-const lanes = [
-  { label: 'Socket.IO', color: PURPLE },
-  { label: 'WebRTC', color: '#58d5ee' },
-  { label: 'PTZ', color: GREEN },
-];
-// Online-users timeline rendered as a same-styled row first; its content is drawn separately.
-const usersLane = { label: 'WAN tabs', color: PURPLE, users: true };
-const orderedLanes = [usersLane, ...lanes];
-
-function chartEvent(e) {
-  if (e.kind.includes(':')) {
-    const [media, kind] = e.kind.split(':');
-    if (['webrtc', 'ptz', 'audio', 'video'].includes(media) && eventStyles[kind]) return { ...e, lane: media === 'ptz' ? 2 : 1, kind };
-    return null;
-  }
-  if (e.kind === 'startFailed') return { ...e, lane: e.source === 'ptz-camera' ? 2 : 1 };
-  if (e.kind === 'switch') return { ...e, lane: 1 };
-  if (e.kind === 'stall' || e.kind === 'resume') return { ...e, lane: e.source === 'ptz-camera' ? 2 : 1, kind: e.kind === 'resume' ? 'back' : 'stall' };
-  let kind = { connect: 'join', reconnect: 'back', drop: 'drop' }[e.kind];
-  if (e.kind === 'drop' && e.reason === 'ping timeout') kind = 'timeout';
-  if (e.kind === 'close') kind = ['Page exited', 'Planned closure', 'client namespace disconnect', 'server namespace disconnect', 'server shutting down'].includes(e.reason) ? 'leave' : 'unknown';
-  return kind ? { ...e, lane: 0, kind } : null;
-}
 
 function Timeline({ width, height, samples: history, events, capacity, status, incidents, incident, minutes = 30 }) {
   const clip = useId();
@@ -95,94 +16,18 @@ function Timeline({ width, height, samples: history, events, capacity, status, i
   const head = compact ? 27 : 36;
   const top = head + 6;
   const latest = history.at(-1);
-  const onset = incident && (incident.firstImpactAt ?? events.reduce((first, e) => {
-    const kind = chartEvent(e)?.kind;
-    return e.ts >= incident.start && ['drop','timeout','stall'].includes(kind) ? Math.min(first, e.ts) : first;
-  }, Infinity));
-  const focus = incident && (Number.isFinite(onset) ? onset : incident.clusterAt ?? incident.start);
-  const halfWindow = incident && Math.max(15000, Math.min(minutes*30000, Math.max(
-    focus - (history[0]?.ts ?? focus), (latest?.ts ?? focus) - focus)));
-  const end = incident ? focus + halfWindow : latest?.ts ?? Date.now();
-  const start = incident ? focus - halfWindow : end - minutes*60000;
+  const { start, end, focus } = timeWindow({ history, events, incident, minutes });
   const samples = history.filter(s => s.ts >= start && s.ts <= end);
   const x = ts => left + (ts - start) / (end-start) * (right-left);
   const flagFont = compact ? 13 : 15;
   const flagRow = flagFont + 5;
   // Reserve space inside each band for its label, including on narrow displays.
   const labelFont = flagFont + 4;
-  const flags = [], lastGroup = new Map();
-  const confirmed = new Set(events.filter(e => e.kind === 'drop').map(e => e.tab + ':' + e.ts));
-  const switches = new Map();
-  for (const e of events) {
-    if (e.kind !== 'switch') continue;
-    if (!switches.has(e.tab)) switches.set(e.tab, []);
-    switches.get(e.tab).push(e);
-  }
-  for (const e of events.filter(e => e.ts >= start && e.ts <= end).sort((a,b) => a.ts-b.ts)) {
-    if (e.kind === 'close' && confirmed.has(e.tab + ':' + e.ts)) continue;
-    const item = chartEvent(e);
-    if (!item) continue;
-    // Fold only the two expected lifecycle changes into this tab's rover switch.
-    // Failure or unknown end markers remain independent even in the same second.
-    const change = item.lane === 1 && switches.get(e.tab)?.findLast(sw => Math.abs(sw.ts-e.ts) <= 10000 &&
-      ((item.kind === 'join' && item.source === sw.source) || (item.kind === 'leave' && item.source === sw.reason)));
-    const key = change ? 'switch:' + change.tab + ':' + change.ts
-      : item.kind === 'switch' ? 'switch:' + e.tab + ':' + e.ts : JSON.stringify([item.tab, item.lane, item.kind, item.source]);
-    const display = change ? { ...change, lane: 1 } : item;
-    let group = lastGroup.get(key);
-    if (!group || e.ts-group.ts > 10000) {
-      group = { ...display, events: [] };
-      lastGroup.set(key, group);
-      flags.push(group);
-    }
-    group.events.push(item);
-  }
-  const attendance = [];
-  const attendanceEdges = [left + 6 + textWidth(usersLane.label, labelFont, 700)];
-  const onlineFont = flagFont;
-  for (const sample of samples) {
-    if (sample.connected == null || sample.connected === attendance.at(-1)?.count) continue;
-    const count = sample.connected;
-    const w = textWidth(String(count), onlineFont, 650) + 8;
-    // The opening count can sit beside the label at the start of the window.
-    const opening = !attendance.length && x(sample.ts) < left + 2;
-    const lx = Math.min(right-w, opening ? attendanceEdges[0] + 2 : x(sample.ts));
-    let track = attendanceEdges.findIndex(edge => edge + 2 <= lx);
-    if (track < 0) track = attendanceEdges.length;
-    attendanceEdges[track] = lx + w;
-    attendance.push({ ts: sample.ts, count, lx, track, w });
-  }
-  let traceTop = top;
-  const bands = [];
-  const rowLeft = inset;
-  // Empty rows still need to fit the label; flag stacking can only make rows taller.
-  const minRowHeight = labelFont + 5;
-  for (let lane = 0; lane < orderedLanes.length; lane++) {
-    const def = orderedLanes[lane];
-    // Users row has no flags; flag lanes are shifted by the Users row at the front.
-    const flagLane = def.users ? -1 : lane - 1;
-    const bandTop = traceTop;
-    const flagTop = traceTop + 2;
-    const edges = [rowLeft + 6 + textWidth(def.label, labelFont, 700)];
-    const laneFlags = flags.filter(f => f.lane === flagLane);
-    for (const f of laneFlags) {
-      const target = f.kind === 'switch' ? f.reason + ' → ' + f.source : f.source;
-      f.text = [eventStyles[f.kind].label, f.name, target].filter(Boolean).join(' ') +
-        (f.kind !== 'switch' && f.events.length > 1 ? ' ×' + f.events.length : '');
-      f.width = Math.min(right-left, Math.ceil(textWidth(f.text,flagFont,650)) + 6);
-      f.left = Math.max(left, Math.min(right-f.width,x(f.ts)-f.width/2));
-      let track = edges.findIndex(edge => edge + 2 <= f.left);
-      if (track < 0) track = edges.length;
-      edges[track] = f.left + f.width;
-      f.top = flagTop + track * flagRow;
-    }
-    const bandBottom = Math.max(bandTop + minRowHeight, flagTop + (def.users ? attendanceEdges.length * flagRow : edges.length * flagRow) + 2);
-    const hasEvents = def.users ? attendance.length > 1 : laneFlags.length > 0;
-    bands.push({ ...def, top: bandTop, bottom: bandBottom, opacity: hasEvents ? 1 : 0.25 });
-    traceTop = bandBottom + 4;
-  }
+  const flags = groupEvents(events, start, end);
+  const { attendance, trackCount } = placeAttendance({ samples, x, left, right, labelFont, fontSize: flagFont });
+  const { bands, bottom: bandsBottom } = placeBands({ flags, attendance, attendanceTracks: trackCount, x, left, right, top, labelFont, flagFont, flagRow });
   // Give stacked events room to grow on busy displays.
-  height = Math.max(height, traceTop + 110);
+  height = Math.max(height, bandsBottom + 114);
   const bottom = height - 36;
   const max = Math.max(capacity, 0.01);
   // Upload scaling is independent of row layout so taller rows can't shrink the mbps chart.
@@ -212,7 +57,7 @@ function Timeline({ width, height, samples: history, events, capacity, status, i
   return <svg width="100%" style={{ minHeight: height }} viewBox={`0 0 ${width} ${height}`} role="img"
     aria-label={status + '. ' + metrics.map(m => m.value + ' ' + m.label).join(', ')}
     fontFamily={FONT}>
-    <defs><clipPath id={clip}><rect x={rowLeft} y={top} width={right-rowLeft} height={bottom-top}/></clipPath></defs>
+    <defs><clipPath id={clip}><rect x={left} y={top} width={right-left} height={bottom-top}/></clipPath></defs>
     {metrics.map(({label,value,color}, i) => <g key={label} transform={`translate(${inset + i * metricWidth},0)`}>
       <text y={valueSize+2} fontWeight="650" fontSize={valueSize} fill={color}
         textLength={textWidth(value+' '+label,valueSize,650) > metricWidth-4 ? metricWidth-4 : undefined} lengthAdjust="spacingAndGlyphs">{value} {label}</text>
@@ -222,8 +67,8 @@ function Timeline({ width, height, samples: history, events, capacity, status, i
       {path.map((p,i) => <path key={i} d={p.area} fill={BLUE} opacity=".23"/>)}
       {/* Row backgrounds render underneath everything else so existing timeline appearance is preserved. */}
       {bands.map(band => <g key={band.label} opacity={band.opacity}>
-        <rect x={rowLeft} y={band.top} width={right-rowLeft} height={band.bottom-band.top} fill={band.color} opacity=".16"/>
-        <path d={`M${rowLeft} ${band.top}H${right} M${rowLeft} ${band.bottom}H${right}`} stroke={band.color} strokeWidth="2"/>
+        <rect x={left} y={band.top} width={right-left} height={band.bottom-band.top} fill={band.color} opacity=".16"/>
+        <path d={`M${left} ${band.top}H${right} M${left} ${band.bottom}H${right}`} stroke={band.color} strokeWidth="2"/>
       </g>)}
       {incidents.map(i => <rect key={i.id} x={x(i.start)} y={top} height={bottom-top}
         width={Math.max(0,x(i.ended ?? end)-x(i.start))} fill={i.impact ? '#ff6761' : '#ffbb49'} opacity=".07"/>)}
@@ -238,8 +83,8 @@ function Timeline({ width, height, samples: history, events, capacity, status, i
       {attendance.map(({ts,count,lx,w,track}) => {
         const by = userTop + 2 + track * flagRow;
         return <g key={ts} opacity={usersBand.opacity}>
-          <rect x={lx} y={by} width={w} height={onlineFont+4} fill="#331b47"/>
-          <text x={lx+4} y={by+onlineFont} fontSize={onlineFont} fontWeight="650" fill={PURPLE}>{count}</text>
+          <rect x={lx} y={by} width={w} height={flagFont+4} fill="#331b47"/>
+          <text x={lx+4} y={by+flagFont} fontSize={flagFont} fontWeight="650" fill={PURPLE}>{count}</text>
         </g>;
       })}
       {flags.map(f => {
@@ -264,7 +109,7 @@ function Timeline({ width, height, samples: history, events, capacity, status, i
     {issue && <text x={right} y={bottom-8} textAnchor="end" fill="#ffd379" stroke="black" strokeWidth="4" paintOrder="stroke" fontSize={statusSize}
       textLength={textWidth(issue,statusSize)>right-left ? right-left : undefined} lengthAdjust="spacingAndGlyphs">{issue}</text>}
     {ticks.map(t => <text key={t} x={(left+right)/2} y={y(t)+4} textAnchor="middle" fill="#aab3bd" fontSize={compact ? 15 : 19}>{t}</text>)}
-    {bands.map(band => <text key={band.label} opacity={band.opacity} x={rowLeft+4} y={band.top+labelFont+2}
+    {bands.map(band => <text key={band.label} opacity={band.opacity} x={left+4} y={band.top+labelFont+2}
       textAnchor="start" fontSize={labelFont} fontWeight="700" fill={band.color} stroke="#080808" strokeWidth="3" paintOrder="stroke">{band.label}</text>)}
     {times.filter(t => x(t) - textWidth(minute.format(t),timeFont)/2 >= inset && x(t) + textWidth(minute.format(t),timeFont)/2 < right-liveTimeWidth-8).map(t => <text key={t} x={x(t)} y={bottom+22} textAnchor="middle" fill="#aab3bd" fontSize={compact ? 15 : 19}>{minute.format(t)}</text>)}
     <text x={right} y={bottom+22} textAnchor="end" fill="#ddd" fontSize={compact ? 15 : 19}>{clock.format(end)}</text>

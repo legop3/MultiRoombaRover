@@ -19,8 +19,8 @@ const io = new SocketIOServer(httpServer, {
   explicit allowance for those one-time service owners, not an unlimited value
   that could hide duplicate registrations during repeated configuration saves.
 */
-io.sockets.setMaxListeners(40);
-io.of('/').setMaxListeners(40);
+io.sockets.setMaxListeners(60);
+io.of('/').setMaxListeners(60);
 
 /*
   Every client event is (payload, acknowledgement). Handlers destructure the

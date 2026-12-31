@@ -6,7 +6,7 @@ import { useControlSelector } from '../../core/controls/index.js';
 import { formatKeyLabel } from '../../core/controls/keymapUtils.js';
 import { useControllerRuntime } from '../../core/controls/inputs/controllerRuntime.js';
 import { formatControllerBinding } from '../../core/controls/inputs/controllerLabels.js';
-import { resolveGamepadProfile } from '../../core/controls/inputs/gamepadBindings.js';
+import { resolveGamepadProfile } from '../../core/controls/inputs/gamepadProfiles.js';
 import { useSettingsNamespace } from '../../core/settings/index.js';
 import { GAMEPAD_PROFILE_DEFAULT } from '../../core/settings/namespaces.js';
 

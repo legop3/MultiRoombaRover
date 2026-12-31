@@ -2,7 +2,7 @@
 // Purpose: Enable Web MIDI, pick a device, and switch live playing on or off.
 import { fieldClass } from '../constants.js';
 import { DEFAULT_LIVE_NOTE_TICKS, LIVE_DEVICE_EMPTY_VALUE } from './constants.js';
-import { clampRoombaDurationTicks } from './midiBeeperUtils.js';
+import { clampRoombaDurationTicks } from './roombaNotes.js';
 
 export default function LiveInputSection({ roverId, live }) {
   const {

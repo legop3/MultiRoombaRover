@@ -2,10 +2,8 @@
 // Purpose: Projects the rover's two physical bumper halves across the bottom of the video.
 // Scope: Visualizes server telemetry only; it does not infer collisions or change control behavior.
 import { useId } from 'react';
-import {
-  shallowObjectEqual,
-  useVisualTelemetrySelector,
-} from '../../../core/telemetry/TelemetryContext.jsx';
+import { useVisualTelemetrySelector } from '../../../core/telemetry/TelemetryContext.jsx';
+import { shallowObjectEqual } from '../../../lib/shallowEqual.js';
 import { LEFT_BUMPER_PATH, RIGHT_BUMPER_PATH } from '../BottomSensorHud/geometry.js';
 import './styles.css';
 

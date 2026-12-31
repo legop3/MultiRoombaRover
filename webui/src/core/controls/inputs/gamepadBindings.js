@@ -1,5 +1,5 @@
 // Gamepad Bindings
-// Purpose: Defines default gamepad axis/button-to-action mappings and lookup helpers. Scope: Supplies binding metadata for gamepad input manager and settings UI.
+// Purpose: Turns one raw gamepad sample plus a profile into drive, camera, motor and button outputs.
 import { clampUnit } from '../controlMath.js';
 
 const CURVE_EXPO = 1.6;
@@ -39,81 +39,6 @@ const GAMEPAD_BUTTON_ACTION_IDS = [
   'auxVacuumSlow',
   'auxAllForward',
 ];
-
-export function getPadSignature(pad) {
-  if (!pad) return 'unknown::none::0::0';
-  const id = pad.id || 'unknown';
-  const mapping = pad.mapping || 'none';
-  const axes = Array.isArray(pad.axes) ? pad.axes.length : 0;
-  const buttons = Array.isArray(pad.buttons) ? pad.buttons.length : 0;
-  return `${id}::${mapping}::${axes}::${buttons}`;
-}
-
-function cloneProfile(profile) {
-  return JSON.parse(JSON.stringify(profile ?? {}));
-}
-
-export function createProfileForPad(pad, baseProfile) {
-  const profile = cloneProfile(baseProfile);
-  profile.meta = {
-    id: pad?.id ?? 'Unknown',
-    mapping: pad?.mapping ?? 'none',
-    axes: pad?.axes?.length ?? 0,
-    buttons: pad?.buttons?.length ?? 0,
-  };
-  return profile;
-}
-
-export function resolveGamepadProfile(profile, defaults) {
-  /*
-    Profiles are persisted independently per controller. Merge at the binding and calibration
-    levels so adding a newly supported logical action immediately gives existing controllers a
-    usable default without overwriting any binding the user deliberately customized.
-  */
-  const base = defaults ?? {};
-  const current = profile ?? {};
-  const requiresBehaviorUpgrade = current.behaviorVersion !== base.behaviorVersion;
-  return {
-    ...base,
-    ...current,
-    behaviorVersion: base.behaviorVersion,
-    /* Old detector-specific prompt values are invalid for the replacement library. Returning to
-       automatic detection ensures a previously selected workaround cannot mask the real device. */
-    promptStyle: requiresBehaviorUpgrade ? base.promptStyle : current.promptStyle ?? base.promptStyle,
-    calibration: {
-      ...(base.calibration ?? {}),
-      ...(current.calibration ?? {}),
-      /* Profile upgrades retain personal response tuning except for defaults whose old values
-         caused broken camera behavior or imposed an unintended drive-speed ceiling. */
-      ...(requiresBehaviorUpgrade
-        ? {
-            cameraMode: base.calibration?.cameraMode,
-            baseSpeed: base.calibration?.baseSpeed,
-          }
-        : {}),
-    },
-    bindings: {
-      /* Version four intentionally replaces the old arbitrary default layout as one coherent
-         migration. Bindings are controller-local preferences, and the project does not retain
-         backwards compatibility with obsolete layouts; calibration and hardware metadata remain. */
-      ...(requiresBehaviorUpgrade
-        ? cloneProfile(base.bindings ?? {})
-        : { ...(base.bindings ?? {}), ...(current.bindings ?? {}) }),
-    },
-  };
-}
-
-export function advanceCameraAngle(currentAngle, axisValue, sensitivity, elapsedMs, limits) {
-  /* Velocity camera state must never accumulate beyond the physical servo limits. Otherwise a
-     long hold at an endpoint creates an invisible overshoot that has to unwind before reversing. */
-  const min = Number.isFinite(limits?.min) ? limits.min : -45;
-  const max = Number.isFinite(limits?.max) ? limits.max : 45;
-  const baseline = Number.isFinite(currentAngle) ? currentAngle : (min + max) / 2;
-  const safeElapsedMs = Math.max(0, Math.min(50, Number(elapsedMs) || 0));
-  const degreesPerSecond = Math.max(1, Math.min(180, Number(sensitivity) || 60));
-  const candidate = baseline + axisValue * degreesPerSecond * (safeElapsedMs / 1000);
-  return Math.max(min, Math.min(max, candidate));
-}
 
 function applyCurve(value, curve) {
   if (!value) return 0;
@@ -343,13 +268,4 @@ export function computeGamepadOutputs(padState, profile) {
       ),
     },
   };
-}
-
-export function pickActivePad(pads, activeInstanceKey) {
-  if (!pads || pads.length === 0) return null;
-  if (activeInstanceKey) {
-    const match = pads.find((pad) => pad.instanceKey === activeInstanceKey);
-    if (match) return match;
-  }
-  return pads[0];
 }
