@@ -56,7 +56,6 @@ Keep only the recording functionality. Remove learning-driven rover control and 
 | Use activity controls | `activities.control` | On |
 | Operate lift | `lift.operate` | On |
 | Operate Neato | `neato.operate` | On |
-| Vote in barcode games | `barcode.vote` | On |
 | Listen to room audio | `room.listen-audio` | On |
 | View spectator media remotely | `spectator.external-access` | On |
 | Use PTZ camera | `camera.use-ptz` | Off |

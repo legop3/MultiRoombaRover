@@ -5,7 +5,6 @@ const { strictObject } = require('./schemaHelpers');
 const sessionConfiguration = require('../services/sessionService/configuration');
 const interInstance = require('../services/interInstanceService/configuration');
 const overseerControl = require('../services/overseerControlService/configuration');
-const barcodeGames = require('../services/barcodeGameService/configuration');
 const media = require('../services/mediaMtxService/configuration');
 const networkHealth = require('../services/networkHealth/configuration');
 const bandwidthSavings = require('../helpers/bandwidthSavings.configuration');
@@ -33,7 +32,6 @@ const definitions = [
   sessionConfiguration.timezone,
   interInstance,
   overseerControl,
-  barcodeGames,
   media,
   bandwidthSavings,
   networkHealth,

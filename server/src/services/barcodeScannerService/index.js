@@ -7,7 +7,6 @@ const logger = require('../../globals/logger').child('barcodeScannerService');
 const { loadConfig, registerConfigurationHandler } = require('../../configuration');
 const { resolveDataDir, resolveDataPath } = require('../../helpers/dataPaths');
 const { getMode, MODES, modeEvents } = require('../modeManager');
-const { publishEvent } = require('../eventBus');
 const { ensureAudioForText, warmAudioForTexts } = require('./ttsCache');
 
 const DATA_DIR = resolveDataDir();
@@ -145,14 +144,6 @@ function loadRegistryForScan() {
   }
 }
 
-function getRegistrySnapshot() {
-  const loaded = loadRegistryForScan();
-  return {
-    registry: loaded.registry,
-    error: loaded.error || null,
-  };
-}
-
 function buildStatePayload(socket) {
   const mode = getMode(socket);
   return {
@@ -288,14 +279,6 @@ async function applyScan(rawCode) {
   };
   broadcastState();
   broadcastPublicScan(result);
-  // Barcode games listen to the normalized scan event instead of being called
-  // directly from this service. That keeps the scanner station's IO concerns
-  // separate from optional game rules, scoring, voting, and player attribution.
-  publishEvent({
-    source: 'barcodeScanner',
-    type: 'barcode.scanned',
-    payload: result,
-  });
   buildScanAudio(result)
     .then((audio) => {
       io.to(SCANNER_SOCKET_ROOM).emit('barcode:scanAudio', {
@@ -354,16 +337,3 @@ registerConfigurationHandler('barcodeScanner', (scannerConfig = {}) => {
   if (!wasEnabled && enabled) loadRegistryForScan();
   broadcastState();
 });
-
-module.exports = {
-  REGISTRY_PATH,
-  applyScan: (...args) => {
-    if (!enabled) throw new Error('Barcode scanner is disabled');
-    return applyScan(...args);
-  },
-  buildStatePayload,
-  getRegistrySnapshot: () => {
-    if (!enabled) return { registry: null, error: 'barcode scanner disabled' };
-    return getRegistrySnapshot();
-  },
-};

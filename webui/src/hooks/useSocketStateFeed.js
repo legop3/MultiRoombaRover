@@ -92,5 +92,5 @@ export default function useSocketStateFeed({ stateEvent, subscribeEvent, normali
     };
   }, [normalize, socket, stateEvent, subscribeEvent]);
 
-  return { state, setState, connectionState };
+  return { state, connectionState };
 }

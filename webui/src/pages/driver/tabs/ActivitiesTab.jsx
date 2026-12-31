@@ -6,7 +6,6 @@ import HomeAssistantActivitiesPanel from '../../../features/activities/HomeAssis
 import NeatoCard from '../../../features/activities/NeatoCard.jsx';
 import LiftCard from '../../../features/activities/LiftCard.jsx';
 import BalanceBoardPanel from '../../../features/activities/BalanceBoardPanel.jsx';
-import BarcodeGamesPanel from '../../../features/activities/BarcodeGamesPanel.jsx';
 import ButtonBoxPanel from '../../../features/activities/ButtonBoxPanel.jsx';
 import { themeGapClass } from '../../../ui/themes/index.js';
 import { useLayout } from '../../../core/LayoutContext.jsx';
@@ -21,7 +20,6 @@ export default function ActivitiesTab() {
         {permissions?.['lift.operate'] && <LiftCard />}
         {permissions?.['activities.control'] && <HomeAssistantActivitiesPanel />}
         <BalanceBoardPanel />
-        <BarcodeGamesPanel />
         <ButtonBoxPanel />
       </div>
     </TabPanel>

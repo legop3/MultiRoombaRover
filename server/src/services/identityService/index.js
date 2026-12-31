@@ -15,13 +15,11 @@ const { listRegisteredPermissions, requireRegisteredPermission } = require('./pe
 const COOKIE_USER_ID_RE = /^cu_[a-f0-9]{32}$/;
 const FINGERPRINT_ID_RE = /^tm_[a-z0-9_-]{8,256}$/;
 const DB_PATH = resolveDataPath('identity.sqlite');
-const LEGACY_BARCODE_PATH = resolveDataPath('barcode-games.json');
 const STORE_VERSION = 6;
 const ADMIN_USER_LIST_LIMIT = 100;
 const identityEvents = new EventEmitter();
 
 let db = null;
-let dbFileExistedAtOpen = false;
 
 function nowMs() {
   return Date.now();
@@ -66,17 +64,6 @@ function getKnownIp(socket) {
   return normalizeIp(getSocketIp(socket));
 }
 
-function readJsonFile(filePath, fallback) {
-  try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
-  } catch (err) {
-    if (err.code !== 'ENOENT') {
-      logger.warn('Failed to read legacy JSON during identity import', { path: filePath, error: err.message });
-    }
-    return fallback;
-  }
-}
-
 function encodeJson(value) {
   return JSON.stringify(value ?? null);
 }
@@ -93,7 +80,6 @@ function decodeJson(raw, fallback = null) {
 function getDb() {
   if (db) return db;
 
-  dbFileExistedAtOpen = fs.existsSync(DB_PATH);
   fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
   db = new Database(DB_PATH);
   db.pragma('journal_mode = WAL');
@@ -125,7 +111,6 @@ function getDb() {
         'activities': 'activities.control',
         'lift': 'lift.operate',
         'neato': 'neato.operate',
-        'barcode': 'barcode.vote',
         'room-audio': 'room.listen-audio',
         'remote': 'spectator.external-access',
         'ptz': 'camera.use-ptz',
@@ -141,16 +126,6 @@ function getDb() {
     }
     db.pragma(`user_version = ${STORE_VERSION}`);
   })();
-
-  /*
-    The legacy JSON files are intentionally read only when the SQLite database
-    is first created. After that point this service treats identity.sqlite as
-    the only source of truth, which prevents old files from silently overriding
-    or re-importing live identity changes.
-  */
-  if (!dbFileExistedAtOpen) {
-    migrateLegacyStores(db);
-  }
 
   return db;
 }
@@ -742,14 +717,6 @@ function getIdentitySummary(socket) {
   };
 }
 
-function getFeatureState(userId, namespace, defaults = {}) {
-  const id = String(userId || '').trim();
-  const ns = String(namespace || '').trim();
-  if (!id || !ns) return defaults;
-  const row = getDb().prepare('select data_json from user_feature_state where user_id = ? and namespace = ?').get(id, ns);
-  return row ? decodeJson(row.data_json, defaults) : defaults;
-}
-
 function setFeatureState(userId, namespace, nextState) {
   const id = String(userId || '').trim();
   const ns = String(namespace || '').trim();
@@ -771,28 +738,6 @@ function deleteFeatureState(userId, namespace) {
   getDb().prepare('delete from user_feature_state where user_id = ? and namespace = ?').run(id, ns);
   identityEvents.emit('change', { reason: 'feature_state_delete', userId: id, namespace: ns });
   return getUserForAdmin(id);
-}
-
-function updateFeatureState(userId, namespace, updater, defaults = {}) {
-  const current = getFeatureState(userId, namespace, defaults);
-  const next = typeof updater === 'function' ? updater(current) : updater;
-  return setFeatureState(userId, namespace, next);
-}
-
-function listFeatureStates(namespace) {
-  const ns = String(namespace || '').trim();
-  if (!ns) return [];
-  return getDb().prepare(`
-    select user_id, data_json, created_at, updated_at
-    from user_feature_state
-    where namespace = ?
-    order by updated_at desc
-  `).all(ns).map((row) => ({
-    userId: row.user_id,
-    state: decodeJson(row.data_json, {}),
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  }));
 }
 
 let accessRevision = 0;
@@ -908,102 +853,6 @@ function listUsersWithPermission(key) {
   `).all(key, key, Number(definition.defaultEnabled));
 }
 
-function recordLegacyImport(conn, source, legacyId, userId, data) {
-  const id = String(legacyId || '').trim();
-  if (!source || !id) return;
-  conn.prepare(`
-    insert or ignore into legacy_imports (source, legacy_id, user_id, imported_at, data_json)
-    values (?, ?, ?, ?, ?)
-  `).run(source, id, userId || null, nowMs(), encodeJson(data || {}));
-}
-
-function importBarcodePlayers(conn, barcodeStore) {
-  const players = barcodeStore?.players && typeof barcodeStore.players === 'object' ? barcodeStore.players : {};
-  Object.entries(players).forEach(([playerKey, player]) => {
-    const fromField = normalizeCookieUserId(player?.cookieUserId);
-    const fromKey = String(playerKey || '').startsWith('identity:')
-      ? normalizeCookieUserId(String(playerKey).slice('identity:'.length))
-      : '';
-    const cookieUserId = isValidCookieUserId(fromField) ? fromField : isValidCookieUserId(fromKey) ? fromKey : '';
-    if (!cookieUserId) {
-      recordLegacyImport(conn, 'barcodePlayersOrphan', playerKey, null, player);
-      return;
-    }
-    const userId = resolveUserIdForIdentity({ cookieUserId, nickname: player.nickname }, { create: true, conn });
-    attachIdentitySignals(userId, { cookieUserId, nickname: player.nickname }, { conn, ts: player.lastSeenAt || nowMs() });
-    updateFeatureState(userId, 'barcodeGames', (current) => ({
-      ...(current || {}),
-      playerKeys: Array.from(new Set([...(current?.playerKeys || []), playerKey])),
-      cookieUserId,
-      nickname: player.nickname || current?.nickname || null,
-      lastRoverId: player.lastRoverId || current?.lastRoverId || null,
-      totalPoints: Math.max(Number(current?.totalPoints || 0), Number(player.totalPoints || 0)),
-      lastSeenAt: Math.max(Number(current?.lastSeenAt || 0), Number(player.lastSeenAt || 0)) || null,
-      games: {
-        ...(current?.games || {}),
-        ...(player.games || {}),
-      },
-    }), {});
-    recordLegacyImport(conn, 'barcodePlayers', playerKey, userId, player);
-  });
-}
-
-function migrateLegacyStores(conn) {
-  const migrated = conn.transaction(() => {
-    const legacyBarcode = readJsonFile(LEGACY_BARCODE_PATH, {});
-    importBarcodePlayers(conn, legacyBarcode);
-  });
-
-  migrated();
-  logger.info('Identity SQLite store initialized from legacy files once', { path: DB_PATH });
-}
-
-/*
-  createJsonStore remains exported for the older non-identity stores that use a
-  small JSON file. It is not used by the new user identity database.
-*/
-function createJsonStore({ path: filePath, normalizeStoreShape, cloneStore, logger: storeLogger }) {
-  let cache = null;
-
-  function loadStore() {
-    if (cache) return cache;
-    try {
-      const raw = fs.readFileSync(filePath, 'utf8');
-      cache = normalizeStoreShape(JSON.parse(raw));
-    } catch (err) {
-      if (err.code !== 'ENOENT') {
-        storeLogger?.warn?.('Failed to load JSON store', { path: filePath, error: err.message });
-      }
-      cache = normalizeStoreShape({});
-    }
-    return cache;
-  }
-
-  function writeStore(next) {
-    const normalized = normalizeStoreShape(next);
-    fs.mkdirSync(require('path').dirname(filePath), { recursive: true });
-    const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-    fs.writeFileSync(tempPath, `${JSON.stringify(normalized, null, 2)}\n`, 'utf8');
-    fs.renameSync(tempPath, filePath);
-    cache = normalized;
-    return cache;
-  }
-
-  function withStore(mutator) {
-    const current = loadStore();
-    const draft = cloneStore(current);
-    const result = mutator(draft);
-    writeStore(draft);
-    return result;
-  }
-
-  return {
-    loadStore,
-    writeStore,
-    withStore,
-  };
-}
-
 module.exports = {
   identityEvents,
   getDb,
@@ -1029,16 +878,12 @@ module.exports = {
   getUserForSocket,
   getUserIdForSocket,
   getIdentitySummary,
-  getFeatureState,
   setFeatureState,
   deleteFeatureState,
-  updateFeatureState,
-  listFeatureStates,
   getAccess, getSocketAccess, setAccessDefault, requestAccess, declineAccess, canUse,
   setUserPermission, resetUserPermissions,
   getUserPermissions,
   hasUserPermission,
   listUsersWithPermission,
   listRegisteredPermissions,
-  createJsonStore,
 };

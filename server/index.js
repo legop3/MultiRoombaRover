@@ -61,7 +61,6 @@ require('./src/services/roverSpeakerService/sources/mic');
 require('./src/services/roverSpeakerService/sources/files');
 require('./src/services/buttonBoxService');
 require('./src/services/barcodeScannerService');
-require('./src/services/barcodeGameService');
 require('./src/services/balanceBoardService');
 require('./src/services/sessionService');
 require('./src/services/batteryManager');

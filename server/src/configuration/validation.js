@@ -55,6 +55,7 @@ function normalizeConfig(input = {}) {
   delete current.fleetReports;
   delete current.kinect;
   delete current.llmCommentary;
+  delete current.barcodeGames;
   delete current.audioLevels;
   delete current.audioForward;
   return mergeDefaults(defaultConfig, current);

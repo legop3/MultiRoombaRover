@@ -7,10 +7,7 @@ import { useSpectatorMode } from '../../features/session/useSpectatorMode.js';
 import useDefaultNickname from '../../features/session/useDefaultNickname.js';
 import useUserIdentitySync from '../../features/session/useUserIdentitySync.js';
 import SocketConnectionPill from '../../features/session/SocketConnectionPill.jsx';
-import { useSharedClock } from '../../hooks/useSharedClock.js';
 import useSocketStateFeed from '../../hooks/useSocketStateFeed.js';
-import { formatTimer, normalizeDisplaySections } from '../../features/activities/barcodeGames/gameDisplay.js';
-import useBarcodeGameState from '../../features/activities/barcodeGames/useBarcodeGameState.js';
 import useScannerSpeech from './useScannerSpeech.js';
 
 const EMPTY_SCANNER_STATE = {
@@ -62,7 +59,6 @@ export default function ScannerContent() {
   });
   const [scanAudioEvent, setScanAudioEvent] = useState(null);
   const [flashActive, setFlashActive] = useState(false);
-  const { state: barcodeGameState, connectionState: barcodeGameConnectionState } = useBarcodeGameState();
 
   useDefaultNickname();
   useUserIdentitySync();
@@ -120,23 +116,9 @@ export default function ScannerContent() {
   }, [focusInput, scannerState.beepAllowed, socket]);
 
   const lastScan = scannerState.lastScan;
-  const activeGame = barcodeGameState.activeGame;
-  const display = activeGame?.display || {};
-  const timerEndsAt = display.timer?.endsAt;
-  const now = useSharedClock(500, Number.isFinite(timerEndsAt));
-  const timerText = formatTimer(timerEndsAt, now);
-  const showGameDisplay = activeGame?.status && activeGame.status !== 'idle';
-  // Idle game state is useful for the Activities panel, but the scanner page's
-  // normal job is still showing the resolved barcode text. Only active lifecycle
-  // states take over the large rover-facing display.
-  const title = showGameDisplay ? display.title || activeGame?.title || 'Barcode games' : lastScan?.label || 'Waiting';
-  const label = showGameDisplay ? display.primary || '' : '';
-  const secondary = showGameDisplay ? display.secondary || '' : '';
-  const displaySections = showGameDisplay ? normalizeDisplaySections(display.sections).slice(0, 3) : [];
-  const participants = Array.isArray(barcodeGameState.participants) ? barcodeGameState.participants : [];
   const syncMessage = !scannerConnectionState.connected
     ? 'scanner offline'
-    : scannerConnectionState.stale || barcodeGameConnectionState.stale
+    : scannerConnectionState.stale
       ? 'syncing'
       : '';
 
@@ -164,55 +146,8 @@ export default function ScannerContent() {
       <section className="flex min-h-screen w-full items-center justify-center">
         <div className="flex max-w-full flex-col items-center gap-[3vh]">
           <h1 className="max-w-full wrap-break-word text-[17vw] font-black leading-none tracking-normal">
-            {title}
+            {lastScan?.label || 'Waiting'}
           </h1>
-          <p className="max-w-full wrap-break-word text-[6vw] font-bold leading-tight tracking-normal">
-            {label}
-          </p>
-          {secondary ? (
-            <p className="max-w-full wrap-break-word text-[4vw] font-bold leading-tight tracking-normal">
-              {secondary}
-            </p>
-          ) : null}
-          {displaySections.length ? (
-            <div className="flex max-w-full flex-col items-center gap-[1vh]">
-              {displaySections.map((section, sectionIndex) => (
-                <div key={`${section.title || 'section'}-${sectionIndex}`} className="max-w-full">
-                  {section.title ? (
-                    <p className="text-[2.6vw] font-bold leading-tight tracking-normal opacity-80">
-                      {section.title}
-                    </p>
-                  ) : null}
-                  <div className="flex max-w-full flex-col items-center gap-[0.4vh]">
-                    {section.items.slice(0, 8).map((item, itemIndex) => (
-                      <p
-                        key={`${item.text}-${itemIndex}`}
-                        className={`max-w-full wrap-break-word text-[3.1vw] leading-tight tracking-normal ${
-                          item.status === 'active'
-                            ? 'font-black'
-                            : item.status === 'complete'
-                              ? 'font-semibold opacity-45'
-                              : 'font-bold opacity-85'
-                        }`}
-                      >
-                        {item.text}
-                      </p>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : null}
-          {timerText ? (
-            <p className="font-mono text-[7vw] font-black leading-none tracking-normal">
-              {timerText}
-            </p>
-          ) : null}
-          {participants.length ? (
-            <p className="max-w-full truncate text-[3vw] font-semibold leading-tight tracking-normal">
-              {participants.map((participant) => participant.nickname || participant.roverId).filter(Boolean).join(' / ')}
-            </p>
-          ) : null}
         </div>
       </section>
       {syncMessage ? (

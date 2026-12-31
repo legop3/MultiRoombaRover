@@ -169,7 +169,6 @@ test('service definitions generate public feature paths without a separate regis
   */
   assert.deepEqual(featureDefinitions, [
     { key: 'interInstance', path: ['interInstance', 'enabled'] },
-    { key: 'barcodeGames', path: ['barcodeGames', 'enabled'] },
     { key: 'networkHealth', path: ['networkHealth', 'enabled'] },
     { key: 'homeAssistant', path: ['homeAssistant', 'enabled'] },
     { key: 'neato', path: ['homeAssistant', 'neato', 'enabled'] },
@@ -202,7 +201,6 @@ test('generated feature flags use only each declared enabled switch', () => {
     },
     roomCameras: { enabled: true, cameras: [] },
     barcodeScanner: { enabled: false },
-    barcodeGames: { enabled: true },
     socials: { enabled: true, links: [] },
     ptzCamera: { enabled: true, host: '', username: '', password: '' },
     discord: { enabled: true, token: '' },
@@ -213,7 +211,6 @@ test('generated feature flags use only each declared enabled switch', () => {
   assert.equal(flags.neato, true);
   assert.equal(flags.roomCameras, true);
   assert.equal(flags.barcodeScanner, false);
-  assert.equal(flags.barcodeGames, true);
   assert.equal(flags.socials, true);
   assert.equal(flags.ptzCamera, true);
   assert.equal(flags.discord, true);
