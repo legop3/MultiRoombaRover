@@ -20,10 +20,7 @@ const VIEW_OPTIONS = [{ key: 'showReplayPopups', label: 'Replay popups' }];
 
 export default function ServerDisplayContent() {
   const { session } = useSession();
-  const { value: viewPreferences, save: saveViewPreferences, status: settingsStatus } = useSettingsNamespace(
-    'displayPage',
-    { showReplayPopups: true },
-  );
+  const { value: viewPreferences, save: saveViewPreferences, status: settingsStatus } = useSettingsNamespace('displayPage');
   const updateViewPreference = (key, enabled) => saveViewPreferences({ [key]: enabled });
   const inLockdown = session?.mode === 'lockdown';
 

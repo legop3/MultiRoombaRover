@@ -23,9 +23,7 @@ const supportsFullscreen = () => {
 };
 
 export function useFullscreenPrompt(layout) {
-  const { value: pageSettings, save: savePageSettings, status: settingsStatus } = useSettingsNamespace('page', {
-    fullscreenPromptShown: false,
-  });
+  const { value: pageSettings, save: savePageSettings, status: settingsStatus } = useSettingsNamespace('page');
   const isMobileLayout = MOBILE_LAYOUTS.has(layout);
   const [visible, setVisible] = useState(false);
   const [mode, setMode] = useState('native');

@@ -29,20 +29,9 @@ const VIEW_OPTIONS = [
   { key: 'showReplayPopups', label: 'Replay popups' },
 ];
 
-const SPECTATOR_VIEW_DEFAULTS = {
-  showReplayPopups: true,
-  showSidebar: true,
-  showRovers: true,
-  showPtz: true,
-  showRoomCameras: true,
-};
-
 export default function SpectatorContent() {
   const { session } = useSession();
-  const { value: viewPreferences, save: saveViewPreferences, status: settingsStatus } = useSettingsNamespace(
-    'spectatorPage',
-    SPECTATOR_VIEW_DEFAULTS,
-  );
+  const { value: viewPreferences, save: saveViewPreferences, status: settingsStatus } = useSettingsNamespace('spectatorPage');
   const inLockdown = session?.mode === 'lockdown';
   const canViewMedia = session?.bandwidthSavings?.canViewSpectatorMedia === true;
   useDefaultNickname();

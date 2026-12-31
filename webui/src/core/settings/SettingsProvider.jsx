@@ -1,6 +1,7 @@
 // Settings Provider
 // Purpose: Supplies app-wide settings state and namespace-scoped update APIs. Scope: Bridges persistence helpers with React context for consistent settings access.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { SETTINGS_DEFAULTS } from './namespaces.js';
 import { loadSettings, saveSettings } from './persistence.js';
 
 const SettingsContext = createContext(null);
@@ -9,11 +10,6 @@ export function SettingsProvider({ children }) {
   const [state, setState] = useState(() => ({ status: 'loading', data: {} }));
 
   useEffect(() => {
-    const loaded = loadSettings();
-    setState({ status: 'ready', data: loaded ?? {} });
-  }, []);
-
-  const reload = useCallback(() => {
     const loaded = loadSettings();
     setState({ status: 'ready', data: loaded ?? {} });
   }, []);
@@ -46,11 +42,10 @@ export function SettingsProvider({ children }) {
     () => ({
       data: state.data,
       status: state.status,
-      reload,
       saveAll,
       setNamespace,
     }),
-    [state, reload, saveAll, setNamespace],
+    [state, saveAll, setNamespace],
   );
 
   return <SettingsContext.Provider value={contextValue}>{children}</SettingsContext.Provider>;
@@ -64,47 +59,26 @@ export function useSettings() {
   return ctx;
 }
 
-export function useSettingsNamespace(namespace, defaults = {}) {
+export function useSettingsNamespace(namespace) {
   const { data, status, setNamespace } = useSettings();
+  const stored = data[namespace];
   /*
-    Defaults describe the initial shape of a namespace; they are not live state.
-    Keep the first supplied value in lazy hook state because callers naturally pass object
-    literals. Returning each newly-created literal while the namespace is absent
-    would make an unchanged setting appear to change on every parent render and
-    could retrigger effects that synchronize settings to the server.
+    Memoized on the stored object so an unchanged setting keeps its identity.
+    A fresh object per render would retrigger effects that synchronize settings
+    to the server.
   */
-  const [initialDefaults] = useState(() => defaults ?? {});
-  const value = data[namespace] ?? initialDefaults;
+  const value = useMemo(() => ({ ...SETTINGS_DEFAULTS[namespace], ...stored }), [namespace, stored]);
 
+  // Updater functions receive only what the user has actually saved, so default
+  // values are never written into storage as if they had been chosen.
   const save = useCallback(
     (update) => {
-      setNamespace(namespace, (current) => {
-        const base = current ?? {};
-        if (typeof update === 'function') {
-          return update(base);
-        }
-        return { ...base, ...(update ?? {}) };
-      });
+      setNamespace(namespace, (current) =>
+        typeof update === 'function' ? update(current) : { ...current, ...(update ?? {}) },
+      );
     },
     [namespace, setNamespace],
   );
 
-  const replace = useCallback(
-    (nextValue) => {
-      setNamespace(namespace, () => nextValue ?? {});
-    },
-    [namespace, setNamespace],
-  );
-
-  const reset = useCallback(() => {
-    /*
-      Reset uses the same stable initial defaults exposed above. This keeps the
-      namespace contract consistent even if a caller recreates its defaults
-      object during later renders.
-    */
-    const base = typeof initialDefaults === 'object' ? { ...initialDefaults } : initialDefaults;
-    setNamespace(namespace, () => base ?? {});
-  }, [initialDefaults, namespace, setNamespace]);
-
-  return { value, status, save, replace, reset };
+  return { value, status, save };
 }

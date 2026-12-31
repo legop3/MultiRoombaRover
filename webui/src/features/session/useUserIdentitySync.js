@@ -11,14 +11,9 @@ export default function useUserIdentitySync({ identitySurface = 'passive' } = {}
   const connected = useSessionSelector((state) => state.connected);
   const serverCookieUserId = useSessionSelector((state) => state.session?.identity?.cookieUserId || '');
   const { identifySession } = useSessionActions();
-  const { value: identity, status: identityStatus, save: saveIdentity } = useSettingsNamespace('identity', {
-    cookieUserId: '',
-  });
-  const { value: profile, status: profileStatus } = useSettingsNamespace('profile', { nickname: '' });
-  const { value: overseerPreference, status: overseerPreferenceStatus } = useSettingsNamespace(
-    'overseerPreference',
-    { enabled: false },
-  );
+  const { value: identity, status: identityStatus, save: saveIdentity } = useSettingsNamespace('identity');
+  const { value: profile, status: profileStatus } = useSettingsNamespace('profile');
+  const { value: overseerPreference, status: overseerPreferenceStatus } = useSettingsNamespace('overseerPreference');
   const ready =
     identityStatus === 'ready'
     && profileStatus === 'ready'

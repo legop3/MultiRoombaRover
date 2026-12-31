@@ -154,7 +154,7 @@ function BindingRow({ action, value, isActive, onCaptureStart, onCancel, onCaptu
 export default function KeymapSettings() {
   const keymap = useControlSelector((control) => control.state.keymap);
   const { updateKeyBinding, resetKeyBindings } = useControlActions();
-  const { value: inputSettings, save: saveInputSettings } = useSettingsNamespace('inputs', INPUT_SETTINGS_DEFAULTS);
+  const { value: inputSettings, save: saveInputSettings } = useSettingsNamespace('inputs');
   const keyboardSettings = {
     ...INPUT_SETTINGS_DEFAULTS.keyboard,
     ...(inputSettings.keyboard ?? {}),

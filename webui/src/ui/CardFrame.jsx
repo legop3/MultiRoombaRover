@@ -87,10 +87,7 @@ export default function CardFrame({
   const showHeader = !hideHeader && (title || meta != null || actions);
   // Per-card persisted size; hook is always called (provider is app-wide) even
   // when `resizable` is off so hook order stays stable.
-  const { value: savedSizes, status: settingsStatus, save: saveSize } = useSettingsNamespace(
-    CARDFRAME_SETTINGS_NAMESPACE,
-    {},
-  );
+  const { value: savedSizes, status: settingsStatus, save: saveSize } = useSettingsNamespace(CARDFRAME_SETTINGS_NAMESPACE);
   const greenMode = useSessionSelector((state) => Boolean(state.session?.greenMode));
   const ownRoverColor = useSessionSelector(selectOwnRoverColor);
 

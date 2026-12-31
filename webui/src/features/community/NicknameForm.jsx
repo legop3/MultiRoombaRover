@@ -8,7 +8,7 @@ import { trackAnalyticsEvent } from '../../core/analytics/index.js';
 
 export default function NicknameForm({ compact = false }) {
   const { setNickname } = useSessionActions();
-  const { value, save } = useSettingsNamespace('profile', { nickname: '' });
+  const { value, save } = useSettingsNamespace('profile');
   const [nicknameInput, setNicknameInput] = useState(value.nickname || '');
   const [saving, setSaving] = useState(false);
 

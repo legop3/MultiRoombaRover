@@ -6,7 +6,7 @@ const emptyCatalog = [];
 
 export default function useChatSpeechSettings() {
   const catalog = useSessionSelector((state) => state.session?.ttsCapabilities ?? emptyCatalog);
-  const { value, save } = useSettingsNamespace('tts', defaults);
+  const { value, save } = useSettingsNamespace('tts');
   const interruptOwn = value?.interruptOwn !== false;
   const provider = catalog.find((entry) => entry.id === value?.engine)
     ?? catalog.find((entry) => entry.id === defaults.engine)

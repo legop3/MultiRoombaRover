@@ -22,7 +22,7 @@ function pickRandomWord() {
 
 export default function useDefaultNickname() {
   const { setNickname } = useSessionActions();
-  const { value, status, save } = useSettingsNamespace('profile', { nickname: '' });
+  const { value, status, save } = useSettingsNamespace('profile');
   const attemptedRef = useRef(false);
 
   useEffect(() => {
@@ -39,7 +39,7 @@ export default function useDefaultNickname() {
     const applyNickname = async () => {
       try {
         await setNickname(generated);
-      } catch (err) {
+      } catch {
         // Ignore server errors; still persist locally to avoid re-rolling.
       } finally {
         save({ nickname: generated });

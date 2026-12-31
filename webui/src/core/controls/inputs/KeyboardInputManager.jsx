@@ -11,7 +11,7 @@ import { isKeyboardCaptureLocked } from './keyboardCaptureLock.js';
 import { markKeyboardInputActive } from './controllerRuntime.js';
 import { isTextInputElement } from './inputFocusUtils.js';
 import { useSettingsNamespace } from '../../settings/index.js';
-import { INPUT_SETTINGS_DEFAULTS, VIDEO_SETTINGS_DEFAULTS } from '../../settings/namespaces.js';
+import { INPUT_SETTINGS_DEFAULTS } from '../../settings/namespaces.js';
 import {
   SONG_DEFAULT_DURATION,
   SONG_DEFAULT_NOTE,
@@ -72,8 +72,8 @@ export default function KeyboardInputManager() {
   const { homeAssistantSetState, pushAlert } = useSessionActions();
   const { focusChat } = useChatActions();
   const { isChatFocused } = useChatFocus();
-  const { value: inputSettings } = useSettingsNamespace('inputs', INPUT_SETTINGS_DEFAULTS);
-  const { value: videoSettings, save: saveVideoSettings } = useSettingsNamespace('video', VIDEO_SETTINGS_DEFAULTS);
+  const { value: inputSettings } = useSettingsNamespace('inputs');
+  const { value: videoSettings, save: saveVideoSettings } = useSettingsNamespace('video');
   const videoColorFilter = normalizeVideoFilter(videoSettings?.colorFilter);
   const keymap = useMemo(() => normalizeKeymapEntries(rawKeymap), [rawKeymap]);
   const actionTokens = useMemo(() => {

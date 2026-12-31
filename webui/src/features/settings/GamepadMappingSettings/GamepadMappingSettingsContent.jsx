@@ -141,10 +141,7 @@ function MappingRow({
 
 export default function GamepadMappingSettings() {
   const hubState = useGamepadHubState();
-  const { value: gamepadSettings, save: saveGamepadSettings } = useSettingsNamespace(
-    'gamepad',
-    GAMEPAD_SETTINGS_DEFAULTS,
-  );
+  const { value: gamepadSettings, save: saveGamepadSettings } = useSettingsNamespace('gamepad');
   const [captureAction, setCaptureAction] = useState(null);
   const [actionFilter, setActionFilter] = useState('');
   const baselineRef = useRef(null);

@@ -12,7 +12,7 @@ import { useSessionSelector } from '../../../core/session/SessionContext.jsx';
 import { useVideoRequests } from '../useVideoRequests.js';
 import { useRoverSnapshots } from '../useSnapshotFeeds.js';
 import { useSettingsNamespace } from '../../../core/settings/index.js';
-import { AUDIO_SETTINGS_DEFAULTS, VIDEO_SETTINGS_DEFAULTS } from '../../../core/settings/namespaces.js';
+import { AUDIO_SETTINGS_DEFAULTS } from '../../../core/settings/namespaces.js';
 import {
   UNMUTE_RETRY_MS,
   AUDIO_RETRY_MS,
@@ -211,8 +211,8 @@ export default function RoverMediaPlayer({
   useEffect(() => monitorVideo && effectiveRoverId
     ? observeVideo(videoRef.current, String(effectiveRoverId)) : undefined, [monitorVideo, effectiveRoverId]);
 
-  const { value: audioSettings } = useSettingsNamespace('audio', AUDIO_SETTINGS_DEFAULTS);
-  const { value: videoSettings } = useSettingsNamespace('video', VIDEO_SETTINGS_DEFAULTS);
+  const { value: audioSettings } = useSettingsNamespace('audio');
+  const { value: videoSettings } = useSettingsNamespace('video');
   const videoFilterStyle = getVideoFilterStyle(videoSettings?.colorFilter);
   const mediaStyle = videoFilterStyle
     ? {

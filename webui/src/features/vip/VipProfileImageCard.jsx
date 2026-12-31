@@ -20,10 +20,7 @@ function normalizeHttpUrl(value) {
 }
 
 export default function VipProfileImageCard({ fullWidth = false, onMessage }) {
-  const { value: profile, save: saveProfile } = useSettingsNamespace('profile', {
-    nickname: '',
-    profileImageUrl: '',
-  });
+  const { value: profile, save: saveProfile } = useSettingsNamespace('profile');
   const stored = String(profile?.profileImageUrl || '').trim();
   const [input, setInput] = useState(stored);
   const [working, setWorking] = useState(false);

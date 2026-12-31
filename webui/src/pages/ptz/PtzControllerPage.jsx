@@ -6,7 +6,7 @@ import { useControlActions } from '../../core/controls/index.js';
 import { useSessionActions, useSessionSelector } from '../../core/session/SessionContext.jsx';
 import { isFeatureEnabled } from '../../lib/features.js';
 import { useSettingsNamespace } from '../../core/settings/index.js';
-import { DEFAULT_PAGE_THEME_KEY, usePageThemeClass } from '../../ui/themes/index.js';
+import { usePageThemeClass } from '../../ui/themes/index.js';
 import usePtzSession from './usePtzSession.js';
 import { PtzDesktopFullscreen, PtzMobileLandscape, PtzMobilePortrait } from './components/PtzLayouts.jsx';
 
@@ -18,9 +18,7 @@ export default function PtzControllerPage() {
   const { stopAllMotion } = useControlActions();
   const navigate = useNavigate();
   const [releasePending, setReleasePending] = useState(false);
-  const { value: pageSettings } = useSettingsNamespace('page', {
-    backgroundTheme: DEFAULT_PAGE_THEME_KEY,
-  });
+  const { value: pageSettings } = useSettingsNamespace('page');
   const isMobile = layout !== 'desktop';
   // PTZ is a separate route but shares the browser's page settings. Applying the catalog class to
   // its body surface exposes the theme only through layout padding and card gaps; camera pixels,

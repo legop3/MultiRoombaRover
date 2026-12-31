@@ -16,7 +16,7 @@ export default function MobileLayoutFrame({ children }) {
   const layout = useLayout();
   useTelemetryVisualPolicy({ mobile: true });
   const fullscreen = useFullscreenPrompt(layout);
-  const { value: pageSettings } = useSettingsNamespace('page', { swapMobileControlColumns: false });
+  const { value: pageSettings } = useSettingsNamespace('page');
   const buttonSide = pageSettings?.swapMobileControlColumns ? 'left' : 'right';
   const showButton = fullscreen.isIOS || fullscreen.nativeSupported;
 

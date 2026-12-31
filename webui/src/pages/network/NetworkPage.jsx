@@ -19,7 +19,7 @@ const options = [
 
 export default function NetworkPage() {
   const socket = useSocket();
-  const { value, save } = useSettingsNamespace('networkPage', { minutes: 30 });
+  const { value, save } = useSettingsNamespace('networkPage');
   const minutes = windows.includes(value.minutes) ? value.minutes : 30;
   const audio = useRef(null);
   function enableAudio() {

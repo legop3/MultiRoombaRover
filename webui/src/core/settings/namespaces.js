@@ -1,5 +1,8 @@
 // Settings Namespaces
-// Purpose: Defines namespace identifiers used to segment persisted settings data. Scope: Prevents key collisions and standardizes settings lookup domains.
+// Purpose: Holds the default value of every saved setting in one place.
+import { DEFAULT_KEYMAP } from '../controls/constants.js';
+import { DEFAULT_PAGE_THEME_KEY } from '../../ui/themes/catalog.js';
+
 export const INPUT_SETTINGS_DEFAULTS = {
   keyboard: {
     baseSpeed: 210,
@@ -189,4 +192,42 @@ export const VIDEO_SETTINGS_DEFAULTS = {
   // information. The filter is an operator preference, so it belongs in persisted UI
   // settings instead of being inferred from a rover stream or camera URL.
   colorFilter: 'none',
+};
+
+// useSettingsNamespace merges saved values over these, so callers never need to
+// repeat a default. Namespaces that only store dynamic keys (card sizes, pod
+// visibility, camera orientation, replay sources) have no entry.
+export const SETTINGS_DEFAULTS = {
+  audio: AUDIO_SETTINGS_DEFAULTS,
+  chat: { messageHistory: [] },
+  controls: { keymap: DEFAULT_KEYMAP },
+  displayPage: { showReplayPopups: true },
+  gamepad: GAMEPAD_SETTINGS_DEFAULTS,
+  help: { showOnLoad: true },
+  horn: HORN_SETTINGS_DEFAULTS,
+  identity: { cookieUserId: '' },
+  inputs: INPUT_SETTINGS_DEFAULTS,
+  miniPage: { rotateCameras: true, showReplayPopups: true },
+  networkPage: { minutes: 30 },
+  overseerPreference: { enabled: false },
+  page: {
+    backgroundTheme: DEFAULT_PAGE_THEME_KEY,
+    connectionTransport: 'websocket',
+    fullscreenPromptShown: false,
+    interInstanceTransferSettings: true,
+    swapMobileControlColumns: false,
+    undockSpeed: null,
+  },
+  profile: { nickname: '', profileImageUrl: '' },
+  quickstart: { showOnLoad: true },
+  roverMic: { openMicEnabled: false },
+  spectatorPage: {
+    showPtz: true,
+    showReplayPopups: true,
+    showRoomCameras: true,
+    showRovers: true,
+    showSidebar: true,
+  },
+  tts: { engine: 'piper' },
+  video: VIDEO_SETTINGS_DEFAULTS,
 };

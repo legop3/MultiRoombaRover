@@ -8,12 +8,12 @@ import { useControllerRuntime } from '../../core/controls/inputs/controllerRunti
 import { formatControllerBinding } from '../../core/controls/inputs/controllerLabels.js';
 import { resolveGamepadProfile } from '../../core/controls/inputs/gamepadBindings.js';
 import { useSettingsNamespace } from '../../core/settings/index.js';
-import { GAMEPAD_PROFILE_DEFAULT, GAMEPAD_SETTINGS_DEFAULTS } from '../../core/settings/namespaces.js';
+import { GAMEPAD_PROFILE_DEFAULT } from '../../core/settings/namespaces.js';
 
 export function useControlHintLabel(actionId) {
   const keyValue = useControlSelector((control) => control.state.keymap?.[actionId]?.[0]);
   const runtime = useControllerRuntime();
-  const { value: gamepadSettings } = useSettingsNamespace('gamepad', GAMEPAD_SETTINGS_DEFAULTS);
+  const { value: gamepadSettings } = useSettingsNamespace('gamepad');
 
   if (runtime.inputMethod !== 'controller' || !runtime.controller) {
     return formatKeyLabel(keyValue);

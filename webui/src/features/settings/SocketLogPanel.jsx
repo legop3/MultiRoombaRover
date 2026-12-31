@@ -37,7 +37,7 @@ function formatValue(value, seen) {
       },
       0,
     );
-  } catch (err) {
+  } catch {
     return String(value);
   }
 }

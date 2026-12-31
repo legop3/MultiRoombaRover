@@ -37,7 +37,7 @@ export default function RoverQueuesPanel({
   const canLeaveRover = useSessionSelector((state) => state.session?.canLeaveRover !== false);
   const localRoster = useSessionSelector((state) => state.session?.roster ?? []);
   const interInstanceEnabled = useSessionSelector((state) => isFeatureEnabled(state, 'interInstance'));
-  const { value: pageSettings } = useSettingsNamespace('page', { interInstanceTransferSettings: true });
+  const { value: pageSettings } = useSettingsNamespace('page');
   const selfId = useSessionSelector((state) => state.session?.socketId || null);
   const assignedRoverId = useSessionSelector((state) => String(state.session?.assignment?.roverId || '').trim());
   const assignedRoverName = useSessionSelector((state) => {

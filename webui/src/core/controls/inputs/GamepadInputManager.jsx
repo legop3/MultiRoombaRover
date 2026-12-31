@@ -127,14 +127,8 @@ export default function GamepadInputManager() {
   const role = useSessionSelector((state) => state.session?.role || null);
   const sessionMode = useSessionSelector((state) => state.session?.mode || null);
   const songNote = useControlSelector((control) => control.state.song?.note);
-  const { value: videoSettings, save: saveVideoSettings } = useSettingsNamespace(
-    'video',
-    VIDEO_SETTINGS_DEFAULTS,
-  );
-  const { value: gamepadSettings, save: saveGamepadSettings } = useSettingsNamespace(
-    'gamepad',
-    GAMEPAD_SETTINGS_DEFAULTS,
-  );
+  const { value: videoSettings, save: saveVideoSettings } = useSettingsNamespace('video');
+  const { value: gamepadSettings, save: saveGamepadSettings } = useSettingsNamespace('gamepad');
   const profileCacheRef = useRef(new Set());
   const lastVectorRef = useRef(ZERO_VECTOR);
   const lastAuxRef = useRef(ZERO_AUX);

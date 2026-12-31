@@ -9,7 +9,7 @@ import MobileLayoutFrame from './MobileLayoutFrame/index.jsx';
 import MobileSecondaryContent from './MobileSecondaryContent.jsx';
 
 export default function MobileLandscapeLayout() {
-  const { value: pageSettings } = useSettingsNamespace('page', { swapMobileControlColumns: false });
+  const { value: pageSettings } = useSettingsNamespace('page');
   const swap = Boolean(pageSettings?.swapMobileControlColumns);
   const columnClass = 'self-start h-[min(100svh,32rem)]';
   const firstColumn = swap

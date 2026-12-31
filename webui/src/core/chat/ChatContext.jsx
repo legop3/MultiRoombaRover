@@ -63,8 +63,8 @@ export function ChatProvider({ children }) {
   const socket = useSocket();
   const session = useSessionSelector((state) => state.session);
   const { pushAlert } = useSessionActions();
-  const { value: profileSettings } = useSettingsNamespace('profile', { nickname: '', profileImageUrl: '' });
-  const { value: chatSettings, save: saveChatSettings } = useSettingsNamespace('chat', CHAT_HISTORY_DEFAULT);
+  const { value: profileSettings } = useSettingsNamespace('profile');
+  const { value: chatSettings, save: saveChatSettings } = useSettingsNamespace('chat');
   const textColor = chatSettings?.textColor ?? DEFAULT_CHAT_TEXT_COLOR;
   const [messages, setMessages] = useState([]);
   const [typing, setTyping] = useState([]);

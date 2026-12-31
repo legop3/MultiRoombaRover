@@ -154,10 +154,7 @@ const VIEW_OPTIONS = [
 
 export default function MiniSummaryContent() {
   const { session } = useSession();
-  const { value: viewPreferences, save: saveViewPreferences, status: settingsStatus } = useSettingsNamespace(
-    'miniPage',
-    { rotateCameras: true, showReplayPopups: true },
-  );
+  const { value: viewPreferences, save: saveViewPreferences, status: settingsStatus } = useSettingsNamespace('miniPage');
   const updateViewPreference = (key, enabled) => saveViewPreferences({ [key]: enabled });
   const spectatorReady = useSpectatorMode();
   useDefaultNickname();

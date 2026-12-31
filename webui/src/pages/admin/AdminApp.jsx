@@ -13,7 +13,7 @@ import { useSocket } from '../../core/socket/SocketContext.jsx';
 import IdentityDatabasePanel from './database/IdentityDatabasePanel.jsx';
 import useUserIdentitySync from '../../features/session/useUserIdentitySync.js';
 import { useSettingsNamespace } from '../../core/settings/index.js';
-import { DEFAULT_PAGE_THEME_KEY, usePageThemeClass } from '../../ui/themes/index.js';
+import { usePageThemeClass } from '../../ui/themes/index.js';
 import { confirmAdminPassword, getAdminSnapshot } from './api.js';
 import AdministratorAccounts from './components/AdministratorAccounts.jsx';
 import NetworkRouterSettings from './components/NetworkRouterSettings.jsx';
@@ -47,7 +47,7 @@ export default function AdminApp() {
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const [confirmationBusy, setConfirmationBusy] = useState(false);
   const [confirmationError, setConfirmationError] = useState('');
-  const { value: pageSettings } = useSettingsNamespace('page', { backgroundTheme: DEFAULT_PAGE_THEME_KEY });
+  const { value: pageSettings } = useSettingsNamespace('page');
   const pageBackgroundClass = usePageThemeClass(pageSettings?.backgroundTheme);
   const isAdmin = role === 'admin' || role === 'lockdown';
   const isLockdown = role === 'lockdown';

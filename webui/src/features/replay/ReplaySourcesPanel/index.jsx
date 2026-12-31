@@ -49,7 +49,7 @@ export default function ReplaySourcesPanel({
   const socket = useSocket();
   const { triggerReplay } = useSessionActions();
   const sources = useMemo(() => normalizeSources(replaySources || []), [replaySources]);
-  const { value: settings, save: saveSettings } = useSettingsNamespace('replaySources', {});
+  const { value: settings, save: saveSettings } = useSettingsNamespace('replaySources');
   const [selected, setSelected] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);

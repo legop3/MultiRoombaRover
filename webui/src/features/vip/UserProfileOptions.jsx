@@ -7,8 +7,8 @@ import VipProfileImageCard from './VipProfileImageCard.jsx';
 
 export default function UserProfileOptions() {
   const { identifySession } = useSessionActions();
-  const { value: identity, save: saveIdentity } = useSettingsNamespace('identity', { cookieUserId: '' });
-  const { value: profile } = useSettingsNamespace('profile', { nickname: '' });
+  const { value: identity, save: saveIdentity } = useSettingsNamespace('identity');
+  const { value: profile } = useSettingsNamespace('profile');
   const nickname = profile?.nickname;
   const [message,setMessage] = useState('');
   const applyIdentityKey = async (nextRaw) => {

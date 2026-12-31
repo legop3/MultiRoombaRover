@@ -29,9 +29,9 @@ function OverseerPreferencePanelBody() {
   const { identifySession } = useSessionActions();
   const vote = useSessionSelector((state) => state.session?.overseerVote || null);
   const overseerMemory = useSessionSelector((state) => state.overseerMemory || null);
-  const { value: profile } = useSettingsNamespace('profile', { nickname: '' });
-  const { value: identity } = useSettingsNamespace('identity', { cookieUserId: '' });
-  const { value, save } = useSettingsNamespace('overseerPreference', { enabled: false });
+  const { value: profile } = useSettingsNamespace('profile');
+  const { value: identity } = useSettingsNamespace('identity');
+  const { value, save } = useSettingsNamespace('overseerPreference');
   const [memoryOpen, setMemoryOpen] = useState(false);
   const enabled = Boolean(value?.enabled);
   const running = Boolean(vote?.running);

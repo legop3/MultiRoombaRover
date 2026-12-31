@@ -9,7 +9,7 @@ import MobileLayoutFrame from './MobileLayoutFrame/index.jsx';
 import MobileSecondaryContent from './MobileSecondaryContent.jsx';
 
 export default function MobilePortraitLayout() {
-  const { value: pageSettings } = useSettingsNamespace('page', { swapMobileControlColumns: false });
+  const { value: pageSettings } = useSettingsNamespace('page');
   const swap = Boolean(pageSettings?.swapMobileControlColumns);
   const columnHeight = 'h-[min(60svh,24rem)]';
   const firstColumn = swap

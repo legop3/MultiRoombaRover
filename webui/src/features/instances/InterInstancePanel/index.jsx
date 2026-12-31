@@ -76,7 +76,7 @@ function InstancePanel({ remote, children = null }) {
   const features = featureEntries(instance.features);
   const color = instance.color || '#64748b';
   const online = Boolean(remote?.online);
-  const { value: pageSettings } = useSettingsNamespace('page', { interInstanceTransferSettings: true });
+  const { value: pageSettings } = useSettingsNamespace('page');
   const includeSettings = pageSettings?.interInstanceTransferSettings !== false;
   return (
     <CardFrame

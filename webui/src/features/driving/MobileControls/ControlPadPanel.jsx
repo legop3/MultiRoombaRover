@@ -11,7 +11,6 @@ import {
   resolveKeyboardSpeeds,
 } from '../../../core/controls/inputs/driveIntent.js';
 import { useSettingsNamespace } from '../../../core/settings/index.js';
-import { INPUT_SETTINGS_DEFAULTS } from '../../../core/settings/namespaces.js';
 import { triggerTouchHaptic } from '../../../lib/touchHaptics.js';
 import FloatingJoystick from './FloatingJoystick.jsx';
 import {
@@ -33,7 +32,7 @@ function getSpeedModeConfig(speedMode) {
 export default function ControlPadPanel({ compact = false, disabled = false }) {
   const rawKeymap = useControlSelector((control) => control.state.keymap);
   const { setCameraPrecisionMode, setDriveVector, registerInputState } = useControlActions();
-  const { value: inputSettings } = useSettingsNamespace('inputs', INPUT_SETTINGS_DEFAULTS);
+  const { value: inputSettings } = useSettingsNamespace('inputs');
   const [speedMode, setSpeedMode] = useState('normal');
   const [activeInputLabel, setActiveInputLabel] = useState('stop');
   const speedModeRef = useRef('normal');

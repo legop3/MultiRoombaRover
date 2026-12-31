@@ -276,7 +276,7 @@ export default function DockingHud({ roverId }) {
   // DockingHud already owns the canonical desktop docking action, so battery urgency only
   // changes that action's emphasis and wording instead of introducing a competing button.
   const batterySeverity = batteryState?.urgentActive ? 'urgent' : batteryState?.warnActive ? 'low' : null;
-  const { value: podSettings } = useSettingsNamespace('newdrivePods', {});
+  const { value: podSettings } = useSettingsNamespace('newdrivePods');
   const [dockExpansionOpen, setDockExpansionOpen] = usePodVisibility('dockAssist', true);
   // The action name is presentation state as well as busy state. Keeping the
   // reason prevents a passive, already-undocked rover from ever saying "Undocking".

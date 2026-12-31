@@ -20,7 +20,6 @@ import RewardRunOverlay from '../../features/activities/RewardRunOverlay.jsx';
 import SocketConnectionPill from '../../features/session/SocketConnectionPill.jsx';
 import DuplicateIdentityOverlay from '../../features/session/DuplicateIdentityOverlay.jsx';
 import {
-  DEFAULT_PAGE_THEME_KEY,
   themeGapClass,
   usePageThemeClass,
 } from '../../ui/themes/index.js';
@@ -32,9 +31,7 @@ import DriverLayoutRoot from './layouts/DriverLayoutRoot.jsx';
 /* Driver-page compositions live under layouts/driver. App retains only global providers, overlays, and route-level state. */
 function DriverPageRoot() {
   const layout = useLayoutMode();
-  const { value: pageSettings } = useSettingsNamespace('page', {
-    backgroundTheme: DEFAULT_PAGE_THEME_KEY,
-  });
+  const { value: pageSettings } = useSettingsNamespace('page');
   // Resolve the cookie value through the shared catalog before painting the page. This prevents
   // an obsolete or hand-edited key from stripping the background class from every exposed seam.
   const pageBackgroundClass = usePageThemeClass(pageSettings?.backgroundTheme);
@@ -54,12 +51,12 @@ function DriverPageContent({ layout }) {
   const {
     value: helpSettings,
     save: saveHelpSettings,
-  } = useSettingsNamespace('help', { showOnLoad: true });
+  } = useSettingsNamespace('help');
   const {
     value: quickstartSettings,
     status: quickstartStatus,
     save: saveQuickstartSettings,
-  } = useSettingsNamespace('quickstart', { showOnLoad: true });
+  } = useSettingsNamespace('quickstart');
   const [helpVisible, setHelpVisible] = useState(false);
   const [quickstartVisible, setQuickstartVisible] = useState(false);
 

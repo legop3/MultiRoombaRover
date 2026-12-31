@@ -13,7 +13,7 @@ function clampFrequency(value) {
 }
 
 export default function HornSettingsExpansion({ open, onOpenChange }) {
-  const { value, save } = useSettingsNamespace('horn', HORN_SETTINGS_DEFAULTS);
+  const { value, save } = useSettingsNamespace('horn');
   const waveform = value?.waveform === 'sine' ? 'sine' : 'saw';
   const frequencies = [...(Array.isArray(value?.freqs) ? value.freqs : HORN_SETTINGS_DEFAULTS.freqs), 0, 0, 0, 0]
     .slice(0, 4)

@@ -28,10 +28,7 @@ export default function HornControl({
   compactSettings = false,
 }) {
   const [showSettings, setShowSettings] = useState(defaultShowSettings);
-  const { value: hornSettings, save: saveHornSettings } = useSettingsNamespace(
-    'horn',
-    HORN_SETTINGS_DEFAULTS,
-  );
+  const { value: hornSettings, save: saveHornSettings } = useSettingsNamespace('horn');
   const [waveform, setWaveform] = useState(hornSettings?.waveform || HORN_SETTINGS_DEFAULTS.waveform);
   const settingsRootRef = useRef(null);
   const activePointerIdRef = useRef(null);

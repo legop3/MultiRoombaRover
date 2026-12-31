@@ -16,10 +16,9 @@ import CardFrame from '../../ui/CardFrame.jsx';
 import KeyPill from '../../ui/KeyPill.jsx';
 import { useSettingsNamespace } from '../../core/settings/index.js';
 import { useSocket } from '../../core/socket/SocketContext.jsx';
-import { AUDIO_SETTINGS_DEFAULTS, VIDEO_SETTINGS_DEFAULTS } from '../../core/settings/namespaces.js';
+import { AUDIO_SETTINGS_DEFAULTS } from '../../core/settings/namespaces.js';
 import ControlHint from '../../ui/ControlHint/index.jsx';
 import {
-  DEFAULT_PAGE_THEME_KEY,
   PAGE_THEME_OPTIONS,
   getPageTheme,
   getPageThemeClass,
@@ -114,15 +113,9 @@ export default function SettingsPanel() {
   const { sendOiCommand, setSensorStream } = useControlActions();
   const canControl = Boolean(roverId);
   const socket = useSocket();
-  const { value: pageSettings, save: savePageSettings } = useSettingsNamespace('page', {
-    connectionTransport: 'websocket',
-    swapMobileControlColumns: false,
-    undockSpeed: null,
-    interInstanceTransferSettings: true,
-    backgroundTheme: DEFAULT_PAGE_THEME_KEY,
-  });
-  const { value: audioSettings, save: saveAudioSettings } = useSettingsNamespace('audio', AUDIO_SETTINGS_DEFAULTS);
-  const { value: videoSettings, save: saveVideoSettings } = useSettingsNamespace('video', VIDEO_SETTINGS_DEFAULTS);
+  const { value: pageSettings, save: savePageSettings } = useSettingsNamespace('page');
+  const { value: audioSettings, save: saveAudioSettings } = useSettingsNamespace('audio');
+  const { value: videoSettings, save: saveVideoSettings } = useSettingsNamespace('video');
   const connectionTransport = pageSettings?.connectionTransport || 'websocket';
   const swapMobileControlColumns = Boolean(pageSettings?.swapMobileControlColumns);
   const interInstanceTransferSettings = pageSettings?.interInstanceTransferSettings !== false;

@@ -10,7 +10,7 @@ import useLayoutMode from '../../hooks/useLayoutMode.js';
 
 export default function AnalyticsReporter() {
   const layout = useLayoutMode();
-  const { value: profile } = useSettingsNamespace('profile', { nickname: '' });
+  const { value: profile } = useSettingsNamespace('profile');
   const session = useSessionSelector((state) => state.session);
   const previousIdentityRef = useRef('');
   const nickname = String(profile?.nickname || session?.nickname || '').trim();
