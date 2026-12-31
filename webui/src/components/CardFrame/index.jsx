@@ -1,33 +1,12 @@
 import { Resizable } from 're-resizable';
 import { useSessionSelector } from '../../context/SessionContext.jsx';
 import { useSettingsNamespace } from '../../settings/index.js';
+import { selectOwnRoverColor } from '../../context/sessionViews.js';
+import { hexToRgb, rgba } from '../../lib/colors.js';
 
 // Utilities
 function cx(...values) {
   return values.filter(Boolean).join(' ');
-}
-
-// Color helpers
-function hexToRgb(hex) {
-  const raw = String(hex || '').trim();
-  const normalized = raw.startsWith('#') ? raw.slice(1) : raw;
-  if (!/^[0-9a-fA-F]{3}$|^[0-9a-fA-F]{6}$/.test(normalized)) return null;
-  const expanded =
-    normalized.length === 3
-      ? normalized
-          .split('')
-          .map((ch) => ch + ch)
-          .join('')
-      : normalized;
-  return {
-    r: Number.parseInt(expanded.slice(0, 2), 16),
-    g: Number.parseInt(expanded.slice(2, 4), 16),
-    b: Number.parseInt(expanded.slice(4, 6), 16),
-  };
-}
-
-function rgba(rgb, alpha) {
-  return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`;
 }
 
 // re-resizable exposes eight independent handles; `resizable` selects any
@@ -113,13 +92,7 @@ export default function CardFrame({
     {},
   );
   const greenMode = useSessionSelector((state) => Boolean(state.session?.greenMode));
-  const ownRoverColor = useSessionSelector((state) => {
-    const roverId = String(state.session?.assignment?.roverId || '').trim();
-    if (!roverId) return null;
-    const roster = Array.isArray(state.session?.roster) ? state.session.roster : [];
-    const rover = roster.find((entry) => String(entry?.id) === roverId);
-    return rover?.color || null;
-  });
+  const ownRoverColor = useSessionSelector(selectOwnRoverColor);
 
   // Callers can supply a structural accent, while ordinary cards continue to
   // inherit the assigned rover's color without needing to know session state.

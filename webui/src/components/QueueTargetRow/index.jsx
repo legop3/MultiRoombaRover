@@ -4,21 +4,10 @@
 // callers still own target-specific permission checks and request actions.
 import RoverLabel from '../RoverLabel/index.jsx';
 import RoverHelpOverlay from '../RoverHelpOverlay/index.jsx';
+import { roleColors } from '../../lib/colors.js';
 
 function classNames(...values) {
   return values.filter(Boolean).join(' ');
-}
-
-function roleColors(role) {
-  switch (role) {
-    case 'admin':
-    case 'lockdown':
-      return 'text-amber-300';
-    case 'spectator':
-      return 'text-slate-400';
-    default:
-      return 'text-sky-300';
-  }
 }
 
 export function QueueUserChips({

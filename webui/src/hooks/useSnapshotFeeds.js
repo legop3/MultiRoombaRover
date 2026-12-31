@@ -1,18 +1,39 @@
-// Hook: usePtzCameraSnapshots
-// Purpose: Subscribes to PTZ snapshot streams using the same map-shaped contract as rover snapshots.
-// Scope: Keeps PTZ snapshot lifecycle boring: callers pass source ids and receive feeds keyed by id.
+// Snapshot Feed Hooks
+// Purpose: Subscribes to rover, room camera and PTZ snapshot streams and returns the latest image per source id.
+// Scope: Owns object URL and subscription lifecycle; every camera type differs only by its socket event names.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSocket } from '../context/SocketContext.jsx';
 
-export const PTZ_CAMERA_ID = 'ptz-camera';
+const ROVER_CHANNEL = {
+  label: 'roverSnapshot',
+  frame: 'roverSnapshot:frame',
+  status: 'roverSnapshot:status',
+  subscribe: 'roverSnapshot:subscribe',
+  unsubscribe: 'roverSnapshot:unsubscribe',
+};
+const ROOM_CAMERA_CHANNEL = {
+  label: 'roomCamera',
+  frame: 'roomCamera:frame',
+  status: 'roomCamera:status',
+  subscribe: 'roomCamera:subscribe',
+  unsubscribe: 'roomCamera:unsubscribe',
+};
+const PTZ_CHANNEL = {
+  label: 'ptzSnapshot',
+  frame: 'ptzCamera:snapshotFrame',
+  status: 'ptzCamera:snapshotStatus',
+  subscribe: 'ptzCamera:snapshotSubscribe',
+  unsubscribe: 'ptzCamera:snapshotUnsubscribe',
+};
 
-export function usePtzCameraSnapshots(sourceList = [], options = {}) {
+function useSnapshotFeeds(channel, sourceList, options = {}) {
+  const { label, frame, status, subscribe, unsubscribe } = channel;
   const socket = useSocket();
   const { enabled = true, version = null } = options;
   const [feeds, setFeeds] = useState({});
   const objectUrls = useRef(new Map());
   const ids = useMemo(
-    () => sourceList.map((entry) => (typeof entry === 'string' ? entry : entry?.id)).filter(Boolean),
+    () => sourceList.map((e) => (typeof e === 'string' ? e : e?.id)).filter(Boolean),
     [sourceList],
   );
   const idsKey = useMemo(() => {
@@ -49,7 +70,9 @@ export function usePtzCameraSnapshots(sourceList = [], options = {}) {
       setFeeds({});
       return undefined;
     }
-    if (!idsRef.current.length || !socket) return undefined;
+    if (!idsRef.current.length || !socket) {
+      return undefined;
+    }
     let cancelled = false;
     const currentIds = idsRef.current;
 
@@ -70,7 +93,7 @@ export function usePtzCameraSnapshots(sourceList = [], options = {}) {
       if (debugSnapshots && (!nextStats.lastLogAt || now - nextStats.lastLogAt >= 10000)) {
         const avgBytes = nextStats.count ? nextStats.totalBytes / nextStats.count : 0;
         console.log(
-          '[ptzSnapshot]',
+          `[${label}]`,
           meta.id,
           `frame=${sizeBytes}B`,
           `avg=${Math.round(avgBytes)}B`,
@@ -79,9 +102,12 @@ export function usePtzCameraSnapshots(sourceList = [], options = {}) {
         nextStats.lastLogAt = now;
       }
       statsRef.current.set(meta.id, nextStats);
-      const url = URL.createObjectURL(new Blob([buffer], { type: 'image/jpeg' }));
+      const blob = new Blob([buffer], { type: 'image/jpeg' });
+      const url = URL.createObjectURL(blob);
       const prevUrl = objectUrls.current.get(meta.id);
-      if (prevUrl) URL.revokeObjectURL(prevUrl);
+      if (prevUrl) {
+        URL.revokeObjectURL(prevUrl);
+      }
       objectUrls.current.set(meta.id, url);
       setFeeds((prev) => ({
         ...prev,
@@ -108,19 +134,32 @@ export function usePtzCameraSnapshots(sourceList = [], options = {}) {
       }));
     };
 
-    socket.on('ptzCamera:snapshotFrame', handleFrame);
-    socket.on('ptzCamera:snapshotStatus', handleStatus);
-    socket.emit('ptzCamera:snapshotSubscribe', { ids: currentIds }, () => {});
+    socket.on(frame, handleFrame);
+    socket.on(status, handleStatus);
+
+    socket.emit(subscribe, { ids: currentIds }, () => {});
 
     return () => {
       cancelled = true;
-      socket.emit('ptzCamera:snapshotUnsubscribe', { ids: currentIds });
-      socket.off('ptzCamera:snapshotFrame', handleFrame);
-      socket.off('ptzCamera:snapshotStatus', handleStatus);
+      socket.emit(unsubscribe, { ids: currentIds });
+      socket.off(frame, handleFrame);
+      socket.off(status, handleStatus);
       objectUrls.current.forEach((url) => URL.revokeObjectURL(url));
       objectUrls.current.clear();
     };
-  }, [socket, idsKey, enabled, connectionNonce, debugSnapshots]);
+  }, [socket, idsKey, enabled, connectionNonce, debugSnapshots, label, frame, status, subscribe, unsubscribe]);
 
   return feeds;
+}
+
+export function useRoverSnapshots(sourceList = [], options = {}) {
+  return useSnapshotFeeds(ROVER_CHANNEL, sourceList, options);
+}
+
+export function useRoomCameraSnapshots(sourceList = [], options = {}) {
+  return useSnapshotFeeds(ROOM_CAMERA_CHANNEL, sourceList, options);
+}
+
+export function usePtzCameraSnapshots(sourceList = [], options = {}) {
+  return useSnapshotFeeds(PTZ_CHANNEL, sourceList, options);
 }

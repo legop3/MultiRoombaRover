@@ -1,10 +1,11 @@
 import { useLayout } from '../../layouts/LayoutContext.jsx';
 import usePodVisibility from '../../components/HudOverlays/newgen/CornerPods/usePodVisibility.js';
 import PtzLightingPod from './PtzLightingPod.jsx';
-import PtzLiveVideo, { PTZ_CAMERA_ID } from '../../components/PtzLiveVideo/index.jsx';
+import PtzLiveVideo from '../../components/PtzLiveVideo/index.jsx';
 import ChatExpansion from '../../components/HudOverlays/newgen/CornerPods/ChatExpansion.jsx';
 import TopLeftPod from '../../components/HudOverlays/newgen/CornerPods/TopLeftPod.jsx';
-import { usePtzCameraSnapshots } from '../../hooks/usePtzCameraSnapshot.js';
+import { usePtzCameraSnapshots } from '../../hooks/useSnapshotFeeds.js';
+import { PTZ_CAMERA_ID } from '../../lib/ptzCamera.js';
 function PtzSnapshotPreview({ feed, label = 'PTZ Camera', className = 'h-full w-full', statusClassName = 'pointer-events-none absolute left-1 bottom-1 z-20 font-medium text-slate-100 text-[0.65rem]' }) {
   return (
     <div className={`relative overflow-hidden bg-black ${className}`}>

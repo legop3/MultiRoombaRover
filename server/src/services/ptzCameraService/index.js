@@ -172,6 +172,12 @@ function getParticipantSocketIds() {
     .map((socket) => socket.id);
 }
 
+/*
+  Drivers and PTZ participants both count, because either group can create a
+  non-turn video view. Video token requests, MediaMTX authorization and PTZ
+  access must all use this one count or they can disagree about who gets video.
+  Collecting socket ids keeps someone switching between the two from counting twice.
+*/
 function countControllableUsers() {
   const ids = new Set();
   io.sockets.sockets.forEach((candidate) => {
@@ -435,6 +441,7 @@ module.exports = {
   claimTurn,
   releaseTurn,
   getParticipantSocketIds,
+  countControllableUsers,
   canSpeakThroughPtz,
   speakText,
   canRequestLiveVideo,

@@ -28,7 +28,6 @@ const { canAccessStream } = createVideoAuthPolicy({
   roomAudioService,
   getSocketIp,
   isLocalNetwork,
-  io,
 });
 
 registerVideoAuthRoute({

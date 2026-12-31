@@ -9,6 +9,9 @@ import { setKeyboardCaptureLocked } from '../../controls/inputs/keyboardCaptureL
 import { useSettingsNamespace } from '../../settings/index.js';
 import { INPUT_SETTINGS_DEFAULTS } from '../../settings/namespaces.js';
 import CardFrame from '../CardFrame/index.jsx';
+import { clampTiltSpeed, mapTiltIntervalToSpeed, mapTiltSpeedToInterval } from '../../controls/inputs/tiltSpeed.js';
+import { clampKeyboardSpeed } from '../../controls/inputs/driveIntent.js';
+import SettingsGroupLabel from '../SettingsGroupLabel.jsx';
 
 const KEY_ACTIONS = [
   { id: 'driveForward', label: 'Drive Forward', group: 'Driving' },
@@ -48,43 +51,6 @@ function groupActions(actions) {
   }, {});
 }
 
-function clampSpeed(value, fallback) {
-  const num = Number(value);
-  if (!Number.isFinite(num)) return fallback;
-  return Math.max(0, Math.min(500, num));
-}
-
-const TILT_INTERVAL_MIN = 5;
-const TILT_INTERVAL_MAX = 500;
-const TILT_SPEED_MIN = 1;
-const TILT_SPEED_MAX = 100;
-
-function clampTiltInterval(value, fallback) {
-  const num = Number(value);
-  if (!Number.isFinite(num)) return fallback;
-  return Math.max(TILT_INTERVAL_MIN, Math.min(TILT_INTERVAL_MAX, num));
-}
-
-function clampTiltSpeed(value, fallback) {
-  const num = Number(value);
-  if (!Number.isFinite(num)) return fallback;
-  return Math.max(TILT_SPEED_MIN, Math.min(TILT_SPEED_MAX, num));
-}
-
-function mapTiltSpeedToInterval(speed) {
-  const clampedSpeed = clampTiltSpeed(speed, speed);
-  const ratio = (clampedSpeed - TILT_SPEED_MIN) / (TILT_SPEED_MAX - TILT_SPEED_MIN);
-  const interval = TILT_INTERVAL_MAX - ratio * (TILT_INTERVAL_MAX - TILT_INTERVAL_MIN);
-  return Math.round(interval);
-}
-
-function mapTiltIntervalToSpeed(interval) {
-  const clampedInterval = clampTiltInterval(interval, interval);
-  const ratio = (TILT_INTERVAL_MAX - clampedInterval) / (TILT_INTERVAL_MAX - TILT_INTERVAL_MIN);
-  const speed = TILT_SPEED_MIN + ratio * (TILT_SPEED_MAX - TILT_SPEED_MIN);
-  return Math.round(speed);
-}
-
 function useKeyCapture(onCapture) {
   const [active, setActive] = useState(null);
 
@@ -117,12 +83,6 @@ function useKeyCapture(onCapture) {
   useEffect(() => () => setKeyboardCaptureLocked(false), []);
 
   return { active, startCapture, cancel, captureFromEvent };
-}
-
-function SettingsGroupLabel({ children }) {
-  // Group labels stay at the app's normal small-panel scale, but use white text so they are
-  // readable without resorting to oversized type or all-caps styling.
-  return <p className="mx-auto w-full max-w-lg text-sm font-semibold text-white">{children}</p>;
 }
 
 function SpeedField({ label, description, value, onChange, min = 0, max = 500, step = 5 }) {
@@ -224,7 +184,7 @@ export default function KeymapSettings() {
   const updateKeyboardSpeed = useCallback(
     (key, nextValue) => {
       const defaults = INPUT_SETTINGS_DEFAULTS.keyboard;
-      const clamped = clampSpeed(nextValue, defaults[key]);
+      const clamped = clampKeyboardSpeed(nextValue, defaults[key]);
       saveInputSettings((prev) => ({
         ...(prev ?? {}),
         keyboard: {

@@ -4,8 +4,7 @@
 import { useEffect, useRef } from 'react';
 import turnSound from '../../assets/turn_alert.mp3';
 import { useSessionActions, useSessionSelector } from '../../context/SessionContext.jsx';
-import { useSettingsNamespace } from '../../settings/index.js';
-import { AUDIO_SETTINGS_DEFAULTS } from '../../settings/namespaces.js';
+import useAlertVolume from '../../hooks/useAlertVolume.js';
 
 function useAudio(src, volume = 1) {
   const audioRef = useRef(null);
@@ -27,10 +26,7 @@ export default function TurnAlertListener() {
   const socketId = useSessionSelector((state) => state.session?.socketId || null);
   const roster = useSessionSelector((state) => state.session?.roster || []);
   const { pushAlert } = useSessionActions();
-  const { value: audioSettings } = useSettingsNamespace('audio', AUDIO_SETTINGS_DEFAULTS);
-  const masterVolume = Number.isFinite(audioSettings?.masterVolume) ? audioSettings.masterVolume : AUDIO_SETTINGS_DEFAULTS.masterVolume;
-  const alertVolume = Number.isFinite(audioSettings?.alertVolume) ? audioSettings.alertVolume : AUDIO_SETTINGS_DEFAULTS.alertVolume;
-  const effectiveAlertVolume = Math.max(0, Math.min(1, masterVolume * alertVolume));
+  const effectiveAlertVolume = useAlertVolume();
   const playSound = useAudio(turnSound, effectiveAlertVolume);
   const seenRoversRef = useRef(new Set());
 

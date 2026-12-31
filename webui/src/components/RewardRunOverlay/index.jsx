@@ -3,9 +3,8 @@
 // Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
 import { useEffect, useRef, useState } from 'react';
 import { useSocket } from '../../context/SocketContext.jsx';
-import { useSettingsNamespace } from '../../settings/index.js';
-import { AUDIO_SETTINGS_DEFAULTS } from '../../settings/namespaces.js';
 import Popup from '../Popup/index.jsx';
+import useAlertVolume from '../../hooks/useAlertVolume.js';
 
 const SHOW_MS = 3200;
 
@@ -25,14 +24,7 @@ function normalizePayload(payload = {}) {
 
 export default function RewardRunOverlay() {
   const socket = useSocket();
-  const { value: audioSettings } = useSettingsNamespace('audio', AUDIO_SETTINGS_DEFAULTS);
-  const masterVolume = Number.isFinite(audioSettings?.masterVolume)
-    ? audioSettings.masterVolume
-    : AUDIO_SETTINGS_DEFAULTS.masterVolume;
-  const alertVolume = Number.isFinite(audioSettings?.alertVolume)
-    ? audioSettings.alertVolume
-    : AUDIO_SETTINGS_DEFAULTS.alertVolume;
-  const effectiveAlertVolume = Math.max(0, Math.min(1, masterVolume * alertVolume));
+  const effectiveAlertVolume = useAlertVolume();
   const [overlay, setOverlay] = useState(null);
   const audioRef = useRef(null);
 

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useSessionActions, useSessionSelector } from '../../context/SessionContext.jsx';
 import CardFrame from '../CardFrame/index.jsx';
 import { isFeatureEnabled } from '../../lib/features.js';
+import { statusToneClass } from '../../lib/colors.js';
 
 function normalizeState(value) {
   return String(value || '').trim();
@@ -18,16 +19,9 @@ function displayRawState(value) {
   return String(value);
 }
 
-function metricToneClass(tone) {
-  if (tone === 'good') return 'bg-emerald-600 text-white';
-  if (tone === 'warn') return 'bg-amber-500 text-slate-900';
-  if (tone === 'danger') return 'bg-rose-600 text-white';
-  return 'bg-slate-700 text-slate-100';
-}
-
 function StatusTile({ label, value, tone = 'muted', hideLabel = false }) {
   return (
-    <div className={`rounded-md px-1 py-0.75 text-center ${metricToneClass(tone)}`}>
+    <div className={`rounded-md px-1 py-0.75 text-center ${statusToneClass(tone)}`}>
       {!hideLabel ? <div className="text-[0.72rem] opacity-90">{label}</div> : null}
       <div className="text-sm font-semibold" title={String(value || '')}>
         {value}
@@ -125,7 +119,7 @@ function NeatoCardContent() {
       className="w-full"
       bodyClassName="text-sm text-slate-200"
       actions={
-        <span className={`inline-flex w-auto rounded-sm px-1 py-0.25 text-xs font-semibold ${metricToneClass(headerTone)}`}>
+        <span className={`inline-flex w-auto rounded-sm px-1 py-0.25 text-xs font-semibold ${statusToneClass(headerTone)}`}>
           {headerStatus}
         </span>
       }

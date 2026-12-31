@@ -7,8 +7,9 @@ import { useSocket } from './SocketContext.jsx';
 import { useSessionActions, useSessionSelector } from './SessionContext.jsx';
 import messageSound from '../assets/message.mp3';
 import { useSettingsNamespace } from '../settings/index.js';
-import { AUDIO_SETTINGS_DEFAULTS, DEFAULT_CHAT_TEXT_COLOR } from '../settings/namespaces.js';
+import { DEFAULT_CHAT_TEXT_COLOR } from '../settings/namespaces.js';
 import { trackAnalyticsEvent } from '../analytics/index.js';
+import useAlertVolume from '../hooks/useAlertVolume.js';
 
 const CHAT_TIMELINE_DEFAULT = {
   messages: [],
@@ -62,7 +63,6 @@ export function ChatProvider({ children }) {
   const socket = useSocket();
   const session = useSessionSelector((state) => state.session);
   const { pushAlert } = useSessionActions();
-  const { value: audioSettings } = useSettingsNamespace('audio', AUDIO_SETTINGS_DEFAULTS);
   const { value: profileSettings } = useSettingsNamespace('profile', { nickname: '', profileImageUrl: '' });
   const { value: chatSettings, save: saveChatSettings } = useSettingsNamespace('chat', CHAT_HISTORY_DEFAULT);
   const textColor = chatSettings?.textColor ?? DEFAULT_CHAT_TEXT_COLOR;
@@ -81,9 +81,7 @@ export function ChatProvider({ children }) {
   const typingRef = useRef(new Map());
   const typingAlertRef = useRef(new Map());
   const typingStateRef = useRef({ isTyping: false, lastSent: 0 });
-  const masterVolume = Number.isFinite(audioSettings?.masterVolume) ? audioSettings.masterVolume : AUDIO_SETTINGS_DEFAULTS.masterVolume;
-  const alertVolume = Number.isFinite(audioSettings?.alertVolume) ? audioSettings.alertVolume : AUDIO_SETTINGS_DEFAULTS.alertVolume;
-  const effectiveAlertVolume = Math.max(0, Math.min(1, masterVolume * alertVolume));
+  const effectiveAlertVolume = useAlertVolume();
   const profileImage = String(profileSettings?.profileImageUrl || '').trim();
 
   const rebuildTyping = useCallback(() => {

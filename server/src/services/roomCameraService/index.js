@@ -1,9 +1,10 @@
 // Room Camera Service
 // Purpose: Composes room camera catalog, snapshot streaming, and socket delivery in one service folder.
 // Scope: Exposes the existing room-camera public API while preserving side-effect startup behavior.
-const { loadFromConfig, getRoomCameras, getRoomCamera, roomCameraEvents } = require('./catalog');
+const { loadFromConfig, getRoomCameras, roomCameraEvents } = require('./catalog');
 const { createSnapshotEngine } = require('./snapshotEngine');
-const { registerRoomCameraSocketGateway } = require('./socketGateway');
+const logger = require('../../globals/logger');
+const { registerSnapshotSocketGateway } = require('../../helpers/snapshotSocketGateway');
 const { loadConfig, registerConfigurationHandler } = require('../../configuration');
 
 let enabled = false;
@@ -19,11 +20,14 @@ function applyRoomCameraConfig(roomCameraConfig = {}) {
   loadFromConfig(enabled ? roomCameraConfig : { cameras: [] });
 }
 
-registerRoomCameraSocketGateway({
+registerSnapshotSocketGateway({
+  prefix: 'roomCamera',
+  label: 'room camera',
+  idField: 'roomCameraId',
+  logger: logger.child('roomCameraSocket'),
+  events: snapshotEngine.roomCameraStreamEvents,
+  getVisibleIds: () => getRoomCameras().map((camera) => camera.id),
   getStreamIntervalMs: () => streamIntervalMs,
-  getRoomCamera,
-  getRoomCameras,
-  roomCameraStreamEvents: snapshotEngine.roomCameraStreamEvents,
 });
 
 applyRoomCameraConfig(loadConfig().roomCameras || {});

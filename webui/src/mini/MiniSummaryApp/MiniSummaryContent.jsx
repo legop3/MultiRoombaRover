@@ -7,7 +7,7 @@ import SpectatorReplayPopup from '../../components/SpectatorSettings/ReplayPopup
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSession } from '../../context/SessionContext.jsx';
 import { useVisualTelemetryFrames } from '../../context/TelemetryContext.jsx';
-import { useRoverSnapshots } from '../../hooks/useRoverSnapshots.js';
+import { useRoverSnapshots } from '../../hooks/useSnapshotFeeds.js';
 import { useSpectatorMode } from '../../hooks/useSpectatorMode.js';
 import useDefaultNickname from '../../hooks/useDefaultNickname.js';
 import useUserIdentitySync from '../../hooks/useUserIdentitySync.js';

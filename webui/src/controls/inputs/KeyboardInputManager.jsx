@@ -26,60 +26,15 @@ import {
   isPrecisionDriveActive,
   resolveKeyboardSpeeds,
 } from './driveIntent.js';
+import { clampTiltSpeed, mapTiltIntervalToSpeed, mapTiltSpeedToInterval } from './tiltSpeed.js';
+import { nextVideoFilter, normalizeVideoFilter } from '../../lib/videoFilters.js';
 
 const SOURCE = 'keyboard';
 const ZERO_VECTOR = { x: 0, y: 0, boost: false };
 const ZERO_AUX = { main: 0, side: 0, vacuum: 0 };
 const NOTE_MIN = SONG_NOTE_RANGE[0];
 const NOTE_MAX = SONG_NOTE_RANGE[1];
-const TILT_INTERVAL_MIN = 5;
-const TILT_INTERVAL_MAX = 500;
-const TILT_SPEED_MIN = 1;
-const TILT_SPEED_MAX = 100;
 const PRECISION_SERVO_NUDGE_DEGREES = 0.25;
-const VIDEO_FILTER_SEQUENCE = ['none', 'grayscale', 'greenscale'];
-
-function normalizeVideoFilter(value) {
-  // The setting is persisted in a browser cookie and can become stale if filter names change.
-  // Normalizing before cycling keeps the shortcut deterministic instead of getting stuck on an
-  // unknown value.
-  return VIDEO_FILTER_SEQUENCE.includes(value) ? value : VIDEO_SETTINGS_DEFAULTS.colorFilter;
-}
-
-function nextVideoFilter(value) {
-  const current = normalizeVideoFilter(value);
-  const currentIndex = VIDEO_FILTER_SEQUENCE.indexOf(current);
-
-  // The modulo wrap intentionally makes the shortcut a simple single-key cycle:
-  // Color -> Gray -> Green -> Color. That is faster while driving than needing separate keys.
-  return VIDEO_FILTER_SEQUENCE[(currentIndex + 1) % VIDEO_FILTER_SEQUENCE.length];
-}
-
-function clampTiltInterval(value, fallback) {
-  const num = Number(value);
-  if (!Number.isFinite(num)) return fallback;
-  return Math.max(TILT_INTERVAL_MIN, Math.min(TILT_INTERVAL_MAX, num));
-}
-
-function clampTiltSpeed(value, fallback) {
-  const num = Number(value);
-  if (!Number.isFinite(num)) return fallback;
-  return Math.max(TILT_SPEED_MIN, Math.min(TILT_SPEED_MAX, num));
-}
-
-function mapTiltSpeedToInterval(speed) {
-  const clampedSpeed = clampTiltSpeed(speed, speed);
-  const ratio = (clampedSpeed - TILT_SPEED_MIN) / (TILT_SPEED_MAX - TILT_SPEED_MIN);
-  const interval = TILT_INTERVAL_MAX - ratio * (TILT_INTERVAL_MAX - TILT_INTERVAL_MIN);
-  return Math.round(interval);
-}
-
-function mapTiltIntervalToSpeed(interval) {
-  const clampedInterval = clampTiltInterval(interval, interval);
-  const ratio = (TILT_INTERVAL_MAX - clampedInterval) / (TILT_INTERVAL_MAX - TILT_INTERVAL_MIN);
-  const speed = TILT_SPEED_MIN + ratio * (TILT_SPEED_MAX - TILT_SPEED_MIN);
-  return Math.round(speed);
-}
 
 function shouldIgnoreEvent(event) {
   return isTextInputElement(event?.target);

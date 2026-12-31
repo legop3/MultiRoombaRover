@@ -4,8 +4,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSessionSelector } from '../../context/SessionContext.jsx';
 import { useSettingsNamespace } from '../../settings/index.js';
-import { useRoomCameraSnapshots } from '../../hooks/useRoomCameraSnapshots.js';
-import { PTZ_CAMERA_ID, usePtzCameraSnapshots } from '../../hooks/usePtzCameraSnapshot.js';
+import { usePtzCameraSnapshots, useRoomCameraSnapshots } from '../../hooks/useSnapshotFeeds.js';
+import { PTZ_CAMERA_ID } from '../../lib/ptzCamera.js';
 import RoomCameraFeed from '../RoomCameraFeed/index.jsx';
 import CardFrame from '../CardFrame/index.jsx';
 import { isFeatureEnabled } from '../../lib/features.js';

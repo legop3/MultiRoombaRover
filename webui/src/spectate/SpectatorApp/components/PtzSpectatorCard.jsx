@@ -6,7 +6,8 @@ import SpectatorQueueHud from '../../../components/HudOverlays/SpectatorQueueHud
 import { useSharedClock } from '../../../hooks/useSharedClock.js';
 import PtzLiveVideo from '../../../components/PtzLiveVideo/index.jsx';
 import { useSessionSelector } from '../../../context/SessionContext.jsx';
-import { PTZ_CAMERA_ID, usePtzCameraSnapshots } from '../../../hooks/usePtzCameraSnapshot.js';
+import { usePtzCameraSnapshots } from '../../../hooks/useSnapshotFeeds.js';
+import { PTZ_CAMERA_ID, isSpotlightOn, normalizeIrMode } from '../../../lib/ptzCamera.js';
 
 const playbackStatusClass = 'truncate bg-zinc-900 px-1 py-0.5 text-[0.65rem] text-slate-300';
 
@@ -15,23 +16,6 @@ function TurnRemaining({ deadline }) {
   if (!deadline) return null;
   const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
   return <span className="tabular-nums">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>;
-}
-
-function isSpotlightOn(light = {}) {
-  if (typeof light?.on === 'boolean') return light.on;
-  const raw = light?.state;
-  if (typeof raw === 'string') {
-    const normalized = raw.trim().toLowerCase();
-    return !['', '0', 'off', 'false'].includes(normalized);
-  }
-  return Boolean(Number(raw));
-}
-
-function normalizeInfraredMode(mode) {
-  const normalized = String(mode || '').trim().toLowerCase();
-  if (normalized === 'on') return 'On';
-  if (normalized === 'off') return 'Off';
-  return 'Auto';
 }
 
 function InfoRow({ label, value, tone = '' }) {
@@ -117,7 +101,7 @@ export default function PtzSpectatorCard() {
 
   const operator = ptz.turn?.queue?.find(entry => entry.socketId === ptz.turn.currentId)?.name || 'Idle';
   const spotlight = isSpotlightOn(ptz.light);
-  const infrared = normalizeInfraredMode(ptz.ir?.state);
+  const infrared = normalizeIrMode(ptz.ir?.state);
 
   return (
     <article aria-label={label} className="grid aspect-4/3 w-full min-w-0 self-start grid-rows-[75%_auto_minmax(0,1fr)] overflow-hidden rounded-sm border-2 border-sky-700 bg-black">

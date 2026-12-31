@@ -25,6 +25,7 @@ import {
   getPageThemeClass,
   normalizePageThemeKey,
 } from '../../themes/index.js';
+import { VIDEO_FILTERS, normalizeVideoFilter } from '../../lib/videoFilters.js';
 
 const manualTabs = [
   { key: 'start', label: 'Start OI' },
@@ -33,25 +34,6 @@ const manualTabs = [
   { key: 'passive', label: 'Passive' },
   { key: 'dock', label: 'Dock' },
 ];
-
-const VIDEO_FILTER_OPTIONS = [
-  // "Color" is the pass-through mode users can return to when the scene has usable color.
-  { key: 'none', label: 'Color' },
-  // Grayscale removes the pink IR-contaminated cast while preserving luminance detail.
-  { key: 'grayscale', label: 'Gray' },
-  // Greenscale keeps the same luminance-first idea as grayscale, then tints it green for
-  // users who find green-on-black easier to visually parse in bright outdoor scenes.
-  { key: 'greenscale', label: 'Green' },
-];
-
-function normalizeVideoFilter(value) {
-  // Settings are stored in a browser cookie and can contain stale or hand-edited values.
-  // Falling back here keeps the dropdown and media player predictable instead of rendering
-  // with an unknown mode.
-  return VIDEO_FILTER_OPTIONS.some((option) => option.key === value)
-    ? value
-    : VIDEO_SETTINGS_DEFAULTS.colorFilter;
-}
 
 function SettingRow({ children, inline = false, className = '' }) {
   // Page settings are changed one row at a time, so each row gets a subtle container and a
@@ -361,7 +343,7 @@ export default function SettingsPanel() {
                   onChange={handleVideoFilterChange}
                   className="field-input min-w-28 px-1 py-0.5 text-sm"
                 >
-                  {VIDEO_FILTER_OPTIONS.map((option) => (
+                  {VIDEO_FILTERS.map((option) => (
                     <option key={option.key} value={option.key}>
                       {option.label}
                     </option>

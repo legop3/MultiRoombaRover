@@ -2,35 +2,14 @@
 // Purpose: Publishes page/session context to the optional runtime analytics
 // adapter. Scope: observes route, layout, nickname, role, verification, and
 // rover assignment without owning any analytics vendor implementation.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useSessionSelector } from '../context/SessionContext.jsx';
 import { useSettingsNamespace } from '../settings/index.js';
 import { identifyAnalyticsSession } from './index.js';
-
-function detectLayout() {
-  if (typeof window === 'undefined') return 'desktop';
-  if (window.innerWidth >= 1024) return 'desktop';
-  return window.innerWidth > window.innerHeight ? 'mobile-landscape' : 'mobile-portrait';
-}
-
-function useAnalyticsLayout() {
-  const [layout, setLayout] = useState(() => detectLayout());
-
-  useEffect(() => {
-    function updateLayout() {
-      setLayout(detectLayout());
-    }
-
-    updateLayout();
-    window.addEventListener('resize', updateLayout);
-    return () => window.removeEventListener('resize', updateLayout);
-  }, []);
-
-  return layout;
-}
+import useLayoutMode from '../hooks/useLayoutMode.js';
 
 export default function AnalyticsReporter() {
-  const layout = useAnalyticsLayout();
+  const layout = useLayoutMode();
   const { value: profile } = useSettingsNamespace('profile', { nickname: '' });
   const session = useSessionSelector((state) => state.session);
   const previousIdentityRef = useRef('');

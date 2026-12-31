@@ -347,3 +347,12 @@ export function computeGamepadOutputs(padState, profile) {
     },
   };
 }
+
+export function pickActivePad(pads, activeInstanceKey) {
+  if (!pads || pads.length === 0) return null;
+  if (activeInstanceKey) {
+    const match = pads.find((pad) => pad.instanceKey === activeInstanceKey);
+    if (match) return match;
+  }
+  return pads[0];
+}

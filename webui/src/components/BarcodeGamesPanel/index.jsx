@@ -1,7 +1,10 @@
 // Barcode Games Panel
 // Purpose: Shows barcode game selection, current game status, and player points in the Activities tab.
 // Scope: Keeps the driver-side UI compact but informative; game-specific rules stay in server game modules.
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useSharedClock } from '../../hooks/useSharedClock.js';
+import { rgba } from '../../lib/colors.js';
+import { formatTimer, normalizeDisplaySections } from '../../barcodeGames/gameDisplay.js';
 import useBarcodeGameState from '../../barcodeGames/useBarcodeGameState.js';
 import CardFrame from '../CardFrame/index.jsx';
 import { useSessionSelector } from '../../context/SessionContext.jsx';
@@ -18,10 +21,6 @@ function normalizeRgb(themeColor) {
   const b = clampRgbChannel(themeColor?.b);
   if (r === null || g === null || b === null) return null;
   return { r, g, b };
-}
-
-function rgba(rgb, alpha) {
-  return `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`;
 }
 
 function getGameTheme(themeColor) {
@@ -51,28 +50,6 @@ function getGameTheme(themeColor) {
       borderLeftColor: rgba(rgb, 0.88),
     },
   };
-}
-
-function useClock(enabled) {
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    if (!enabled) return undefined;
-    const timer = window.setInterval(() => {
-      setNow(Date.now());
-    }, 500);
-    return () => window.clearInterval(timer);
-  }, [enabled]);
-
-  return now;
-}
-
-function formatTimer(endsAt, now) {
-  if (!Number.isFinite(endsAt)) return null;
-  const totalSeconds = Math.max(0, Math.ceil((endsAt - now) / 1000));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return minutes > 0 ? `${minutes}:${String(seconds).padStart(2, '0')}` : `${seconds}s`;
 }
 
 function GameChoice({ game, disabled, onVote }) {
@@ -112,34 +89,11 @@ function StatGrid({ stats, theme }) {
   );
 }
 
-function getSectionItemText(item) {
-  // Game modules may send section items as simple strings or as objects with a
-  // status flag. The panel accepts both so games can stay lightweight until
-  // they need richer per-row state like scan quest's active route item.
-  if (typeof item === 'string') return item;
-  if (!item || typeof item !== 'object') return '';
-  return String(item.label || item.value || item.text || '').trim();
-}
-
 function DisplaySections({ sections }) {
   // display.sections is the shared rich-status contract for barcode games. This
   // renderer deliberately stays generic: game modules decide the content, while
   // the Activities panel only applies compact CardFrame-style formatting.
-  const visibleSections = Array.isArray(sections)
-    ? sections
-        .map((section) => ({
-          title: String(section?.title || '').trim(),
-          items: Array.isArray(section?.items)
-            ? section.items
-                .map((item) => ({
-                  text: getSectionItemText(item),
-                  status: typeof item === 'object' && item ? item.status : null,
-                }))
-                .filter((item) => item.text)
-            : [],
-        }))
-        .filter((section) => section.title || section.items.length)
-    : [];
+  const visibleSections = normalizeDisplaySections(sections);
 
   if (!visibleSections.length) return null;
 
@@ -270,7 +224,7 @@ function BarcodeGamesPanelContent() {
   const canVote = useSessionSelector(state => state.session?.permissions?.['barcode.vote']);
   const votingDisabled = !canVote || state.phase === 'joining' || state.phase === 'starting' || state.phase === 'running';
   const timerEndsAt = display.timer?.endsAt;
-  const now = useClock(Number.isFinite(timerEndsAt));
+  const now = useSharedClock(500, Number.isFinite(timerEndsAt));
   const timerText = formatTimer(timerEndsAt, now);
   const games = useMemo(() => (Array.isArray(state.games) ? state.games : []), [state.games]);
   const participants = Array.isArray(state.participants) ? state.participants : [];

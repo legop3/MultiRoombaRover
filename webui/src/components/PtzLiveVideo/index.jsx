@@ -7,8 +7,8 @@ import { observeVideo } from '../../lib/networkTelemetry.js';
 import { startWhepPlayback } from '../../lib/whepPlayback.js';
 import useWhepRestart from '../../hooks/useWhepRestart.js';
 import useServerUrl from '../../hooks/useServerUrl.js';
+import { PTZ_CAMERA_ID } from '../../lib/ptzCamera.js';
 
-export const PTZ_CAMERA_ID = 'ptz-camera';
 
 const PTZ_AUDIO_RETRY_MS = 1000;
 const AUTHORIZATION_ERROR_RE = /not authorized/i;

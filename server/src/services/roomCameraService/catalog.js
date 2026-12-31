@@ -31,11 +31,6 @@ function getRoomCameras() {
   return Array.from(cameraMap.values());
 }
 
-function getRoomCamera(id) {
-  if (!id) return null;
-  return cameraMap.get(String(id)) || null;
-}
-
 function loadFromConfig(roomCameraConfig = {}) {
   cameraMap.clear();
   // Schema validation guarantees the configured list shape. Keeping its
@@ -52,6 +47,5 @@ function loadFromConfig(roomCameraConfig = {}) {
 module.exports = {
   loadFromConfig,
   getRoomCameras,
-  getRoomCamera,
   roomCameraEvents: events,
 };

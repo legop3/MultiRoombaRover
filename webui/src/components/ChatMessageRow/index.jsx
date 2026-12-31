@@ -8,6 +8,7 @@ import { useSessionSelector } from '../../context/SessionContext.jsx';
 import RoverLabel from '../RoverLabel/index.jsx';
 import ChatEmbeds from './ChatEmbeds.jsx';
 import { ChatMessageAction, ChatMessageActions } from './ChatMessageActions.jsx';
+import { roleColors } from '../../lib/colors.js';
 
 const LINK_OPTIONS = {
   target: '_blank',
@@ -23,18 +24,6 @@ const LINK_OPTIONS = {
 const CLAMP_CLASS = 'max-h-20 overflow-hidden';
 // Inset bottom shadow hints content is cut off; only when clamped AND overflowing.
 const CLAMP_SHADOW_CLASS = 'shadow-[inset_0_-16px_16px_-8px_rgb(0_0_0/0.9)]';
-
-function roleColors(role) {
-  switch (role) {
-    case 'admin':
-    case 'lockdown':
-      return 'text-amber-300';
-    case 'spectator':
-      return 'text-slate-400';
-    default:
-      return 'text-sky-300';
-  }
-}
 
 function isBotMessage(message) {
   return Boolean(message?.bot);

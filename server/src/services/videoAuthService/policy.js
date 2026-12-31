@@ -19,30 +19,7 @@ function createVideoAuthPolicy(deps) {
     roomAudioService,
     getSocketIp,
     isLocalNetwork,
-    io,
   } = deps;
-
-  function countControllableUsers() {
-    const ids = new Set();
-    io.sockets.sockets.forEach((candidate) => {
-      if (!candidate?.id || getRole(candidate) === 'spectator') return;
-      /*
-        MediaMTX can ask for authorization after a browser has already received
-        a token, so this count intentionally mirrors videoSocketService instead
-        of trusting the client-visible session policy snapshot.
-      */
-      if (roverManager.getRoversForSocket(candidate.id).length > 0) {
-        ids.add(candidate.id);
-      }
-    });
-    if (typeof ptzCameraService.getParticipantSocketIds === 'function') {
-      ptzCameraService.getParticipantSocketIds().forEach((socketId) => {
-        const socket = io.sockets.sockets.get(socketId);
-        if (socket && getRole(socket) !== 'spectator') ids.add(socketId);
-      });
-    }
-    return ids.size;
-  }
 
   function canView(socket) {
     if (!socket || !canUse(socket, 'site.access')) return false;
@@ -102,7 +79,7 @@ function createVideoAuthPolicy(deps) {
       }
       if (
         !isAudio &&
-        shouldUseSnapshotsForNonTurnVideo({ controllableUserCount: countControllableUsers() }) &&
+        shouldUseSnapshotsForNonTurnVideo({ controllableUserCount: ptzCameraService.countControllableUsers() }) &&
         !turnService.canRequestLiveVideo(roverId, socket)
       ) {
         /*

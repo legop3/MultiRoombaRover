@@ -5,13 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSessionActions, useSessionSelector } from '../../context/SessionContext.jsx';
 import CardFrame from '../CardFrame/index.jsx';
 import { isFeatureEnabled } from '../../lib/features.js';
-
-function badgeClass(tone) {
-  if (tone === 'good') return 'bg-emerald-600 text-white';
-  if (tone === 'warn') return 'bg-amber-500 text-slate-900';
-  if (tone === 'danger') return 'bg-rose-600 text-white';
-  return 'bg-slate-700 text-slate-100';
-}
+import { statusToneClass } from '../../lib/colors.js';
 
 function positionLabel(value) {
   if (value === 'up') return 'Up';
@@ -95,7 +89,7 @@ function LiftCardContent() {
       className="relative w-full"
       bodyClassName="text-sm text-slate-200"
       actions={
-        <span className={`inline-flex w-auto rounded-sm px-1 py-0.25 text-xs font-semibold ${badgeClass(statusTone)}`}>
+        <span className={`inline-flex w-auto rounded-sm px-1 py-0.25 text-xs font-semibold ${statusToneClass(statusTone)}`}>
           {status}
         </span>
       }

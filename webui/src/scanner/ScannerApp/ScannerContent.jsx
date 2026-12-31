@@ -7,6 +7,9 @@ import { useSpectatorMode } from '../../hooks/useSpectatorMode.js';
 import useDefaultNickname from '../../hooks/useDefaultNickname.js';
 import useUserIdentitySync from '../../hooks/useUserIdentitySync.js';
 import SocketConnectionPill from '../../components/SocketConnectionPill/index.jsx';
+import { useSharedClock } from '../../hooks/useSharedClock.js';
+import useSocketStateFeed from '../../hooks/useSocketStateFeed.js';
+import { formatTimer, normalizeDisplaySections } from '../../barcodeGames/gameDisplay.js';
 import useBarcodeGameState from '../../barcodeGames/useBarcodeGameState.js';
 import useScannerSpeech from './useScannerSpeech.js';
 
@@ -15,58 +18,9 @@ const EMPTY_SCANNER_STATE = {
   lastScan: null,
   registryError: null,
 };
-const SCANNER_STATE_STALE_MS = 10 * 1000;
-const SCANNER_RESUBSCRIBE_MS = 5 * 1000;
 
-function useClock(enabled) {
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    if (!enabled) return undefined;
-    const timer = window.setInterval(() => {
-      setNow(Date.now());
-    }, 500);
-    return () => window.clearInterval(timer);
-  }, [enabled]);
-
-  return now;
-}
-
-function formatTimer(endsAt, now) {
-  if (!Number.isFinite(endsAt)) return '';
-  const totalSeconds = Math.max(0, Math.ceil((endsAt - now) / 1000));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return minutes > 0 ? `${minutes}:${String(seconds).padStart(2, '0')}` : `${seconds}s`;
-}
-
-function getSectionItemText(item) {
-  if (typeof item === 'string') return item;
-  if (!item || typeof item !== 'object') return '';
-  return String(item.label || item.value || item.text || '').trim();
-}
-
-function normalizeDisplaySections(sections) {
-  if (!Array.isArray(sections)) return [];
-
-  // The scanner screen is intentionally a dumb renderer: games describe their
-  // own rich status through display.sections, and this page only normalizes the
-  // shape enough to avoid crashing on a malformed server payload. That keeps
-  // game-specific logic out of the rover-facing IO page.
-  return sections
-    .map((section) => ({
-      title: String(section?.title || '').trim(),
-      items: Array.isArray(section?.items)
-        ? section.items
-            .map((item) => ({
-              text: getSectionItemText(item),
-              status: typeof item === 'object' && item ? item.status : null,
-            }))
-            .filter((item) => item.text)
-        : [],
-    }))
-    .filter((section) => section.title || section.items.length)
-    .slice(0, 3);
+function normalizeScannerState(payload) {
+  return { ...EMPTY_SCANNER_STATE, ...(payload && typeof payload === 'object' ? payload : {}) };
 }
 
 function playSubmitBeep() {
@@ -99,12 +53,12 @@ export default function ScannerContent() {
   const socket = useSocket();
   const inputRef = useRef(null);
   const flashTimerRef = useRef(null);
-  const scannerReadyTrackedRef = useRef(false);
-  const [scannerState, setScannerState] = useState(EMPTY_SCANNER_STATE);
-  const [scannerConnectionState, setScannerConnectionState] = useState({
-    connected: Boolean(socket.connected),
-    stale: true,
-    lastReceivedAt: null,
+  // The scan input path is intentionally independent from this display state, so
+  // the page can beep/flash even if it missed a previous status broadcast.
+  const { state: scannerState, connectionState: scannerConnectionState } = useSocketStateFeed({
+    stateEvent: 'barcode:state',
+    subscribeEvent: 'barcode:subscribe',
+    normalize: normalizeScannerState,
   });
   const [scanAudioEvent, setScanAudioEvent] = useState(null);
   const [flashActive, setFlashActive] = useState(false);
@@ -130,98 +84,11 @@ export default function ScannerContent() {
   }, []);
 
   useEffect(() => {
-    let disposed = false;
-    let staleTimer = null;
-    let retryTimer = null;
-    let lastReceivedAt = 0;
-
-    function handleScannerState(nextState = {}) {
-      if (disposed) return;
-      lastReceivedAt = Date.now();
-      if (!scannerReadyTrackedRef.current) {
-        scannerReadyTrackedRef.current = true;
-      }
-      setScannerState({
-        ...EMPTY_SCANNER_STATE,
-        ...(nextState && typeof nextState === 'object' ? nextState : {}),
-      });
-      setScannerConnectionState({
-        connected: Boolean(socket.connected),
-        stale: false,
-        lastReceivedAt,
-      });
-    }
-
     function handleScanAudio(payload = null) {
       setScanAudioEvent(payload && typeof payload === 'object' ? payload : null);
     }
-
-    function subscribeToScannerState() {
-      // The scan input path is intentionally independent from display state, so
-      // the page can beep/flash even if it missed a previous status broadcast.
-      // This subscribe is idempotent and gives the rover-facing page a way to
-      // repair its display after reconnects or quiet periods.
-      socket.emit('barcode:subscribe', {}, (response = {}) => {
-        if (response.state) {
-          handleScannerState(response.state);
-          return;
-        }
-        setScannerConnectionState((previous) => ({
-          ...previous,
-          connected: Boolean(socket.connected),
-          stale: !lastReceivedAt,
-        }));
-      });
-    }
-
-    function handleConnect() {
-      setScannerConnectionState((previous) => ({
-        ...previous,
-        connected: true,
-        stale: !lastReceivedAt,
-      }));
-      subscribeToScannerState();
-    }
-
-    function handleDisconnect() {
-      setScannerConnectionState((previous) => ({
-        ...previous,
-        connected: false,
-        stale: true,
-      }));
-    }
-
-    socket.on('barcode:state', handleScannerState);
     socket.on('barcode:scanAudio', handleScanAudio);
-    socket.on('connect', handleConnect);
-    socket.on('disconnect', handleDisconnect);
-    subscribeToScannerState();
-
-    staleTimer = window.setInterval(() => {
-      const isStale = !lastReceivedAt || Date.now() - lastReceivedAt > SCANNER_STATE_STALE_MS;
-      setScannerConnectionState((previous) => ({
-        ...previous,
-        connected: Boolean(socket.connected),
-        stale: isStale,
-      }));
-    }, 1000);
-
-    retryTimer = window.setInterval(() => {
-      if (!socket.connected) return;
-      if (!lastReceivedAt || Date.now() - lastReceivedAt > SCANNER_STATE_STALE_MS) {
-        subscribeToScannerState();
-      }
-    }, SCANNER_RESUBSCRIBE_MS);
-
-    return () => {
-      disposed = true;
-      window.clearInterval(staleTimer);
-      window.clearInterval(retryTimer);
-      socket.off('barcode:state', handleScannerState);
-      socket.off('barcode:scanAudio', handleScanAudio);
-      socket.off('connect', handleConnect);
-      socket.off('disconnect', handleDisconnect);
-    };
+    return () => socket.off('barcode:scanAudio', handleScanAudio);
   }, [socket]);
 
   const submitScan = useCallback(() => {
@@ -256,7 +123,7 @@ export default function ScannerContent() {
   const activeGame = barcodeGameState.activeGame;
   const display = activeGame?.display || {};
   const timerEndsAt = display.timer?.endsAt;
-  const now = useClock(Number.isFinite(timerEndsAt));
+  const now = useSharedClock(500, Number.isFinite(timerEndsAt));
   const timerText = formatTimer(timerEndsAt, now);
   const showGameDisplay = activeGame?.status && activeGame.status !== 'idle';
   // Idle game state is useful for the Activities panel, but the scanner page's
@@ -265,7 +132,7 @@ export default function ScannerContent() {
   const title = showGameDisplay ? display.title || activeGame?.title || 'Barcode games' : lastScan?.label || 'Waiting';
   const label = showGameDisplay ? display.primary || '' : '';
   const secondary = showGameDisplay ? display.secondary || '' : '';
-  const displaySections = showGameDisplay ? normalizeDisplaySections(display.sections) : [];
+  const displaySections = showGameDisplay ? normalizeDisplaySections(display.sections).slice(0, 3) : [];
   const participants = Array.isArray(barcodeGameState.participants) ? barcodeGameState.participants : [];
   const syncMessage = !scannerConnectionState.connected
     ? 'scanner offline'

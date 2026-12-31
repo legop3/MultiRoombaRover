@@ -15,6 +15,7 @@ import {
   computeGamepadOutputs,
   createProfileForPad,
   getPadSignature,
+  pickActivePad,
   resolveGamepadProfile,
 } from './gamepadBindings.js';
 import { subscribeGamepadHub } from './gamepadHub.js';
@@ -27,6 +28,7 @@ import {
 import { useChatActions, useChatFocus } from '../../context/ChatContext.jsx';
 import { useSessionActions, useSessionSelector } from '../../context/SessionContext.jsx';
 import { SONG_DEFAULT_DURATION, SONG_DEFAULT_NOTE, SONG_NOTE_RANGE } from '../constants.js';
+import { nextVideoFilter } from '../../lib/videoFilters.js';
 
 const SOURCE = 'gamepad';
 const ZERO_VECTOR = { x: 0, y: 0, boost: false };
@@ -35,7 +37,6 @@ const DRIVE_RATE_MS = 100;
 const AUX_RATE_MS = 100;
 const CONTROLLER_ACTIVITY_AXIS_MIN = 0.24;
 const CONTROLLER_ACTIVITY_AXIS_DELTA = 0.08;
-const VIDEO_FILTER_SEQUENCE = ['none', 'grayscale', 'greenscale'];
 
 function areVectorsEqual(a, b) {
   return a && b && a.x === b.x && a.y === b.y && a.boost === b.boost;
@@ -53,15 +54,6 @@ function vectorMagnitude(vector) {
 function isAuxIdle(aux) {
   if (!aux) return true;
   return !aux.main && !aux.side && !aux.vacuum;
-}
-
-function pickActivePad(pads, activeInstanceKey) {
-  if (!pads || pads.length === 0) return null;
-  if (activeInstanceKey) {
-    const match = pads.find((pad) => pad.instanceKey === activeInstanceKey);
-    if (match) return match;
-  }
-  return pads[0];
 }
 
 function hasMeaningfulControllerChange(pad, previous) {
@@ -83,11 +75,6 @@ function hasMeaningfulControllerChange(pad, previous) {
 function isControllerNeutral(pad) {
   return !pad.buttons.some((button) => button.pressed || button.value > 0.1) &&
     !pad.axes.some((axis) => Math.abs(axis) > 0.2);
-}
-
-function nextVideoFilter(value) {
-  const index = VIDEO_FILTER_SEQUENCE.indexOf(value);
-  return VIDEO_FILTER_SEQUENCE[(index < 0 ? 0 : index + 1) % VIDEO_FILTER_SEQUENCE.length];
 }
 
 function cycleHomeAssistant(latest, targetState) {

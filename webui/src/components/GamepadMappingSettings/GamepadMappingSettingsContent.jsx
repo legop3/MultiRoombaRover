@@ -7,6 +7,7 @@ import { GAMEPAD_PROFILE_DEFAULT, GAMEPAD_SETTINGS_DEFAULTS } from '../../settin
 import {
   computeGamepadOutputs,
   createProfileForPad,
+  pickActivePad,
   resolveGamepadProfile,
 } from '../../controls/inputs/gamepadBindings.js';
 import { useGamepadHubState } from '../../controls/inputs/gamepadHub.js';
@@ -17,16 +18,10 @@ import SliderField from './SliderField.jsx';
 import { ACTIONS, NUMBER_FORMAT } from './constants.js';
 import {
   groupActions,
-  pickActivePad,
   snapshotBaseline,
   buildDescriptorFromCapture,
 } from './helpers.js';
-
-function SettingsGroupLabel({ children }) {
-  // Section labels stay visually modest so this panel matches the rest of the app, while white
-  // text keeps them readable without uppercase or oversized type.
-  return <p className="mx-auto w-full max-w-lg text-sm font-semibold text-white">{children}</p>;
-}
+import SettingsGroupLabel from '../SettingsGroupLabel.jsx';
 
 function physicalInputKey(source) {
   /* Inversion and activation thresholds describe how an input is interpreted, not which physical
