@@ -182,7 +182,6 @@ test('service definitions generate public feature paths without a separate regis
     { key: 'barcodeScanner', path: ['barcodeScanner', 'enabled'] },
     { key: 'discord', path: ['discord', 'enabled'] },
     { key: 'socials', path: ['socials', 'enabled'] },
-    { key: 'fleetReports', path: ['fleetReports', 'enabled'] },
     { key: 'roverLearning', path: ['roverLearning', 'enabled'] },
   ]);
 });
@@ -350,9 +349,6 @@ discord:
     chatBridge: "123456789012345678"
   roles:
     stalker: "123456789012345678"
-fleetReports:
-  discord:
-    immediateCriticalAlerts: true
 `;
   const parsed = parseConfigurationFile(yamlText);
   assert.equal(parsed.config.publicUrl, 'https://production.example.com');
@@ -363,7 +359,6 @@ fleetReports:
   assert.equal(Object.hasOwn(parsed.config.homeAssistant.neato, 'brainslugHost'), false);
   assert.equal(Object.hasOwn(parsed.config.discord.channels, 'chatBridge'), false);
   assert.equal(Object.hasOwn(parsed.config.discord.roles, 'stalker'), false);
-  assert.equal(Object.hasOwn(parsed.config.fleetReports.discord, 'immediateCriticalAlerts'), false);
   assert.deepEqual(parsed.config.roomCameras.cameras, [{
     id: 'stream-only',
     name: 'Stream-only camera',
