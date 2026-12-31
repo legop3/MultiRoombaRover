@@ -12,12 +12,7 @@ import { markKeyboardInputActive } from './controllerRuntime.js';
 import { isTextInputElement } from './inputFocusUtils.js';
 import { useSettingsNamespace } from '../../settings/index.js';
 import { INPUT_SETTINGS_DEFAULTS } from '../../settings/namespaces.js';
-import {
-  SONG_DEFAULT_DURATION,
-  SONG_DEFAULT_NOTE,
-  SONG_NOTE_RANGE,
-  SONG_REPEAT_MS,
-} from '../constants.js';
+import { SONG_REPEAT_MS } from '../constants.js';
 import {
   bindingActive,
   computeKeyboardAuxMotors,
@@ -27,13 +22,12 @@ import {
   resolveKeyboardSpeeds,
 } from './driveIntent.js';
 import { clampTiltSpeed, mapTiltIntervalToSpeed, mapTiltSpeedToInterval } from './tiltSpeed.js';
-import { nextVideoFilter, normalizeVideoFilter } from '../../../lib/videoFilters.js';
+import { cycleRoomLights, cycleVideoFilter, stepSongNote, toggleDocking } from './inputActions.js';
+import { normalizeVideoFilter } from '../../../lib/videoFilters.js';
 
 const SOURCE = 'keyboard';
 const ZERO_VECTOR = { x: 0, y: 0, boost: false };
 const ZERO_AUX = { main: 0, side: 0, vacuum: 0 };
-const NOTE_MIN = SONG_NOTE_RANGE[0];
-const NOTE_MAX = SONG_NOTE_RANGE[1];
 const PRECISION_SERVO_NUDGE_DEGREES = 0.25;
 
 function shouldIgnoreEvent(event) {
@@ -223,20 +217,6 @@ export default function KeyboardInputManager() {
     return (up ? 1 : 0) - (down ? 1 : 0);
   }, []);
 
-  const triggerSongChange = useCallback((direction) => {
-    const latest = latestRef.current;
-    if (!latest || direction === 0) return;
-    const current = typeof latest.songNote === 'number' ? latest.songNote : SONG_DEFAULT_NOTE;
-    let next = current + direction;
-    if (next > NOTE_MAX) {
-      next = NOTE_MIN;
-    } else if (next < NOTE_MIN) {
-      next = NOTE_MAX;
-    }
-    const finalNote = latest.setSongNote(next);
-    latest.sendSong([{ note: finalNote, duration: SONG_DEFAULT_DURATION }], { slot: 0 });
-  }, []);
-
   const ensureSongLoop = useCallback(() => {
     const direction = computeSongDirection();
     if (direction === 0) {
@@ -252,11 +232,11 @@ export default function KeyboardInputManager() {
         stopSongLoop();
         return;
       }
-      triggerSongChange(nextDirection);
+      if (latestRef.current) stepSongNote(latestRef.current, nextDirection);
       songIntervalRef.current = setTimeout(tick, SONG_REPEAT_MS);
     };
     songIntervalRef.current = setTimeout(tick, 0);
-  }, [computeSongDirection, stopSongLoop, triggerSongChange]);
+  }, [computeSongDirection, stopSongLoop]);
 
   const resetAll = useCallback(() => {
     const latest = latestRef.current;
@@ -274,67 +254,6 @@ export default function KeyboardInputManager() {
     latest?.stopAllMotion();
     latest?.registerInputState(SOURCE, { keys: [], vector: ZERO_VECTOR, aux: ZERO_AUX });
   }, [stopServoLoop, stopSongLoop]);
-
-  const triggerHomeAssistantCycle = useCallback((targetState) => {
-    const latest = latestRef.current;
-    const ha = latest?.homeAssistant;
-    if (!ha?.enabled || !ha?.connected) return;
-    /*
-      Room-light lock disables keyboard cycling for normal users because those
-      shortcuts are part of the public room-control surface. Admin sessions are
-      allowed through when the current site mode would also allow their socket
-      command, so keyboard behavior matches the server-side authorization and
-      the clickable Room Lights panel.
-    */
-    if ((ha?.lightPolicy?.locked || ha?.lightPolicy?.lockedOn) && !latest?.adminCanControlLockedLights) return;
-    const entities = ha.entities || [];
-    const eligible = entities.filter(
-      (ent) =>
-        (ent.type === 'light' || ent.type === 'switch') &&
-        ent.available !== false &&
-        ent.state !== 'unavailable',
-    );
-    if (eligible.length === 0) return;
-    if (targetState === 'on') {
-      const next = eligible.find((ent) => ent.state !== 'on');
-      if (next) {
-        latest.homeAssistantSetState(next.id, 'on').catch(() => {});
-      }
-      return;
-    }
-    if (targetState === 'off') {
-      for (let idx = eligible.length - 1; idx >= 0; idx -= 1) {
-        const ent = eligible[idx];
-        if (ent.state === 'on') {
-          latest.homeAssistantSetState(ent.id, 'off').catch(() => {});
-          break;
-        }
-      }
-    }
-  }, []);
-
-  const cycleVideoFilter = useCallback(() => {
-    // Update through the same settings namespace as the Page settings dropdown so the keyboard
-    // shortcut and menu never maintain separate copies of the selected filter.
-    const latest = latestRef.current;
-    if (!latest) return;
-    const nextFilter = nextVideoFilter(latest.videoColorFilter);
-    latest.saveVideoSettings((current) => ({
-      ...(current ?? {}),
-      colorFilter: nextFilter,
-    }));
-    latest.pushAlert({
-      // Reuse one alert lane for filter changes so fast key-repeat-like cycling refreshes the
-      // indicator instead of covering the interface with a stack of filter toasts.
-      id: 'video-filter-active',
-      title: 'Video filter',
-      // The message intentionally uses the raw filter key; no label mapping is needed because
-      // these are the same keys persisted in the setting and cycled by the shortcut.
-      message: `Rover video filter: ${nextFilter}`,
-      color: '#38bdf8',
-      lifetimeMs: 1600,
-    });
-  }, []);
 
   useLayoutEffect(() => {
     // The assignment lives in a layout effect instead of render because the current React lint
@@ -365,7 +284,7 @@ export default function KeyboardInputManager() {
       setCameraPrecisionMode,
       setDriveVector,
       setMicPttActive,
-        setSongNote,
+      setSongNote,
       songNote,
       startHorn,
       stopAllMotion,
@@ -410,13 +329,13 @@ export default function KeyboardInputManager() {
         if (newlyPressed.some((token) => latest.keymap.driveMacro?.has(token))) {
           latest.undock();
         } else if (newlyPressed.some((token) => latest.keymap.dockMacro?.has(token))) {
-          latest.sendCommand(latest.dockTelemetry.cameraLocked ? 'cancelDocking' : 'enterDocking');
+          toggleDocking(latest);
         } else if (newlyPressed.some((token) => latest.keymap.headlightToggle?.has(token))) {
           latest.toggleHeadlight();
         } else if (newlyPressed.some((token) => latest.keymap.laserToggle?.has(token))) {
           latest.toggleLaser();
         } else if (newlyPressed.some((token) => latest.keymap.videoFilterCycle?.has(token))) {
-          cycleVideoFilter();
+          cycleVideoFilter(latest);
         } else if (newlyPressed.some((token) => latest.keymap.hornHonk?.has(token))) {
           if (!hornActiveRef.current) {
             const started = latest.startHorn();
@@ -425,9 +344,9 @@ export default function KeyboardInputManager() {
         } else if (newlyPressed.some((token) => latest.keymap.micPtt?.has(token))) {
           latest.setMicPttActive(true);
         } else if (newlyPressed.some((token) => latest.keymap.homeAssistantOn?.has(token))) {
-          triggerHomeAssistantCycle('on');
+          cycleRoomLights(latest, 'on');
         } else if (newlyPressed.some((token) => latest.keymap.homeAssistantOff?.has(token))) {
-          triggerHomeAssistantCycle('off');
+          cycleRoomLights(latest, 'off');
         }
       }
 
@@ -469,7 +388,7 @@ export default function KeyboardInputManager() {
       window.removeEventListener('keyup', handleKeyUp, { capture: true });
       window.removeEventListener('blur', handleBlur);
     };
-  }, [cycleVideoFilter, driveFromKeys, ensureServoLoop, ensureSongLoop, resetAll, triggerHomeAssistantCycle]);
+  }, [driveFromKeys, ensureServoLoop, ensureSongLoop, resetAll]);
 
   const latestResetAllRef = useRef(resetAll);
   useEffect(() => {

@@ -27,8 +27,7 @@ import {
 } from './controllerRuntime.js';
 import { useChatActions, useChatFocus } from '../../chat/ChatContext.jsx';
 import { useSessionActions, useSessionSelector } from '../../session/SessionContext.jsx';
-import { SONG_DEFAULT_DURATION, SONG_DEFAULT_NOTE, SONG_NOTE_RANGE } from '../constants.js';
-import { nextVideoFilter } from '../../../lib/videoFilters.js';
+import { cycleRoomLights, cycleVideoFilter, stepSongNote, toggleDocking } from './inputActions.js';
 
 const SOURCE = 'gamepad';
 const ZERO_VECTOR = { x: 0, y: 0, boost: false };
@@ -75,28 +74,6 @@ function hasMeaningfulControllerChange(pad, previous) {
 function isControllerNeutral(pad) {
   return !pad.buttons.some((button) => button.pressed || button.value > 0.1) &&
     !pad.axes.some((axis) => Math.abs(axis) > 0.2);
-}
-
-function cycleHomeAssistant(latest, targetState) {
-  const homeAssistant = latest.homeAssistant;
-  if (!homeAssistant?.enabled || !homeAssistant?.connected) return;
-  if (
-    (homeAssistant.lightPolicy?.locked || homeAssistant.lightPolicy?.lockedOn) &&
-    !latest.adminCanControlLockedLights
-  ) {
-    return;
-  }
-  const entities = (homeAssistant.entities ?? []).filter(
-    (entity) =>
-      (entity.type === 'light' || entity.type === 'switch') &&
-      entity.available !== false &&
-      entity.state !== 'unavailable',
-  );
-  const ordered = targetState === 'on' ? entities : [...entities].reverse();
-  const next = ordered.find((entity) =>
-    targetState === 'on' ? entity.state !== 'on' : entity.state === 'on',
-  );
-  if (next) latest.homeAssistantSetState(next.id, targetState).catch(() => {});
 }
 
 export default function GamepadInputManager() {
@@ -283,7 +260,7 @@ export default function GamepadInputManager() {
       setCameraAxisIntent,
       setDriveVector,
       setMicPttActive,
-        setSongNote,
+      setSongNote,
       setServoAngle,
       songNote,
       startHorn,
@@ -450,7 +427,7 @@ export default function GamepadInputManager() {
       }
 
       if (outputs.buttons.dockMacro && handleButtonEdge('dockMacro', true)) {
-        latest.sendCommand(latest.dockTelemetry.cameraLocked ? 'cancelDocking' : 'enterDocking');
+        toggleDocking(latest);
       } else if (!outputs.buttons.dockMacro) {
         handleButtonEdge('dockMacro', false);
       }
@@ -484,15 +461,7 @@ export default function GamepadInputManager() {
       }
 
       if (outputs.buttons.videoFilterCycle && handleButtonEdge('videoFilterCycle', true)) {
-        const nextFilter = nextVideoFilter(latest.videoColorFilter);
-        latest.saveVideoSettings((current) => ({ ...(current ?? {}), colorFilter: nextFilter }));
-        latest.pushAlert({
-          id: 'video-filter-active',
-          title: 'Video filter',
-          message: `Rover video filter: ${nextFilter}`,
-          color: '#38bdf8',
-          lifetimeMs: 1600,
-        });
+        cycleVideoFilter(latest);
       } else if (!outputs.buttons.videoFilterCycle) {
         handleButtonEdge('videoFilterCycle', false);
       }
@@ -507,12 +476,7 @@ export default function GamepadInputManager() {
          symmetric and prevents one direction from silently diverging during later changes. */
       for (const [actionId, direction] of [['songNoteUp', 1], ['songNoteDown', -1]]) {
         if (outputs.buttons[actionId] && handleButtonEdge(actionId, true)) {
-          const [minNote, maxNote] = SONG_NOTE_RANGE;
-          const currentNote = typeof latest.songNote === 'number' ? latest.songNote : SONG_DEFAULT_NOTE;
-          const candidate = currentNote + direction;
-          const nextNote = candidate > maxNote ? minNote : candidate < minNote ? maxNote : candidate;
-          latest.setSongNote(nextNote);
-          latest.sendSong([{ note: nextNote, duration: SONG_DEFAULT_DURATION }], { slot: 0 });
+          stepSongNote(latest, direction);
         } else if (!outputs.buttons[actionId]) {
           handleButtonEdge(actionId, false);
         }
@@ -522,7 +486,7 @@ export default function GamepadInputManager() {
          checks and ordered entity selection. */
       for (const [actionId, targetState] of [['homeAssistantOn', 'on'], ['homeAssistantOff', 'off']]) {
         if (outputs.buttons[actionId] && handleButtonEdge(actionId, true)) {
-          cycleHomeAssistant(latest, targetState);
+          cycleRoomLights(latest, targetState);
         } else if (!outputs.buttons[actionId]) {
           handleButtonEdge(actionId, false);
         }
