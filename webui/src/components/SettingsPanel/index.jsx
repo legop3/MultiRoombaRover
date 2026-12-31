@@ -14,7 +14,6 @@ import SessionSnapshot from '../SessionSnapshot/index.jsx';
 import SocketLogPanel from '../SocketLogPanel/index.jsx';
 import CardFrame from '../CardFrame/index.jsx';
 import KeyPill from '../KeyPill.jsx';
-import { useHudMapSetting } from '../../hooks/useHudMapSetting.js';
 import { useSettingsNamespace } from '../../settings/index.js';
 import { useSocket } from '../../context/SocketContext.jsx';
 import { AUDIO_SETTINGS_DEFAULTS, VIDEO_SETTINGS_DEFAULTS } from '../../settings/namespaces.js';
@@ -132,10 +131,8 @@ export default function SettingsPanel() {
   const roverId = useControlSelector((control) => control.state.roverId);
   const { sendOiCommand, setSensorStream } = useControlActions();
   const canControl = Boolean(roverId);
-  const [hudMapDesktop, setHudMapDesktop] = useHudMapSetting();
   const socket = useSocket();
   const { value: pageSettings, save: savePageSettings } = useSettingsNamespace('page', {
-    hudMapDesktop: false,
     connectionTransport: 'websocket',
     swapMobileControlColumns: false,
     undockSpeed: null,
@@ -352,18 +349,6 @@ export default function SettingsPanel() {
                   Save theme
                 </button>
               </div>
-            </CardFrame>
-            <CardFrame title="HUD" bodyClassName="space-y-1 p-1 text-sm">
-              <SettingRow inline>
-                <input
-                  type="checkbox"
-                  className="h-3.5 w-3.5 accent-emerald-500"
-                  checked={hudMapDesktop}
-                  onChange={(e) => setHudMapDesktop(e.target.checked)}
-                />
-                <span className="font-semibold text-white">Show top-down map in HUD (desktop)</span>
-              </SettingRow>
-              <SettingHelp>Mobile HUD keeps the map on by default.</SettingHelp>
             </CardFrame>
             <CardFrame title="Video" bodyClassName="space-y-1 p-1 text-sm">
               {/* The dropdown mirrors the other Page settings controls and writes through the

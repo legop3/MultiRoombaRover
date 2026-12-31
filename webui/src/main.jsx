@@ -68,9 +68,6 @@ const router = createBrowserRouter([{
           of a local overlay-open state owned by the driver page.
         */}
         <Route path="/ptz" element={<PtzAppRoot />} />
-        <Route
-          path="/reports"
-        />
       </Routes>
     </>
   ),

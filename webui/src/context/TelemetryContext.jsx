@@ -251,11 +251,19 @@ export function TelemetryProvider({ children }) {
 
     function handleState({ roverId, state }) {
       if (!roverId) return;
-      framesRef.current[roverId] = { ...framesRef.current[roverId], roverId, roverState: state };
+      // useSyncExternalStore compares the frames object by identity, so each
+      // update must replace it or whole-map readers such as /mini miss it.
+      framesRef.current = {
+        ...framesRef.current,
+        [roverId]: { ...framesRef.current[roverId], roverId, roverState: state },
+      };
       notifyRawSelectors(roverId); notifyVisualSelectors(roverId); notifyVisualAll();
     }
     function handleDocking({ roverId, docking }) {
-      framesRef.current[roverId] = { ...framesRef.current[roverId], docking };
+      framesRef.current = {
+        ...framesRef.current,
+        [roverId]: { ...framesRef.current[roverId], docking },
+      };
       notifyRawSelectors(roverId); notifyVisualSelectors(roverId); notifyVisualAll();
     }
     function handleRoster(rovers) {
