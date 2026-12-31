@@ -22,4 +22,24 @@ const io = new SocketIOServer(httpServer, {
 io.sockets.setMaxListeners(40);
 io.of('/').setMaxListeners(40);
 
+/*
+  Every client event is (payload, acknowledgement). Handlers destructure the
+  payload and call the acknowledgement, and an exception in a Socket.IO listener
+  stops the whole server process. Default parameters only cover missing values,
+  so a null payload or non-function acknowledgement is repaired here, once,
+  before any service sees the packet. This must stay the first middleware.
+*/
+io.use((socket, next) => {
+  socket.use((packet, nextPacket) => {
+    const args = packet.slice(1);
+    // Some events carry only an acknowledgement.
+    const payload = typeof args[0] === 'function' ? undefined : args[0];
+    const acknowledge = args.find((arg) => typeof arg === 'function') || (() => {});
+    // Socket.IO dispatches this same array, so it must be changed in place.
+    packet.splice(1, packet.length, payload ?? {}, acknowledge);
+    nextPacket();
+  });
+  next();
+});
+
 module.exports = io;

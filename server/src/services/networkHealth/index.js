@@ -301,7 +301,7 @@ io.on('connection', socket => {
     socket.emit('network:init', { enabled: config.enabled, capacity: config.uploadMbps, samples, events: publicEvents(0), incidents: config.enabled ? history.recent() : [] });
   });
   socket.on('network:leave', () => watching.delete(socket));
-  socket.on('network:readerEnd', (instance, kind) => mediaReaders.markEnd(socket, instance, kind));
+  socket.on('network:readerEnd', ({ instance, kind }) => mediaReaders.markEnd(socket, instance, kind));
   socket.on('network:pageExit', () => {
     if (socket.data.networkPage) socket.data.networkExitAt = Date.now();
   });

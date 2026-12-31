@@ -10,7 +10,7 @@ let timer;
 let sending = false;
 
 export function reportReaderEnd(instance, kind) {
-  if (enabled && client?.connected) client.emit('network:readerEnd', instance, kind);
+  if (enabled && client?.connected) client.emit('network:readerEnd', { instance, kind });
 }
 
 export function setVideoPeer(video, pc) {
