@@ -1,7 +1,7 @@
 // Video Filters
 // Purpose: Defines the operator video filters once for settings, shortcuts and media rendering.
 // Scope: List order is also the order the cycle shortcut steps through.
-import { VIDEO_SETTINGS_DEFAULTS } from '../settings/namespaces.js';
+import { VIDEO_SETTINGS_DEFAULTS } from '../core/settings/namespaces.js';
 
 export const VIDEO_FILTERS = [
   // The empty style keeps the browser's native presentation untouched when the scene has usable color.

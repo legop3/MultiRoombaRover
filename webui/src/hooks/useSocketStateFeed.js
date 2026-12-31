@@ -2,7 +2,7 @@
 // Purpose: Subscribes to one server-owned state broadcast and reports whether the copy on screen is current.
 // Scope: Owns resubscribe, staleness and connection tracking; callers supply event names and payload normalization.
 import { useEffect, useState } from 'react';
-import { useSocket } from '../context/SocketContext.jsx';
+import { useSocket } from '../core/socket/SocketContext.jsx';
 
 const STATE_STALE_MS = 10 * 1000;
 const RESUBSCRIBE_MS = 5 * 1000;
