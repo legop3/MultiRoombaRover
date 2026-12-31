@@ -7,7 +7,7 @@ const logger = require('../../globals/logger').child('barcodeScannerService');
 const { loadConfig, registerConfigurationHandler } = require('../../configuration');
 const { resolveDataDir, resolveDataPath } = require('../../helpers/dataPaths');
 const { getMode, MODES, modeEvents } = require('../modeManager');
-const { ensureAudioForText, warmAudioForTexts } = require('./ttsCache');
+const { synthesizeSpeech, disposeSpeech } = require('./speech');
 
 const DATA_DIR = resolveDataDir();
 const REGISTRY_PATH = resolveDataPath('barcode-registry.json');
@@ -17,7 +17,6 @@ const SCANNER_SOCKET_ROOM = 'barcode-scanner';
 let enabled = Boolean(loadConfig().barcodeScanner?.enabled);
 
 let lastKnownGoodRegistry = null;
-let lastPrewarmKey = '';
 let state = {
   lastScan: null,
   recentScans: [],
@@ -113,16 +112,6 @@ function validateRegistry(rawRegistry) {
   return { codes: normalizedCodes };
 }
 
-function prewarmRegistryAudio(registry) {
-  const labels = Object.values(registry?.codes || {})
-    .map((entry) => entry?.label)
-    .filter(Boolean);
-  const nextPrewarmKey = labels.slice().sort().join('\n');
-  if (!nextPrewarmKey || nextPrewarmKey === lastPrewarmKey) return;
-  lastPrewarmKey = nextPrewarmKey;
-  warmAudioForTexts(labels);
-}
-
 function loadRegistryForScan() {
   try {
     ensureRegistryFile();
@@ -130,7 +119,6 @@ function loadRegistryForScan() {
     const parsed = JSON.parse(raw);
     const registry = validateRegistry(parsed);
     lastKnownGoodRegistry = registry;
-    prewarmRegistryAudio(registry);
     return { registry, error: null };
   } catch (err) {
     logger.warn('Failed to reload barcode registry; keeping last valid registry if available', {
@@ -255,18 +243,6 @@ function resolveScan(rawCode) {
   };
 }
 
-async function buildScanAudio(result) {
-  const text = String(result?.speechText || '').trim();
-  if (!text) return null;
-  const audio = await ensureAudioForText(text);
-  if (!audio?.buffer) return null;
-  return {
-    cacheKey: audio.cacheKey,
-    mime: audio.mime,
-    buffer: audio.buffer,
-  };
-}
-
 async function applyScan(rawCode) {
   const result = resolveScan(rawCode);
   // The latest result is the canonical display state. Recent scans are retained
@@ -279,12 +255,10 @@ async function applyScan(rawCode) {
   };
   broadcastState();
   broadcastPublicScan(result);
-  buildScanAudio(result)
+  // Speech follows the visual result separately so synthesis never delays the display.
+  synthesizeSpeech(result.speechText)
     .then((audio) => {
-      io.to(SCANNER_SOCKET_ROOM).emit('barcode:scanAudio', {
-        scan: result,
-        audio,
-      });
+      if (audio) io.to(SCANNER_SOCKET_ROOM).emit('barcode:scanAudio', { audio });
     })
     .catch((err) => {
       logger.warn('Barcode scan audio emission failed', {
@@ -335,5 +309,6 @@ registerConfigurationHandler('barcodeScanner', (scannerConfig = {}) => {
   const wasEnabled = enabled;
   enabled = Boolean(scannerConfig.enabled);
   if (!wasEnabled && enabled) loadRegistryForScan();
+  if (wasEnabled && !enabled) disposeSpeech();
   broadcastState();
 });

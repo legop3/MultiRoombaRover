@@ -57,13 +57,12 @@ export default function ScannerContent() {
     subscribeEvent: 'barcode:subscribe',
     normalize: normalizeScannerState,
   });
-  const [scanAudioEvent, setScanAudioEvent] = useState(null);
   const [flashActive, setFlashActive] = useState(false);
 
   useDefaultNickname();
   useUserIdentitySync();
   useSpectatorMode();
-  useScannerSpeech(scannerState.lastScan, scanAudioEvent);
+  useScannerSpeech();
 
   const focusInput = useCallback(() => {
     inputRef.current?.focus();
@@ -78,14 +77,6 @@ export default function ScannerContent() {
       window.clearTimeout(flashTimerRef.current);
     };
   }, []);
-
-  useEffect(() => {
-    function handleScanAudio(payload = null) {
-      setScanAudioEvent(payload && typeof payload === 'object' ? payload : null);
-    }
-    socket.on('barcode:scanAudio', handleScanAudio);
-    return () => socket.off('barcode:scanAudio', handleScanAudio);
-  }, [socket]);
 
   const submitScan = useCallback(() => {
     const code = String(inputRef.current?.value || '').trim();
