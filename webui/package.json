@@ -29,7 +29,6 @@
     "react-joystick-component": "^6.2.1",
     "react-player": "^3.4.0",
     "react-router-dom": "^7.9.6",
-    "three": "^0.184.0",
     "web-haptics": "latest"
   },
   "devDependencies": {

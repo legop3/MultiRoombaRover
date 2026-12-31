@@ -26,7 +26,6 @@ const { getState: getActivityState, activityEvents } = require('../homeAssistant
 const { isEnabled: isGreenModeEnabled, greenModeEvents } = require('../greenModeService');
 const { getState: getNeatoState, neatoEvents } = require('../neatoService');
 const { getState: getLiftState, liftEvents } = require('../liftService');
-const { getState: getKinectState, kinectEvents } = require('../kinectService');
 const {
   getState: getBalanceBoardState,
   balanceBoardEvents,
@@ -211,7 +210,6 @@ function buildSession(socket) {
     greenMode: isGreenModeEnabled(),
     neato: getNeatoState(),
     lift: getLiftState(),
-    kinect: getKinectState(),
     balanceBoard: getBalanceBoardState(),
     replay: getReplayState(),
     replaySources: getReplaySources(socket),
@@ -468,11 +466,6 @@ neatoEvents.on('update', () => {
 
 liftEvents.on('update', () => {
   logger.info('Lift state change; syncing all clients');
-  syncAll();
-});
-
-kinectEvents.on('change', () => {
-  logger.info('Kinect state change; syncing all clients');
   syncAll();
 });
 

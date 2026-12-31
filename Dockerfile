@@ -62,18 +62,14 @@ RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-native-workers,target=/var/cache
       bluez-libs-devel \
       gcc-c++ \
       libcap \
-      libfreenect-devel \
-      libusb1-devel \
       make \
       pkgconf-pkg-config \
       wiiuse-devel
 WORKDIR /build
-COPY server/src/services/kinectService/native ./kinect
 COPY server/src/services/balanceBoardService/native ./balance-board
-# Build both hardware workers from source for the image's Fedora ABI instead of
-# copying workstation binaries whose linked libraries may not match.
-RUN make -C kinect \
-    && make -C balance-board
+# Build the hardware worker from source for the image's Fedora ABI instead of
+# copying a workstation binary whose linked libraries may not match.
+RUN make -C balance-board
 
 FROM architecture-check AS packaged-tools
 ARG MEDIAMTX_VERSION=1.15.3
@@ -114,7 +110,7 @@ RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-runtime,target=/var/cache/libdnf
       "https://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-${FEDORA_VERSION}.noarch.rpm"
 # This is the runtime package set for everything except the TTS engines, which
 # list theirs in their own Dockerfile. Build headers and compilers live in
-# earlier stages, while media, USB, and Bluetooth libraries remain here because
+# earlier stages, while media and Bluetooth libraries remain here because
 # enabled services invoke them after startup. Weak dependencies are
 # deliberately disabled: Fedora otherwise installs desktop portals, graphical
 # themes, and GPU drivers that a headless server neither starts nor uses.
@@ -129,8 +125,6 @@ RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-runtime,target=/var/cache/libdnf
       gstreamer1-plugins-good \
       gstreamer1-rtsp-server \
       libcap \
-      libfreenect \
-      libusb1 \
       nodejs \
       python3 \
       shadow-utils \
@@ -147,7 +141,6 @@ WORKDIR /opt/multirover/server
 FROM tts AS runtime
 WORKDIR /opt/multirover/server
 COPY --from=server-dependencies /build/server/node_modules ./node_modules
-COPY --from=native-workers /build/kinect/kinect_worker ./src/services/kinectService/native/kinect_worker
 COPY --from=native-workers /build/balance-board/balance_board_worker ./src/services/balanceBoardService/native/balance_board_worker
 COPY --from=packaged-tools /output/ /
 COPY --chmod=0755 server/mediamtx/rover-snapshot-writer.sh /usr/local/bin/rover-snapshot-writer.sh

@@ -8,7 +8,6 @@ import LiftCard from '../../../../../components/LiftCard/index.jsx';
 import BalanceBoardPanel from '../../../../../components/BalanceBoardPanel/index.jsx';
 import BarcodeGamesPanel from '../../../../../components/BarcodeGamesPanel/index.jsx';
 import ButtonBoxPanel from '../../../../../components/ButtonBoxPanel/index.jsx';
-import KinectPanel from '../../../../../components/KinectPanel/index.jsx';
 import { themeGapClass } from '../../../../../themes/index.js';
 import { useLayout } from '../../../../LayoutContext.jsx';
 
@@ -24,7 +23,6 @@ export default function ActivitiesTab() {
         <BalanceBoardPanel />
         <BarcodeGamesPanel />
         <ButtonBoxPanel />
-        <KinectPanel />
       </div>
     </TabPanel>
   );

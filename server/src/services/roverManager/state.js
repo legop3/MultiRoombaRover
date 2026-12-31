@@ -8,7 +8,7 @@ const socketToRovers = new Map();
 const spectatorSockets = new Set();
 const managerEvents = new EventEmitter();
 /*
-  Service reload support requires optional consumers such as commentary to keep
+  Service reload support requires optional consumers to keep
   one stable rover listener even while disabled. Preserve a finite ceiling so
   accidental reload-time duplication still becomes visible.
 */

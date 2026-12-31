@@ -4,7 +4,6 @@
 const { strictObject } = require('./schemaHelpers');
 const sessionConfiguration = require('../services/sessionService/configuration');
 const interInstance = require('../services/interInstanceService/configuration');
-const llmCommentary = require('../services/llmCommentaryService/configuration');
 const overseerControl = require('../services/overseerControlService/configuration');
 const barcodeGames = require('../services/barcodeGameService/configuration');
 const media = require('../services/mediaMtxService/configuration');
@@ -15,7 +14,6 @@ const homeAssistantActivities = require('../services/homeAssistantActivitiesServ
 const roomAudio = require('../services/roomAudioService/configuration');
 const roomCameras = require('../services/roomCameraService/configuration');
 const ptzCamera = require('../services/ptzCameraService/configuration');
-const kinect = require('../services/kinectService/configuration');
 const balanceBoard = require('../services/balanceBoardService/configuration');
 const buttonBox = require('../services/buttonBoxService/configuration');
 const barcodeScanner = require('../services/barcodeScannerService/configuration');
@@ -34,7 +32,6 @@ const definitions = [
   sessionConfiguration.publicUrl,
   sessionConfiguration.timezone,
   interInstance,
-  llmCommentary,
   overseerControl,
   barcodeGames,
   media,
@@ -46,7 +43,6 @@ const definitions = [
   roomCameras,
   roomAudio,
   ptzCamera,
-  kinect,
   balanceBoard,
   buttonBox,
   barcodeScanner,

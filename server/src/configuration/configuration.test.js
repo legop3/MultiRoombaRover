@@ -178,7 +178,6 @@ test('service definitions generate public feature paths without a separate regis
     { key: 'homeAssistantActivities', path: ['homeAssistantActivities', 'enabled'] },
     { key: 'roomCameras', path: ['roomCameras', 'enabled'] },
     { key: 'ptzCamera', path: ['ptzCamera', 'enabled'] },
-    { key: 'kinect', path: ['kinect', 'enabled'] },
     { key: 'balanceBoard', path: ['balanceBoard', 'enabled'] },
     { key: 'buttonBox', path: ['buttonBox', 'enabled'] },
     { key: 'barcodeScanner', path: ['barcodeScanner', 'enabled'] },

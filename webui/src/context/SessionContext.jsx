@@ -12,8 +12,6 @@ const INITIAL_STATE = {
   session: null,
   logs: [],
   adminLogs: [],
-  llmCommentaryState: null,
-  llmCommentaryStatus: null,
   overseerControlState: null,
   overseerMemory: null,
   alerts: [],
@@ -208,16 +206,6 @@ export function SessionProvider({ children }) {
     function handleAdminLogEntry(entry) {
       setState((prev) => ({ ...prev, adminLogs: [...prev.adminLogs.slice(-199), entry] }));
     }
-    function handleLlmState(payload = null) {
-      const state = payload && typeof payload === 'object' ? payload : null;
-      const nextStatus =
-        state?.debug?.status && typeof state.debug.status === 'object' ? state.debug.status : null;
-      setState((prev) => ({
-        ...prev,
-        llmCommentaryState: state,
-        llmCommentaryStatus: nextStatus,
-      }));
-    }
     function handleAlertNew(payload = {}) {
       setState((prev) => ({
         ...prev,
@@ -330,7 +318,6 @@ export function SessionProvider({ children }) {
     socket.on('log:entry', handleLogEntry);
     socket.on('adminlog:init', handleAdminLogInit);
     socket.on('adminlog:entry', handleAdminLogEntry);
-    socket.on('llm:state', handleLlmState);
     socket.on('overseer:state', handleOverseerState);
     socket.on('overseer:memory', handleOverseerMemory);
     socket.on('alert:new', handleAlertNew);
@@ -346,7 +333,6 @@ export function SessionProvider({ children }) {
       socket.off('log:entry', handleLogEntry);
       socket.off('adminlog:init', handleAdminLogInit);
       socket.off('adminlog:entry', handleAdminLogEntry);
-      socket.off('llm:state', handleLlmState);
       socket.off('overseer:state', handleOverseerState);
       socket.off('overseer:memory', handleOverseerMemory);
       socket.off('alert:new', handleAlertNew);
@@ -444,8 +430,6 @@ export function SessionProvider({ children }) {
       ptzGotoPreset: (payload = {}) => emitWithAck('ptzCamera:preset:goto', payload),
       ptzCreatePreset: (payload = {}) => emitWithAck('ptzCamera:preset:create', payload),
       ptzRemovePreset: (payload = {}) => emitWithAck('ptzCamera:preset:remove', payload),
-      llmControl: (action, controls = {}) =>
-        emitWithAck('llm:control', { controls: { action, ...controls } }),
       overseerControl: (action, controls = {}) =>
         emitWithAck('overseer:control', { controls: { action, ...controls } }),
       pushAlert: (alert) =>
