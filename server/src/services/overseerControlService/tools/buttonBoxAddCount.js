@@ -1,3 +1,5 @@
+const { siteModeBlock } = require('./siteModeBlock');
+
 module.exports = {
   id: 'button_box_add_count',
   signature: 'button_box_add_count(button_id, amount)',
@@ -12,10 +14,8 @@ module.exports = {
     additionalProperties: false,
   },
   availability(ctx = {}) {
-    const mode = String(ctx.mode || '');
-    if (mode === 'admin' || mode === 'lockdown') {
-      return { available: false, reason: `policy_lock:site_mode_${mode}` };
-    }
+    const modeBlock = siteModeBlock(ctx);
+    if (modeBlock) return modeBlock;
     return { available: true, reason: null };
   },
   async execute({ args = {}, buttonBoxService }) {

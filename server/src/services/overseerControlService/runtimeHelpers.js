@@ -1,7 +1,5 @@
-function isAdminRole(role) {
-  return role === 'admin' || role === 'lockdown';
-}
-
+// Overseer Admin View
+// Purpose: Shapes the overseer's status and failures for the admin page.
 function buildAdminState(status, runHistory) {
   return {
     runtime: {
@@ -78,7 +76,6 @@ function buildFailureInfo(err) {
 }
 
 module.exports = {
-  isAdminRole,
   buildAdminState,
   buildFailureInfo,
 };

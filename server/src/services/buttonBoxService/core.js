@@ -2,33 +2,17 @@
 // Purpose: Handles reward execution, effect persistence/recovery, and press application workflows.
 // Scope: Keeps runtime behavior unchanged while isolating domain logic from HTTP transport wiring.
 const { getDailyLimit } = require('./dailyLimit');
+const { createRewardContext } = require('./rewardContext');
 
 function createButtonBoxCore(deps) {
   const {
     io,
     logger,
     getRewardById,
-    roverManager,
-    issueCommand,
-    sendAlert,
     publishEvent,
-    sendExternalTyping,
-    sendExternalMessage,
-    sendSystemMessage,
-    getMode,
-    setMode,
-    getAdminReason,
-    setAdminReason,
-    clearAdminReason,
-    assignmentService,
-    getHomeAssistantState,
-    setHomeAssistantEntityState,
-    setHomeAssistantLightsLockedOn,
-    setGreenMode,
-    isGreenModeEnabled,
-    onGreenModeChange,
     store,
   } = deps;
+  const { buildRewardContext, clearEffect } = createRewardContext(deps);
 
   function getTodayKey(now = Date.now()) {
     /*
@@ -157,67 +141,6 @@ function createButtonBoxCore(deps) {
     });
   }
 
-  function saveEffect(effectId, payload = {}, options = {}) {
-    const state = store.getState();
-    state.effects = state.effects && typeof state.effects === 'object' ? state.effects : {};
-    state.effects[effectId] = payload;
-    store.writeState();
-    if (options.broadcast) {
-      publishUpdated();
-    }
-  }
-
-  function clearEffect(effectId, options = {}) {
-    const state = store.getState();
-    if (state.effects && typeof state.effects === 'object' && state.effects[effectId]) {
-      delete state.effects[effectId];
-      store.writeState();
-      if (options.broadcast) {
-        publishUpdated();
-      }
-    }
-  }
-
-  function buildRewardContext() {
-    return {
-      logger,
-      issueCommand,
-      listOnlineRovers: () => roverManager.getRoster(),
-      sendAlert,
-      publishEvent,
-      sendExternalTyping,
-      sendExternalMessage,
-      sendSystemMessage,
-      getMode,
-      setMode: (mode, source = 'buttonbox') =>
-        setMode(
-          mode,
-          { data: { role: 'admin', user: { username: source } } },
-          { force: true },
-        ),
-      getAdminReasonText: () => getAdminReason()?.text || null,
-      setAdminReason: (text, source = 'buttonbox') => setAdminReason(text, { by: source }),
-      clearAdminReason: (source = 'buttonbox') => clearAdminReason({ by: source }),
-      rerollAssignments: () => assignmentService.rerollAssignments(),
-      getHomeAssistantEntities: () => {
-        const entities = getHomeAssistantState()?.entities;
-        return Array.isArray(entities) ? entities : [];
-      },
-      getHomeAssistantLightPolicy: () => getHomeAssistantState()?.lightPolicy || null,
-      setHomeAssistantEntityState: (entityId, state) =>
-        setHomeAssistantEntityState(entityId, state, { source: 'buttonBoxReward' }),
-      setHomeAssistantLightsLockedOn: (next, options = {}) =>
-        setHomeAssistantLightsLockedOn(next, options),
-      // Rewards receive the standalone feature boundary rather than reaching
-      // into Home Assistant or duplicating green-mode state and alerts.
-      setGreenMode: (next, options = {}) => setGreenMode(next, options),
-      isGreenModeEnabled: () => isGreenModeEnabled(),
-      onGreenModeChange: (listener) => onGreenModeChange(listener),
-      saveEffect: (effectId, payload = {}) => saveEffect(effectId, payload, { broadcast: false }),
-      clearEffect: (effectId) => clearEffect(effectId, { broadcast: false }),
-    };
-  }
-
   async function runRewardForButton(button) {
     const reward = getRewardById(button.rewardId);
     if (!reward) {
@@ -262,14 +185,14 @@ function createButtonBoxCore(deps) {
     for (const [effectId, payload] of Object.entries(effects)) {
       const reward = getRewardById(effectId);
       if (!reward || typeof reward.recover !== 'function') {
-        clearEffect(effectId, { broadcast: false });
+        clearEffect(effectId);
         continue;
       }
       try {
         await reward.recover(ctx, payload);
       } catch (err) {
         logger.warn('Effect recovery failed', { effectId, error: err.message });
-        clearEffect(effectId, { broadcast: false });
+        clearEffect(effectId);
       }
     }
     publishUpdated();

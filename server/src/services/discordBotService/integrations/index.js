@@ -6,7 +6,7 @@ const { createChatBridgeHandlers } = require('./chatBridge');
 const { createBusEventHandler } = require('./busEvents');
 const { createUserAnnouncements } = require('../userAnnouncements');
 const { sanitizeMentions } = require('../../../helpers/text');
-const { formatDuration, formatWebhookUsername, getTypingId } = require('./helpers');
+const { formatWebhookUsername, getTypingId } = require('./helpers');
 
 function createIntegrations(deps) {
   const {
@@ -21,7 +21,7 @@ function createIntegrations(deps) {
 
   const dm = createDmModerationHandlers({ ...deps, sanitizeMentions });
   const chat = createChatBridgeHandlers({ ...deps, clearTypingMessage, sendTypingMessage, formatWebhookUsername, getTypingId });
-  const { handleBusEvent } = createBusEventHandler({ ...deps, sendToChannel, schedulePresenceRotation, formatDuration });
+  const { handleBusEvent } = createBusEventHandler({ ...deps, sendToChannel, schedulePresenceRotation });
   const userAnnouncements = createUserAnnouncements({ ...deps, sendToChannel, schedulePresenceRotation });
 
   function register() {

@@ -6,7 +6,7 @@ const path = require('path');
 const logger = require('../../globals/logger').child('replayMedia');
 const { app } = require('../../globals/http');
 const { resolveDataDir } = require('../../helpers/dataPaths');
-const { buildReplayFilename } = require('../replayDeliveryService/workflow');
+const { buildReplayFilename } = require('../replayDeliveryService/replayJob');
 
 const REPLAY_DIR = path.join(resolveDataDir(), 'replays');
 const MAX_AGE_MS = 6 * 60 * 60 * 1000;

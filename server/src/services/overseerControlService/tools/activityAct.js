@@ -1,5 +1,6 @@
 const activityControls = require('../../homeAssistantActivitiesService');
 const { getMode } = require('../../modeManager');
+const { siteModeBlock } = require('./siteModeBlock');
 
 module.exports = {
   id: 'activity_act',
@@ -15,9 +16,8 @@ module.exports = {
     additionalProperties: false,
   },
   availability(ctx = {}) {
-    if (ctx.mode === 'admin' || ctx.mode === 'lockdown') {
-      return { available: false, reason: `policy_lock:site_mode_${ctx.mode}` };
-    }
+    const modeBlock = siteModeBlock(ctx);
+    if (modeBlock) return modeBlock;
     if (!ctx.activityState?.enabled || !ctx.activityState?.connected) {
       return { available: false, reason: 'unavailable' };
     }

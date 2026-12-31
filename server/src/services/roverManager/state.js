@@ -21,6 +21,14 @@ const privateNoUsersSince = new Map();
 const privateSafetyTimers = new Map();
 const privateSafetyStates = new Map();
 
+// A closed or removed private rover must not keep idle or backoff state for its next opening.
+function clearPrivateState(roverId) {
+  privateNoUsersSince.delete(roverId);
+  privateSafetyStates.delete(roverId);
+  clearTimeout(privateSafetyTimers.get(roverId));
+  privateSafetyTimers.delete(roverId);
+}
+
 module.exports = {
   rovers,
   socketToRovers,
@@ -33,4 +41,5 @@ module.exports = {
   privateNoUsersSince,
   privateSafetyTimers,
   privateSafetyStates,
+  clearPrivateState,
 };

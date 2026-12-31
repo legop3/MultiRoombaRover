@@ -1,160 +1,20 @@
 // Spotlight and infrared controls, which this camera only exposes through Reolink's own HTTP API.
-const { getErrorMessage } = require('./errors');
+const { createReolinkClient } = require('./reolinkClient');
+const {
+  spotlightCameraStateForLogicalOn,
+  normalizeSpotlightState,
+  isSpotlightOn,
+  normalizeSpotlightPayloadState,
+  normalizeIrState,
+} = require('./emitterStates');
 
 const SPOTLIGHT_VERIFY_DELAY_MS = 1200;
 
-function spotlightCameraStateForLogicalOn(logicalOn) {
-  return Boolean(logicalOn) ? 1 : 0;
-}
-
-function normalizeSpotlightState(light) {
-  if (!light || typeof light !== 'object') return light || null;
-  return { ...light, on: isSpotlightOn(light) };
-}
-
-function isSpotlightOn(light = {}) {
-  const raw = light?.state;
-  let rawOn = false;
-  if (typeof raw === 'string') {
-    const normalized = raw.trim().toLowerCase();
-    rawOn = !['', '0', 'off', 'false'].includes(normalized);
-  } else {
-    rawOn = Boolean(Number(raw));
-  }
-  return rawOn;
-}
-
-function normalizeSpotlightPayloadState(rawState) {
-  /*
-    Socket payloads can arrive as booleans, numbers, or strings depending on
-    which control path produced them. Boolean("0") is true in JavaScript, so do
-    an explicit conversion here before building the Reolink payload.
-  */
-  if (typeof rawState === 'string') {
-    const normalized = rawState.trim().toLowerCase();
-    if (['1', 'on', 'true', 'yes'].includes(normalized)) return true;
-    if (['0', 'off', 'false', 'no'].includes(normalized)) return false;
-  }
-  return Boolean(Number(rawState));
-}
-
-function normalizeIrState(rawState) {
-  /*
-    Reolink accepts exactly Auto, On, and Off for this camera's IR LED control.
-    Normalize UI payloads at the server boundary so keyboard, mobile, and any
-    future direct socket callers all hit the same camera API contract.
-  */
-  const normalized = String(rawState || '').trim().toLowerCase();
-  if (normalized === 'on' || normalized === '1' || normalized === 'true') return 'On';
-  if (normalized === 'off' || normalized === '0' || normalized === 'false') return 'Off';
-  return 'Auto';
-}
-
 function createReolinkControls({ camera, cameraConfig, initialize }) {
   const { state, logger, emitChange } = camera;
-  let reolinkModulePromise = null;
+  const { callReolinkApi } = createReolinkClient({ camera, cameraConfig });
   let spotlightVerifyTimer = null;
   let vendorStatePromise = Promise.resolve();
-
-  function updateReolinkApiState(patch = {}, reason = 'reolink-api') {
-    state.reolinkApi = {
-      ...(state.reolinkApi || {}),
-      ...patch,
-    };
-    emitChange(reason);
-  }
-
-  async function closeReolinkClient(client, reason = 'reset') {
-    /*
-      Each Reolink operation owns a short-lived long-mode session. close() logs
-      out and frees any SDK resources; cleanup failures are logged at debug level
-      because the command result has already been determined by the time finally
-      cleanup runs.
-    */
-    if (!client || typeof client.close !== 'function') return;
-    try {
-      await client.close();
-    } catch (err) {
-      logger.debug?.('Reolink client close failed', { reason, error: getErrorMessage(err) });
-    }
-  }
-
-  async function createReolinkClientSession() {
-    /*
-      reolink-nvr-api is published as an ESM-only package. This server is still
-      CommonJS, so a top-level require() fails before the service can even start.
-      Dynamic import keeps the server bootable while still creating a fresh camera
-      API client for every command. Avoiding a cached long-lived client keeps one
-      wedged Reolink session from poisoning later light/IR commands.
-    */
-    if (!reolinkModulePromise) {
-      reolinkModulePromise = import('reolink-nvr-api');
-    }
-    const { ReolinkClient } = await reolinkModulePromise;
-    camera.assertActive();
-    const client = new ReolinkClient({
-      host: cameraConfig.host,
-      username: cameraConfig.username,
-      password: cameraConfig.password,
-      mode: 'long',
-      insecure: true,
-      timeout: 10000,
-    });
-    await client.login();
-    updateReolinkApiState({
-      connected: true,
-      connecting: false,
-      lastError: null,
-      lastConnectedAt: Date.now(),
-      lastEvent: 'connected',
-    }, 'reolink-api-connected');
-    return client;
-  }
-
-  async function callReolinkApi(command, payload = {}, authorize = () => {}) {
-    /*
-      Commands should not depend on the previous command's session or observed
-      state. Open a fresh Reolink session, send exactly the requested API command,
-      and close it. If the camera rejects or ignores the command, the failure is
-      allowed to surface to the caller instead of being hidden behind retries that
-      can make the UI look successful while the physical emitter never changed.
-    */
-    if (!camera.isEnabled()) throw new Error('PTZ camera disabled');
-    updateReolinkApiState({
-      connected: false,
-      connecting: true,
-      lastEvent: 'connecting',
-    }, 'reolink-api-connecting');
-    let client = null;
-    try {
-      authorize();
-      client = await createReolinkClientSession();
-      camera.assertActive();
-      authorize();
-      const result = await client.api(command, payload);
-      camera.assertActive();
-      updateReolinkApiState({
-        connected: false,
-        connecting: false,
-        lastError: null,
-        lastConnectedAt: Date.now(),
-        lastEvent: 'api-ok-closed',
-      }, 'reolink-api-ok');
-      return result;
-    } catch (err) {
-      const message = getErrorMessage(err);
-      updateReolinkApiState({
-        connected: false,
-        connecting: false,
-        lastError: message,
-        lastEvent: 'api-error',
-      }, 'reolink-api-error');
-      logger.warn('Reolink API command failed', { command, error: message });
-      throw err;
-    } finally {
-      await closeReolinkClient(client, `api:${command}`);
-    }
-  }
 
   async function refreshVendorState() {
     if (!camera.isEnabled()) return;

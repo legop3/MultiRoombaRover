@@ -12,6 +12,8 @@ const { isDeterred, verificationEvents } = require('../verificationService');
 const { subscribeCommandRecording, commandEvents } = require('../commandService');
 const { createRecording } = require('./recording');
 const { recoverRecordings, enforceRetention } = require('./storage');
+const { createPendingEvents } = require('./pendingEvents');
+
 function createRuntime({ config, logger }) {
   const root = resolveDataPath('rover-learning');
   const recordingsRoot = path.join(root, 'recordings');
@@ -25,9 +27,7 @@ function createRuntime({ config, logger }) {
   let diskPaused = false;
   let busy = false;
   let wakeRequested = false;
-  let pending = [];
-  let pendingBytes = 0;
-  let droppedPending = 0;
+  const pending = createPendingEvents();
   let eligibleRovers = new Set();
 
   function hasHumanController(roverId) {
@@ -69,18 +69,7 @@ function createRuntime({ config, logger }) {
     const timestamp = { ts: Date.now(), monotonicNs: process.hrtime.bigint().toString() };
     if (sessions.get(roverId)?.append(kind, event, timestamp)) return;
     if (diskPaused || !roverManager.rovers.has(roverId)) return;
-    // Session creation/rotation is asynchronous. Keep a bounded snapshot of
-    // events arriving during that gap, with their original observation times.
-    try {
-      const serialized = JSON.stringify(event);
-      const bytes = Buffer.byteLength(serialized);
-      if (pendingBytes + bytes > 4 * 1024 * 1024) {
-        droppedPending += 1;
-        return;
-      }
-      pending.push({ roverId, kind, serialized, timestamp, bytes });
-      pendingBytes += bytes;
-    } catch { droppedPending += 1; }
+    pending.add({ roverId, kind, event, timestamp });
   }
 
   function listen(emitter, name, handler) {
@@ -110,8 +99,7 @@ function createRuntime({ config, logger }) {
 
   async function maintain() {
     if (!running) return;
-    pending = pending.filter((event) => hasHumanController(event.roverId));
-    pendingBytes = pending.reduce((sum, event) => sum + event.bytes, 0);
+    pending.keepOnly(hasHumanController);
     for (const [roverId, session] of sessions) {
       const record = roverManager.rovers.get(roverId);
       if (!hasHumanController(roverId) || session.stopping || session.failed || session.dockTailComplete || (!session.buffered && Date.now() - session.trainingStartedAt >= config.recording.sessionSeconds * 1000)) {
@@ -126,8 +114,7 @@ function createRuntime({ config, logger }) {
     if (retention.paused) {
       if (!diskPaused) logger.warn('Recording paused for disk budget', retention);
       diskPaused = true;
-      pending = [];
-      pendingBytes = 0;
+      pending.clear();
       // Close active files to make them eligible for pruning on the next tick.
       await Promise.all([...sessions.keys()].map((id) => closeSession(id, 'disk-budget')));
       return;
@@ -145,18 +132,10 @@ function createRuntime({ config, logger }) {
         await closeSession(roverId, running ? 'no-human-controller' : 'disabled');
         continue;
       }
-      if (droppedPending) {
-        session.append('captureGap', { droppedEventsAcrossRovers: droppedPending });
-        droppedPending = 0;
-      }
-      pending = pending.filter((event) => {
-        if (event.roverId !== roverId) return true;
-        session.append(event.kind, JSON.parse(event.serialized), event.timestamp);
-        pendingBytes -= event.bytes;
-        return false;
-      });
+      const dropped = pending.takeDroppedCount();
+      if (dropped) session.append('captureGap', { droppedEventsAcrossRovers: dropped });
+      for (const { kind, event, timestamp } of pending.take(roverId)) session.append(kind, event, timestamp);
     }
-
   }
 
   function schedule() {
@@ -251,8 +230,7 @@ function createRuntime({ config, logger }) {
       process.off('SIGTERM', onSignal);
       process.off('SIGINT', onSignal);
       process.off('exit', killChildren);
-      pending = [];
-      pendingBytes = 0;
+      pending.clear();
       const failed = results.find((result) => result.status === 'rejected');
       if (failed) throw failed.reason;
     })();

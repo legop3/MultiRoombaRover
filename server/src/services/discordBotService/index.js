@@ -5,23 +5,19 @@ const {
   Client,
   GatewayIntentBits,
   Partials,
-  AttachmentBuilder,
 } = require('discord.js');
 const logger = require('../../globals/logger').child('discordBot');
 const io = require('../../globals/io');
 const { sanitizeMentions } = require('../../helpers/text');
 const {
   loadConfig,
-  getConfigurationDatabase,
   isFeatureEnabled,
   registerConfigurationHandler,
 } = require('../../configuration');
-const { parseCommandText } = require('../operatorCommandService/config');
 const roverManager = require('../roverManager');
 const { getRoster, lockRover, rovers } = roverManager;
 const { MODES, getMode, setMode } = require('../modeManager');
 const { sendExternalMessage, sendExternalTyping } = require('../chatService');
-const { commandReplyToText } = require('../chatService/commandResultFormatter');
 const { buildReplayVideo, getReplaySources, getDefaultDiscordSources, validateSources, tryTriggerReplay } = require('../replayEngineV2');
 const { getActiveDrivers, turnEvents } = require('../turnService');
 const { getNickname, nicknameEvents } = require('../nicknameService');
@@ -61,25 +57,16 @@ const greenModeService = require('../greenModeService');
 const { createDiscordTransportHandlers, createDiscordCommandRequest } = require('./commandAdapter');
 const { createIntegrations } = require('./integrations');
 const { createLiveStatus } = require('./liveStatus');
+const { isAdminUser, isLockdownAdminUser, getLockdownAdminIds } = require('./administrators');
+const { createReplayDeliveryProvider } = require('./replayDelivery');
+const { createBridgeMirror } = require('./bridgeMirror');
 const { registerPreferredDeliveryProvider } = require('../replayDeliveryService');
-const {
-  DEFAULT_ALLOWED_MENTIONS,
-  createReplayCaptionBuilder,
-  startDiscordTypingLoop,
-  buildReplayFilename,
-  firstAttachmentFromMessage,
-  buildDiscordReplayMediaPayload,
-  buildAcceptedMessage,
-  buildStatusMessage,
-} = require('../replayDeliveryService/workflow');
 
 // Keep configuration object identities stable for the active runtime's helpers.
 const config = structuredClone(loadConfig());
 const discordConfig = config.discord || {};
-let enabled = Boolean(discordConfig.enabled);
-const configurationDatabase = getConfigurationDatabase();
 
-if (!enabled) logger.info('Discord disabled by config');
+if (!discordConfig.enabled) logger.info('Discord disabled by config');
 
 const intents = [
   GatewayIntentBits.Guilds,
@@ -90,36 +77,6 @@ const intents = [
   GatewayIntentBits.DirectMessageReactions,
   GatewayIntentBits.MessageContent,
 ];
-
-function findDiscordAdministrator(discordId) {
-  const normalizedDiscordId = String(discordId || '').trim();
-  if (!normalizedDiscordId) return null;
-
-  // Read the administrator registry at the moment Discord checks permission.
-  // Setup imports and administrator edits happen after this module starts, so
-  // a startup-only Set would remain stale until the whole server restarted.
-  return configurationDatabase.listAdministrators().find(
-    (administrator) => String(administrator.discordId || '').trim() === normalizedDiscordId,
-  ) || null;
-}
-
-function isAdminUser(discordId) {
-  return Boolean(findDiscordAdministrator(discordId));
-}
-
-function isLockdownAdminUser(discordId) {
-  return findDiscordAdministrator(discordId)?.role === 'lockdown';
-}
-
-function getLockdownAdminIds() {
-  // Moderation requests use the same live registry as command authorization,
-  // ensuring newly imported or edited lockdown accounts receive DMs without a
-  // restart or a second cache-synchronization system.
-  return configurationDatabase.listAdministrators()
-    .filter((administrator) => administrator.role === 'lockdown')
-    .map((administrator) => String(administrator.discordId || '').trim())
-    .filter(Boolean);
-}
 
 function countReady() {
   const roster = getRoster().filter((entry) => roverManager.canReplayRoverId(entry.id));
@@ -149,71 +106,12 @@ function createDiscordRuntime() {
     countReady,
   });
 
-  const replayCaption = createReplayCaptionBuilder({
-    io,
-    rovers,
-    getActiveDrivers,
-    getNickname,
-    sanitizeMentions,
-  });
-
   // Discord is the preferred replay host only while this optional feature is
   // active. The core replay delivery service owns generation and automatically
   // falls back to its local media store when any operation below fails.
-  const unregisterReplayProvider = registerPreferredDeliveryProvider({
-      async begin(job) {
-        const channelId = discordConfig.channels?.replay;
-        if (!enabled || !channelId) throw new Error('Discord replay delivery is disabled');
-        const progressMessage = await channelIO.sendToChannel(channelId, buildAcceptedMessage(job), {}, DEFAULT_ALLOWED_MENTIONS);
-        if (!progressMessage) throw new Error('Discord replay progress message could not be sent');
-        const channel = await channelIO.fetchChannel(channelId);
-        return {
-          channelId,
-          progressMessage,
-          stopTyping: startDiscordTypingLoop(channel, logger, 'web replay delivery'),
-        };
-      },
-      async deliver({ job, context, buffer, usedSources = job.sources, missingSources = [] }) {
-        const progressMessage = context?.progressMessage;
-        try {
-          if (progressMessage?.edit) {
-            await progressMessage.edit({ content: buildStatusMessage(job, 'uploading'), allowedMentions: DEFAULT_ALLOWED_MENTIONS });
-          }
-          // Every delivery path uses the job creation time, so a Discord upload
-          // and a server-hosted fallback always expose the same replay filename.
-          const attachment = new AttachmentBuilder(buffer, { name: buildReplayFilename(job) });
-          const body = replayCaption.build({ job, usedSources, missingSources });
-          const uploadMessage = await channelIO.sendToChannel(context.channelId, body, { files: [attachment] }, DEFAULT_ALLOWED_MENTIONS);
-          if (!uploadMessage) throw new Error('Discord upload did not return a message');
-          const media = buildDiscordReplayMediaPayload({ message: uploadMessage, attachment: firstAttachmentFromMessage(uploadMessage), job });
-          if (!media) throw new Error('Discord upload did not include a replay attachment URL');
-          if (progressMessage?.edit) {
-            // The attachment URL is already durable once Discord returns it. A
-            // cosmetic progress-edit failure must not trigger a duplicate local
-            // replay or replace the successful media payload sent to clients.
-            await progressMessage.edit({ content: buildStatusMessage(job, 'ready'), allowedMentions: DEFAULT_ALLOWED_MENTIONS }).catch((err) => {
-              logger.warn('Discord replay uploaded but progress message update failed', { jobId: job.id, error: err.message });
-            });
-          }
-          return media;
-        } catch (err) {
-          err.progressMessage = progressMessage;
-          throw err;
-        } finally {
-          if (context?.stopTyping) context.stopTyping();
-        }
-      },
-      async completeFallback({ context, media }) {
-        const publicBaseUrl = String(config.publicUrl || '').replace(/\/$/, '');
-        const publicUrl = publicBaseUrl ? `${publicBaseUrl}${media.url}` : media.url;
-        if (context?.progressMessage?.reply) {
-          await context.progressMessage.reply({
-            content: `Replay hosted by the rover server: ${publicUrl}`,
-            allowedMentions: DEFAULT_ALLOWED_MENTIONS,
-          });
-        }
-      },
-  });
+  const unregisterReplayProvider = registerPreferredDeliveryProvider(
+    createReplayDeliveryProvider({ logger, channelIO, config, discordConfig }),
+  );
 
   const commandDependencies = {
     logger,
@@ -307,50 +205,7 @@ function createDiscordRuntime() {
     turnEvents, nicknameEvents,
   });
 
-  function isTextCommand(content) {
-    // Both transports share this parser so command detection cannot drift from
-    // the dispatcher when an installation changes its prefix.
-    return parseCommandText(content, config).matched;
-  }
-
-  function isBridgeChannelMessage(message) {
-    if (!message?.guild?.id || !message?.channelId) return false;
-    const guildConfig = getGuildConfig(message.guild.id);
-    return Boolean(guildConfig?.channelId && String(message.channelId) === String(guildConfig.channelId));
-  }
-
-  function createBridgeMirroredCommandMessage(message) {
-    if (!isBridgeChannelMessage(message) || !isTextCommand(message.content)) return message;
-    const originalReply = message.reply.bind(message);
-    return Object.assign(Object.create(message), {
-      reply: async (payload) => {
-        const sent = await originalReply(payload);
-        const text = sanitizeMentions(commandReplyToText(payload));
-        if (text) {
-          // Discord command replies are mirrored to web chat by the Discord
-          // command adapter, not by the chat bridge. The bridge continues to
-          // ignore bot-authored Discord messages, which prevents typing helper
-          // messages and bot replies from feeding back into chat.
-          sendExternalMessage({
-            text,
-            nickname: client.user?.username || 'Rover bot',
-            role: 'admin',
-            roverId: null,
-            discordGuildId: message.guild.id,
-            discordGuildName: message.guild.name,
-            discordGuildIconUrl: message.guild.iconURL?.({ extension: 'png', size: 64 }) || null,
-            discordChannelId: message.channelId,
-            discordUserId: client.user?.id || null,
-            discordUserName: client.user?.username || 'Rover bot',
-            discordUserAvatarUrl: client.user?.displayAvatarURL?.({ extension: 'png', size: 64 }) || null,
-            bot: true,
-            profileImage: client.user?.displayAvatarURL?.({ extension: 'png', size: 64 }) || null,
-          });
-        }
-        return sent;
-      },
-    });
-  }
+  const { createBridgeMirroredCommandMessage } = createBridgeMirror({ client, config });
 
   client.on('messageCreate', async (message) => {
     try {
@@ -403,7 +258,6 @@ function replaceObject(target, source = {}) {
 async function applyDiscordConfig(nextDiscordConfig = {}) {
   replaceObject(discordConfig, nextDiscordConfig);
   config.discord = discordConfig;
-  enabled = Boolean(discordConfig.enabled);
   await connection.configure(discordConfig);
   connection.refresh();
 }

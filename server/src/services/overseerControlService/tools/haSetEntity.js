@@ -1,3 +1,5 @@
+const { siteModeBlock } = require('./siteModeBlock');
+
 const { resolveConfiguredEntity } = require('./haEntityLookup');
 
 module.exports = {
@@ -14,10 +16,8 @@ module.exports = {
     additionalProperties: false,
   },
   availability(ctx = {}) {
-    const mode = String(ctx.mode || '');
-    if (mode === 'admin' || mode === 'lockdown') {
-      return { available: false, reason: `policy_lock:site_mode_${mode}` };
-    }
+    const modeBlock = siteModeBlock(ctx);
+    if (modeBlock) return modeBlock;
     if (ctx.homeAssistantState?.lightPolicy?.lockedOn) {
       return { available: false, reason: 'policy_lock:lights_locked_on' };
     }

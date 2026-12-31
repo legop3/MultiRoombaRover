@@ -4,12 +4,55 @@
 const { EmbedBuilder, AttachmentBuilder } = require('discord.js');
 const { buildUpdateEmbed } = require('../updateEmbed');
 const { buildBatteryStatusEmbed, buildBatteryCaption } = require('../batteryEmbeds');
+const { formatDuration } = require('./helpers');
+
+const COLORS = { good: 0x4caf50, warn: 0xf0b651, bad: 0xe53935, help: 0xef4444, info: 0x2196f3 };
+
+/*
+  Alerts for the admin channel. `ping` mentions the admin role, `presence`
+  refreshes the bot's status line, and `description` words the alert; battery
+  alerts have none because they show the battery table instead.
+*/
+const ADMIN_ALERTS = {
+  'rover.online': { color: COLORS.good, ping: true, presence: true, title: 'Rover Online', description: (p) => `${p?.roverId} is online.` },
+  'rover.offline': { color: COLORS.bad, ping: true, presence: true, title: 'Rover Offline', description: (p) => `${p?.roverId} went offline.` },
+  'rover.reboot.userRequested': {
+    color: COLORS.warn,
+    publicRoversOnly: true,
+    title: 'User Rover Reboot Requested',
+    description: (p) => `${p?.by || 'unknown user'} requested reboot for ${p?.roverName || p?.roverId || 'unknown rover'}.`,
+  },
+  'rover.dockGuard': {
+    color: COLORS.warn,
+    title: 'Dock Guard Triggered',
+    description: (p) => `${p?.roverId} (${p?.reasonText || 'undocked'}) for ${formatDuration(p?.idleMs)}.`,
+  },
+  'rover.helpNeeded': {
+    color: COLORS.help,
+    ping: true,
+    title: 'Rover Needs Help',
+    description: (p) => `${p?.roverName || p?.roverId || 'Unknown rover'}: ${p?.reason || 'a sustained rover fault was detected'}.`,
+  },
+  'rover.helpCleared': {
+    color: COLORS.good,
+    title: 'Rover Help Cleared',
+    description: (p) => `${p?.roverName || p?.roverId || 'Unknown rover'} no longer needs help.`,
+  },
+  'battery.warn': { color: COLORS.warn, ping: true },
+  'battery.urgent': { color: COLORS.bad, ping: true },
+  'battery.docked': { color: COLORS.info },
+  'battery.undocked': { color: COLORS.info },
+  'battery.charging.start': { color: COLORS.info },
+  'battery.charging.stop': { color: COLORS.warn, presence: true },
+  'battery.locked': { color: COLORS.warn, presence: true },
+  'battery.unlocked': { color: COLORS.good, presence: true },
+};
+
+// No message of their own, but the bot's status line shows what they change.
+const PRESENCE_ONLY = new Set(['mode.changed', 'globalObjective.updated', 'rover.locked', 'rover.unlocked', 'rovers.allUnlocked']);
 
 function createBusEventHandler(deps) {
-  const { logger, config, discordConfig, roverManager, rovers, schedulePresenceRotation, formatDuration, sendToChannel } = deps;
-  const ADMIN_ALERT_EVENT_TYPES = new Set(['rover.online', 'rover.offline', 'rover.dockGuard', 'rover.helpNeeded', 'rover.helpCleared', 'battery.warn', 'battery.urgent', 'battery.docked', 'battery.undocked', 'battery.charging.start', 'battery.charging.stop', 'battery.locked', 'battery.unlocked']);
-
-
+  const { logger, config, discordConfig, roverManager, rovers, schedulePresenceRotation, sendToChannel } = deps;
   async function announce({
     channelId,
     content,
@@ -30,77 +73,38 @@ function createBusEventHandler(deps) {
     await sendToChannel(channelId, `${prefix}${content || ''}`.trim(), { embeds: payloadEmbeds, files: Array.isArray(files) ? files : undefined }, { parse: [], roles: pingRoleId ? [pingRoleId] : [] }, !pingRoleId);
   }
 
+  function announceAdminAlert(type, payload, alert) {
+    const { adminAlerts } = discordConfig.channels || {};
+    const pingRoleId = alert.ping ? discordConfig.roles?.adminPing || null : null;
+    const message = alert.description
+      ? { title: alert.title, description: alert.description(payload) }
+      : {
+        content: buildBatteryCaption(type, rovers.get(payload?.roverId || 'unknown')),
+        embeds: [buildBatteryStatusEmbed({ color: alert.color, records: Array.from(rovers.values()) })],
+      };
+    announce({ channelId: adminAlerts, pingRoleId, color: alert.color, ...message });
+    if (alert.presence) schedulePresenceRotation();
+  }
+
   function handleBusEvent(event) {
     const { type, payload } = event || {};
     const channels = discordConfig.channels || {};
     const roles = discordConfig.roles || {};
     const roverId = payload?.roverId || null;
-    if (roverId && !roverManager.canReplayRoverId(roverId) && !ADMIN_ALERT_EVENT_TYPES.has(type)) return;
+    const alert = ADMIN_ALERTS[type];
+    // Closed private rovers stay out of public channels but still alert admins.
+    if (roverId && !roverManager.canReplayRoverId(roverId) && (!alert || alert.publicRoversOnly)) return;
+
+    if (alert) {
+      announceAdminAlert(type, payload, alert);
+      return;
+    }
+    if (PRESENCE_ONLY.has(type)) {
+      schedulePresenceRotation();
+      return;
+    }
 
     switch (type) {
-      case 'mode.changed':
-      case 'globalObjective.updated':
-      case 'rover.locked':
-      case 'rover.unlocked':
-      case 'rovers.allUnlocked':
-        schedulePresenceRotation();
-        break;
-      case 'rover.online':
-        announce({ channelId: channels.adminAlerts, pingRoleId: roles.adminPing || null, color: 0x4caf50, title: 'Rover Online', description: `${payload?.roverId} is online.` });
-        schedulePresenceRotation();
-        break;
-      case 'rover.offline':
-        announce({ channelId: channels.adminAlerts, pingRoleId: roles.adminPing || null, color: 0xe53935, title: 'Rover Offline', description: `${payload?.roverId} went offline.` });
-        schedulePresenceRotation();
-        break;
-      case 'rover.reboot.userRequested':
-        announce({
-          channelId: channels.adminAlerts,
-          color: 0xf0b651,
-          title: 'User Rover Reboot Requested',
-          description: `${payload?.by || 'unknown user'} requested reboot for ${payload?.roverName || payload?.roverId || 'unknown rover'}.`,
-        });
-        break;
-      case 'rover.dockGuard':
-        announce({ channelId: channels.adminAlerts, color: 0xf0b651, title: 'Dock Guard Triggered', description: `${payload?.roverId} (${payload?.reasonText || 'undocked'}) for ${formatDuration(payload?.idleMs)}.` });
-        break;
-      case 'rover.helpNeeded':
-        announce({
-          channelId: channels.adminAlerts,
-          pingRoleId: roles.adminPing || null,
-          color: 0xef4444,
-          title: 'Rover Needs Help',
-          description: `${payload?.roverName || payload?.roverId || 'Unknown rover'}: ${payload?.reason || 'a sustained rover fault was detected'}.`,
-        });
-        break;
-      case 'rover.helpCleared':
-        announce({
-          channelId: channels.adminAlerts,
-          color: 0x4caf50,
-          title: 'Rover Help Cleared',
-          description: `${payload?.roverName || payload?.roverId || 'Unknown rover'} no longer needs help.`,
-        });
-        break;
-      case 'battery.warn':
-        announce({ channelId: channels.adminAlerts, pingRoleId: roles.adminPing || null, color: 0xf0b651, content: buildBatteryCaption(type, rovers.get(payload?.roverId || 'unknown')), embeds: [buildBatteryStatusEmbed({ color: 0xf0b651, records: Array.from(rovers.values()) })] });
-        break;
-      case 'battery.urgent':
-        announce({ channelId: channels.adminAlerts, pingRoleId: roles.adminPing || null, color: 0xe53935, content: buildBatteryCaption(type, rovers.get(payload?.roverId || 'unknown')), embeds: [buildBatteryStatusEmbed({ color: 0xe53935, records: Array.from(rovers.values()) })] });
-        break;
-      case 'battery.docked':
-      case 'battery.undocked':
-      case 'battery.charging.start':
-        announce({ channelId: channels.adminAlerts, color: 0x2196f3, content: buildBatteryCaption(type, rovers.get(payload?.roverId || 'unknown')), embeds: [buildBatteryStatusEmbed({ color: 0x2196f3, records: Array.from(rovers.values()) })] });
-        break;
-      case 'battery.charging.stop':
-      case 'battery.locked':
-        announce({ channelId: channels.adminAlerts, color: 0xf0b651, content: buildBatteryCaption(type, rovers.get(payload?.roverId || 'unknown')), embeds: [buildBatteryStatusEmbed({ color: 0xf0b651, records: Array.from(rovers.values()) })] });
-        schedulePresenceRotation();
-        break;
-      case 'battery.unlocked':
-        announce({ channelId: channels.adminAlerts, color: 0x4caf50, content: buildBatteryCaption(type, rovers.get(payload?.roverId || 'unknown')), embeds: [buildBatteryStatusEmbed({ color: 0x4caf50, records: Array.from(rovers.values()) })] });
-        schedulePresenceRotation();
-        break;
       case 'humanAlert.buttonPressed': {
         const imageBase64 = payload?.imageBase64 ? String(payload.imageBase64) : '';
         let attachment = null;

@@ -1,22 +1,17 @@
 // Home Assistant Runtime Engine
-// Purpose: Implements entity/trigger processing, light automation policy, and exposed control operations.
-// Scope: Owns business logic while transport and event wiring are delegated to companion modules.
-const { getMode } = require('../modeManager');
-const { publishEvent } = require('../eventBus');
+// Purpose: Tracks the configured room lights and switches and carries out every change to them, including the room-light lock.
 const {
   events,
   entityConfig,
   entityState,
-  triggerConfig,
-  triggerRuntime,
-  HA_BUTTON_EVENT_TYPE,
   DEFAULT_WHITE_KELVIN,
   runtime,
 } = require('./state');
-const { normalizeConfigEntry, normalizeTriggerEntry, buildState } = require('./entityHelpers');
-
-const DISCO_INTERVAL_MS = 1000;
-const DISCO_DURATION_MS = 5 * 60 * 1000;
+const { normalizeConfigEntry, buildState } = require('./entityHelpers');
+const { loadTriggerConfig, evaluateTriggers } = require('./buttonTriggers');
+const { splitResults } = require('./bulkResults');
+const { createDisco } = require('./disco');
+const { normalizeRgbColor, createBrightRandomRgbColor } = require('./lightColors');
 
 function arrayValuesEqual(left, right) {
   if (left === right) return true;
@@ -46,55 +41,16 @@ function entityStateChanged(prev, next) {
   );
 }
 
-function hexToRgbColor(hex) {
-  const raw = String(hex || '').trim();
-  const normalized = raw.startsWith('#') ? raw.slice(1) : raw;
-  if (!/^[0-9a-fA-F]{3}$|^[0-9a-fA-F]{6}$/.test(normalized)) return null;
-  const expanded =
-    normalized.length === 3
-      ? normalized
-          .split('')
-          .map((char) => char + char)
-          .join('')
-      : normalized;
-  return [
-    Number.parseInt(expanded.slice(0, 2), 16),
-    Number.parseInt(expanded.slice(2, 4), 16),
-    Number.parseInt(expanded.slice(4, 6), 16),
-  ];
-}
-
-function normalizeRgbColor(color) {
-  const rawColor = typeof color === 'string' ? hexToRgbColor(color) : color;
-  if (!Array.isArray(rawColor) || rawColor.length !== 3) {
-    throw new Error('rgbColor hex string or [r,g,b] array required');
-  }
-
-  // The browser now sends hex because it is the simplest React/CSS format, but
-  // accepting arrays keeps older clients and internal callers working. Home
-  // Assistant still wants rgb_color, so the final conversion happens here.
-  return rawColor.map((value) => {
-    const next = Number(value);
-    if (Number.isNaN(next)) return 0;
-    return Math.max(0, Math.min(255, Math.round(next)));
-  });
-}
-
-function splitResults(results, entityIds) {
-  const succeeded = [];
-  const failures = [];
-  results.forEach((result, index) => {
-    const entityId = entityIds[index];
-    if (result.status === 'fulfilled') succeeded.push(entityId);
-    else failures.push({ entityId, error: result.reason?.message || 'unknown error' });
-  });
-  return { succeeded, failures };
-}
-
 function createRuntimeEngine(deps) {
   const { logger, enabled, haConfig, callHomeAssistantService } = deps;
-  // Active disco run, or null: { timer, endsAt, offAtEnd, pending }.
-  let disco = null;
+  const { startDisco, stopDisco, setDiscoEnding } = createDisco({
+    logger,
+    assertReady,
+    getColorLightIds,
+    getControllableEntityIds,
+    setEntityState,
+    turnOnLightAtFullBrightness,
+  });
 
   async function turnOnLightAtFullBrightness(entityId, serviceData = {}) {
     /*
@@ -156,25 +112,6 @@ function createRuntimeEngine(deps) {
     });
   }
 
-  function loadTriggerConfig() {
-    triggerConfig.length = 0;
-    const list = Array.isArray(haConfig?.buttons) ? haConfig.buttons : [];
-    list.forEach((entry, index) => {
-      const normalized = normalizeTriggerEntry(entry, index);
-      if (!normalized) return;
-      triggerConfig.push(normalized);
-      if (!triggerRuntime.has(normalized.runtimeKey)) {
-        triggerRuntime.set(normalized.runtimeKey, {
-          lastFiredAt: 0,
-          lastState: null,
-          lastChanged: null,
-          lastUpdated: null,
-        });
-      }
-    });
-    logger.info('Loaded Home Assistant buttons', { count: triggerConfig.length });
-  }
-
   function getControllableEntityIds() {
     return Array.from(entityConfig.values()).map((meta) => String(meta.id));
   }
@@ -199,68 +136,30 @@ function createRuntimeEngine(deps) {
     logger.info('Issued Home Assistant command', { entityId, domain, service, source });
   }
 
-  async function setAllControllableEntitiesState(desiredState, options = {}) {
-    const source = String(options?.source || 'unknown');
-    const nextState = desiredState === 'on' ? 'on' : 'off';
-    if (disco) disco.offAtEnd = nextState !== 'on';
+  // Each entity is settled independently because one flaky bulb should not
+  // prevent the rest of the room from changing.
+  async function updateAllEntities(label, desiredState, source, update) {
     const ids = getControllableEntityIds();
-    if (!ids.length) {
-      logger.warn('Home Assistant bulk state update skipped; no controllable entities configured', {
-        desiredState: nextState,
-        source,
-      });
-      return {
-        desiredState: nextState,
-        source,
-        total: 0,
-        succeeded: [],
-        failures: [],
-      };
-    }
-    logger.info('Issuing Home Assistant bulk state update', {
-      desiredState: nextState,
-      source,
-      total: ids.length,
-    });
-    const results = await Promise.allSettled(
-      ids.map((id) => setEntityState(id, nextState, { source: `${source}:bulk` })),
-    );
+    logger.info(`Issuing Home Assistant ${label}`, { desiredState, source, total: ids.length });
+    const results = await Promise.allSettled(ids.map(update));
     const { succeeded, failures } = splitResults(results, ids);
     if (failures.length) {
-      logger.warn('Some Home Assistant entity state updates failed', {
-        desiredState: nextState,
+      logger.warn(`Home Assistant ${label} failed for some entities`, {
+        desiredState,
         total: ids.length,
         failed: failures.length,
         failures,
       });
     }
-    return {
-      desiredState: nextState,
-      source,
-      total: ids.length,
-      succeeded,
-      failures,
-    };
+    return { desiredState, source, total: ids.length, succeeded, failures };
   }
 
-  function createBrightRandomRgbColor() {
-    // A completely random RGB triplet frequently produces colors that are very
-    // dark, gray, or visually indistinguishable from a bulb being off. Choosing
-    // a random hue at full saturation and brightness still gives every bulb a
-    // genuinely random color while keeping the requested room effect vivid.
-    const hueSegment = Math.random() * 6;
-    const segmentIndex = Math.floor(hueSegment);
-    const risingChannel = Math.round((hueSegment - segmentIndex) * 255);
-    const fallingChannel = 255 - risingChannel;
-
-    switch (segmentIndex) {
-      case 0: return [255, risingChannel, 0];
-      case 1: return [fallingChannel, 255, 0];
-      case 2: return [0, 255, risingChannel];
-      case 3: return [0, fallingChannel, 255];
-      case 4: return [risingChannel, 0, 255];
-      default: return [255, 0, fallingChannel];
-    }
+  async function setAllControllableEntitiesState(desiredState, options = {}) {
+    const source = String(options?.source || 'unknown');
+    const nextState = desiredState === 'on' ? 'on' : 'off';
+    setDiscoEnding(nextState);
+    return updateAllEntities('bulk state update', nextState, source,
+      (id) => setEntityState(id, nextState, { source: `${source}:bulk` }));
   }
 
   async function setRandomColorScene(options = {}) {
@@ -306,60 +205,6 @@ function createRuntimeEngine(deps) {
     return getControllableEntityIds().filter((id) => entityState.get(id)?.supportsColor);
   }
 
-  function stopDisco() {
-    if (!disco) return;
-    clearInterval(disco.timer);
-    disco = null;
-    logger.info('Disco stopped');
-  }
-
-  function runDiscoStep(run) {
-    if (Date.now() >= run.endsAt) {
-      stopDisco();
-      if (run.offAtEnd) {
-        getColorLightIds().forEach((id) => {
-          setEntityState(id, 'off', { source: 'disco:end' }).catch((err) => {
-            logger.warn('Failed to turn off light after disco', { entityId: id, error: err.message });
-          });
-        });
-      }
-      return;
-    }
-    if (!runtime.connection) return;
-
-    getColorLightIds().forEach((id) => {
-      if (run.pending.has(id)) return;
-      run.pending.add(id);
-      turnOnLightAtFullBrightness(id, { rgb_color: createBrightRandomRgbColor() })
-        .catch((err) => {
-          logger.warn('Disco color change failed', { entityId: id, error: err.message });
-        })
-        .finally(() => run.pending.delete(id));
-    });
-  }
-
-  async function startDisco(options = {}) {
-    assertReady();
-    const colorIds = getColorLightIds();
-    if (!colorIds.length) throw new Error('No RGB lights available');
-
-    stopDisco();
-    const run = { timer: null, endsAt: Date.now() + DISCO_DURATION_MS, offAtEnd: false, pending: new Set() };
-    disco = run;
-    run.timer = setInterval(() => runDiscoStep(run), DISCO_INTERVAL_MS);
-    runDiscoStep(run);
-
-    const source = String(options?.source || 'homeAssistant:startDisco');
-    logger.info('Disco started', { source, colorLights: colorIds.length });
-    const otherIds = getControllableEntityIds().filter((id) => !colorIds.includes(id));
-    const results = await Promise.allSettled(
-      otherIds.map((id) => setEntityState(id, 'off', { source: `${source}:non-rgb-off` })),
-    );
-    const { failures } = splitResults(results, otherIds);
-    if (failures.length) logger.warn('Some non-RGB lights failed to turn off for disco', { failures });
-    return { colorLights: colorIds.length, durationMs: DISCO_DURATION_MS, failures };
-  }
-
   async function setEntityLockedOnWhite(entityId, options = {}) {
     const meta = entityConfig.get(entityId);
     const source = String(options?.source || 'homeAssistant:setEntityLockedOnWhite');
@@ -393,112 +238,8 @@ function createRuntimeEngine(deps) {
 
   async function setAllControllableEntitiesLockedOnWhite(options = {}) {
     const source = String(options?.source || 'homeAssistant:setAllControllableEntitiesLockedOnWhite');
-    const ids = getControllableEntityIds();
-    if (!ids.length) {
-      logger.warn('Home Assistant lock-on-white skipped; no controllable entities configured', {
-        source,
-      });
-      return {
-        desiredState: 'on',
-        source,
-        total: 0,
-        succeeded: [],
-        failures: [],
-      };
-    }
-
-    logger.info('Issuing Home Assistant lock-on-white update', {
-      source,
-      total: ids.length,
-    });
-
-    // Each entity is settled independently because one flaky bulb should not
-    // prevent the rest of the room from entering the locked-on state.
-    const results = await Promise.allSettled(
-      ids.map((id) => setEntityLockedOnWhite(id, { source: `${source}:bulk` })),
-    );
-    const { succeeded, failures } = splitResults(results, ids);
-
-    if (failures.length) {
-      logger.warn('Some Home Assistant lock-on-white updates failed', {
-        total: ids.length,
-        failed: failures.length,
-        failures,
-      });
-    }
-
-    return {
-      desiredState: 'on',
-      source,
-      total: ids.length,
-      succeeded,
-      failures,
-    };
-  }
-
-  function triggerMatches(trigger, raw, runtimeState) {
-    if (!raw) return false;
-    const nextState = raw?.state ?? null;
-    const nextChanged = raw?.last_changed ?? null;
-    const nextUpdated = raw?.last_updated ?? null;
-    const changed =
-      runtimeState.lastState !== nextState ||
-      runtimeState.lastChanged !== nextChanged;
-    if (!changed) {
-      return { matched: false, nextState, nextChanged, nextUpdated };
-    }
-    if (trigger.stateEquals != null && String(trigger.stateEquals) !== String(nextState)) {
-      return { matched: false, nextState, nextChanged, nextUpdated };
-    }
-    return { matched: true, nextState, nextChanged, nextUpdated };
-  }
-
-  function dispatchButtonAction(trigger, runtimeState, payload = {}) {
-    const now = Date.now();
-    const mode = String(getMode() || '').toLowerCase();
-    if (trigger.allowedModes?.length && !trigger.allowedModes.includes(mode)) return;
-    if (trigger.cooldownMs > 0 && now - runtimeState.lastFiredAt < trigger.cooldownMs) return;
-    runtimeState.lastFiredAt = now;
-    triggerRuntime.set(trigger.runtimeKey, runtimeState);
-    const basePayload = {
-      buttonId: trigger.action,
-      action: trigger.action,
-      firedAt: now,
-      ...(payload || {}),
-      ...(trigger.payload || {}),
-    };
-    logger.info('Home Assistant button action fired', {
-      action: trigger.action,
-      source: 'entity',
-      entityId: payload?.entityId || null,
-    });
-    publishEvent({ source: 'homeAssistant', type: HA_BUTTON_EVENT_TYPE, payload: basePayload });
-  }
-
-  function evaluateTriggers(snapshot = {}) {
-    if (!triggerConfig.length) return;
-    triggerConfig.forEach((trigger) => {
-      const runtimeState = triggerRuntime.get(trigger.runtimeKey) || {
-        lastFiredAt: 0,
-        lastState: null,
-        lastChanged: null,
-        lastUpdated: null,
-      };
-      const raw = snapshot?.[trigger.entityId] || null;
-      const evalResult = triggerMatches(trigger, raw, runtimeState);
-      runtimeState.lastState = evalResult.nextState;
-      runtimeState.lastChanged = evalResult.nextChanged;
-      runtimeState.lastUpdated = evalResult.nextUpdated;
-      triggerRuntime.set(trigger.runtimeKey, runtimeState);
-      if (!evalResult.matched) return;
-      dispatchButtonAction(trigger, runtimeState, {
-        entityId: trigger.entityId,
-        state: raw?.state ?? null,
-        attributes: raw?.attributes || {},
-        lastChanged: raw?.last_changed || null,
-        lastUpdated: raw?.last_updated || null,
-      });
-    });
+    return updateAllEntities('lock-on-white update', 'on', source,
+      (id) => setEntityLockedOnWhite(id, { source: `${source}:bulk` }));
   }
 
   function getLightPolicyState() {
@@ -533,7 +274,7 @@ function createRuntimeEngine(deps) {
       }
     });
     if (changed) emitUpdate(getState);
-    evaluateTriggers(snapshot);
+    evaluateTriggers(snapshot, logger);
   }
 
   async function toggleEntity(entityId, options = {}) {
@@ -624,7 +365,7 @@ function createRuntimeEngine(deps) {
 
   return {
     loadEntityConfig,
-    loadTriggerConfig,
+    loadTriggerConfig: () => loadTriggerConfig(haConfig, logger),
     handleEntitySnapshot,
     emitStatus,
     getState,

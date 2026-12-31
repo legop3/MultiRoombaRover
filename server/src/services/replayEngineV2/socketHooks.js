@@ -7,7 +7,7 @@ const { getMode, MODES } = require('../modeManager');
 const { publishEvent } = require('../eventBus');
 const assignmentService = require('../assignmentService');
 const { getNickname } = require('../nicknameService');
-const { buildReplayJobId, buildReplayTitle } = require('../replayDeliveryService/workflow');
+const { buildReplayJobId, buildReplayTitle } = require('../replayDeliveryService/replayJob');
 
 function buildRequesterLabel(socket) {
   return getNickname(socket) || socket?.data?.user?.username || socket?.id || 'unknown';

@@ -6,13 +6,8 @@ const logger = require('../../globals/logger').child('replayDelivery');
 const { subscribe } = require('../eventBus');
 const { buildReplayVideo } = require('../replayEngineV2');
 const { hostReplay } = require('../replayMediaService');
-const {
-  createReplayJob,
-  createJobStatusEmitter,
-  buildAcceptedMessage,
-  buildStatusMessage,
-  normalizeUserError,
-} = require('./workflow');
+const { createReplayJob, buildAcceptedMessage, buildStatusMessage, normalizeUserError } = require('./replayJob');
+const { createJobStatusEmitter } = require('./jobStatus');
 
 const jobStatus = createJobStatusEmitter({ io, logger, sanitizeMentions: (value) => String(value || '') });
 let preferredDeliveryProvider = null;
@@ -54,7 +49,6 @@ async function deliverReplay(payload = {}) {
     const built = await buildReplayVideo({
       sources: job.sources,
       title: job.title,
-      requester: job.requester,
       includeSidebar: job.includeSidebar,
     });
 

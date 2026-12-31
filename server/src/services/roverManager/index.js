@@ -39,12 +39,14 @@ const {
   privateNoUsersSince,
   privateSafetyTimers,
   privateSafetyStates,
+  clearPrivateState,
 } = require('./state');
 const { normalizePrivateSafety, clampInt } = require('./mathUtils');
 const { createPrivateAccessPolicy } = require('./privateAccess');
 const { createSensorPipeline } = require('./sensorPipeline');
 const { createRoverLifecycle } = require('./roverLifecycle');
 const { createRosterLifecycle } = require('./rosterLifecycle');
+const { createRoverAccess } = require('./roverAccess');
 const { createSpectatorAccess } = require('./spectatorAccess');
 const { registerSocketHandlers } = require('./socketHandlers');
 
@@ -100,18 +102,14 @@ let stopDockGuard = () => {};
 const rosterLifecycle = createRosterLifecycle({
   io,
   logger,
-  sendAlert,
   publishEvent,
   turnService,
-  ALERT_COLOR,
   DEFAULT_PRIVATE_SAFETY,
   rovers,
   spectatorSockets,
   managerEvents,
   privateButtonStates,
-  privateNoUsersSince,
-  privateSafetyTimers,
-  privateSafetyStates,
+  clearPrivateState,
   parsePrivateMeta,
   isPrivateRecord,
   isPrivateOpen,
@@ -126,9 +124,6 @@ const rosterLifecycle = createRosterLifecycle({
 const {
   upsertRover,
   removeRover,
-  lockRover,
-  setPrivateOpen,
-  setPrivateSafety,
   getRoster,
   getRosterForSocket,
   broadcastRoster,
@@ -138,6 +133,20 @@ const {
   canSeeRover,
   canRequestControl,
 } = rosterLifecycle;
+
+const { lockRover, setPrivateOpen, setPrivateSafety } = createRoverAccess({
+  logger,
+  sendAlert,
+  publishEvent,
+  ALERT_COLOR,
+  rovers,
+  managerEvents,
+  clearPrivateState,
+  isPrivateRecord,
+  getPrivateSafety,
+  normalizePrivateSafety,
+  broadcastRoster,
+});
 
 const spectatorAccess = createSpectatorAccess({
   io,

@@ -30,11 +30,8 @@ const { createCommandHandlers } = require('../operatorCommandService');
 const { parseCommandText } = require('../operatorCommandService/config');
 const { createWebTransportHandlers } = require('../operatorCommandService/webTransport');
 const { commandReplyToText } = require('./commandResultFormatter');
-const {
-  buildReplayJobId,
-  buildReplayTitle,
-  createReplaySourceResolver,
-} = require('../replayDeliveryService/workflow');
+const { buildReplayJobId, buildReplayTitle } = require('../replayDeliveryService/replayJob');
+const { createReplaySourceResolver } = require('../replayDeliveryService/sourceResolver');
 
 function isTextCommand(text) {
   return parseCommandText(text).matched;

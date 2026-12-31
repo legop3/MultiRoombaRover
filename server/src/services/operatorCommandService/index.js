@@ -23,6 +23,24 @@ const { buildCommandRegistry } = require('./registry');
 */
 const SELF_GATED_ACTIONS = new Set(['', 'status', 'help', 'replay', 'bridge', 'goal', 'reason']);
 
+/*
+  Actions in this set can change operational safety or access policy, so
+  lockdown mode narrows them from normal admins to lockdown admins. Lights
+  is included because its lock/unlock subcommands change room policy. Its
+  ordinary on/off/color actions are also intentionally restricted to a
+  lockdown admin while the entire server is in lockdown.
+*/
+const MODERATION_ACTIONS = new Set(['lock', 'unlock', 'mode', 'goal', 'reason', 'permissions', 'lights', 'ha', 'green', 'kick', 'lift', 'neato']);
+
+// The grantable permission a non-admin needs for each feature command.
+const FEATURE_PERMISSIONS = new Map([
+  ['lights', 'activities.control'],
+  ['neato', 'neato.operate'],
+  ['lift', 'lift.operate'],
+]);
+
+const NO_MENTIONS = { parse: [], repliedUser: false };
+
 function createCommandHandlers(deps) {
   const {
     getMode,
@@ -45,38 +63,62 @@ function createCommandHandlers(deps) {
   // different presentation needs. Adapters inject those focused handlers while
   // the core retains parsing, policy, and command discovery ownership.
   const transportHandlers = deps.transportHandlers || {};
-  const handleStatusCommand = transportHandlers.status;
-  const handleReplayCommand = deps.createReplayTextCommand
+  const replayCommand = deps.createReplayTextCommand
     ? deps.createReplayTextCommand(deps)
     : transportHandlers.replay;
-  const handleLockCommand = createLockCommand(deps);
-  const handleModeCommand = createModeCommand(deps);
-  const handleReasonCommand = createSavedNoticeCommand({
-    label: 'Admin mode reason',
-    noun: 'reason',
-    get: deps.getAdminReason,
-    set: deps.setAdminReason,
-    clear: deps.clearAdminReason,
-    sanitizeMentions: deps.sanitizeMentions,
-  });
-  const handleGoalCommand = createSavedNoticeCommand({
-    label: 'Global objective',
-    noun: 'goal',
-    get: deps.getGlobalObjective,
-    set: deps.setGlobalObjective,
-    clear: deps.clearGlobalObjective,
-    sanitizeMentions: deps.sanitizeMentions,
-  });
-  const handlePermissionsCommand = createPermissionsCommand(deps);
-  const handleBridgeCommand = transportHandlers.bridge;
-  const handleTimeStatusCommand = transportHandlers.timeStatus;
-  // HA activities have their own namespace; lights remains room-only.
-  const handleHaCommand = createHaCommand(deps);
-  const handleLightsCommand = createLightsCommand(deps);
-  const handleGreenCommand = createGreenCommand(deps);
-  const handleKickCommand = createKickCommand(deps);
-  const handleLiftCommand = createLiftCommand(deps);
-  const handleNeatoCommand = createNeatoCommand(deps);
+  const lockCommand = createLockCommand(deps);
+
+  function replyWithHelp(request, options = {}) {
+    return request.reply(formatHelp({
+      commandPrefix,
+      timeStatusCommand,
+      includeDiscord: request.transport === 'discord',
+      isFeatureEnabled: deps.isFeatureEnabled,
+      ...options,
+    }));
+  }
+  const handleUnknownCommand = (request) => replyWithHelp(request);
+
+  // Most commands take the split words; a few take the rest of the line as typed.
+  const withTokens = (command) => (request, { tokens }) => command?.(request, tokens);
+  const withText = (command) => (request, { rest }) => command?.(request, rest);
+
+  const handlers = new Map([
+    ['', withText(transportHandlers.status)],
+    ['status', withText(transportHandlers.status)],
+    ['help', (request, { rest }) => replyWithHelp(request, { topic: rest })],
+    ['replay', withText(replayCommand)],
+    ['bridge', transportHandlers.bridge
+      ? withTokens(transportHandlers.bridge)
+      : (request) => replyWithHelp(request, { includeDiscord: false })],
+    // HA activities have their own namespace; lights remains room-only.
+    ['ha', withTokens(createHaCommand(deps))],
+    ['lights', withTokens(createLightsCommand(deps))],
+    ['green', withTokens(createGreenCommand(deps))],
+    ['kick', withText(createKickCommand(deps))],
+    ['lift', withTokens(createLiftCommand(deps))],
+    ['neato', withTokens(createNeatoCommand(deps))],
+    ['lock', (request, { rest }) => lockCommand(request, rest, true)],
+    ['unlock', (request, { rest }) => lockCommand(request, rest, false)],
+    ['mode', withTokens(createModeCommand(deps))],
+    ['goal', withTokens(createSavedNoticeCommand({
+      label: 'Global objective',
+      noun: 'goal',
+      get: deps.getGlobalObjective,
+      set: deps.setGlobalObjective,
+      clear: deps.clearGlobalObjective,
+      sanitizeMentions: deps.sanitizeMentions,
+    }))],
+    ['reason', withTokens(createSavedNoticeCommand({
+      label: 'Admin mode reason',
+      noun: 'reason',
+      get: deps.getAdminReason,
+      set: deps.setAdminReason,
+      clear: deps.clearAdminReason,
+      sanitizeMentions: deps.sanitizeMentions,
+    }))],
+    ['permissions', withTokens(createPermissionsCommand(deps))],
+  ]);
 
   function stripCommandPrefix(content) {
     const trimmed = String(content || '').trim();
@@ -100,7 +142,7 @@ function createCommandHandlers(deps) {
     // startsWith checks made ordinary messages such as "rsvp" or "tshirt" look
     // like commands, which is especially bad now that web chat will run the
     // same server-side dispatcher before broadcasting user text.
-    if (normalizedTimeStatusCommand && lower === normalizedTimeStatusCommand) return handleTimeStatusCommand?.(request);
+    if (normalizedTimeStatusCommand && lower === normalizedTimeStatusCommand) return transportHandlers.timeStatus?.(request);
 
     const commandBody = stripCommandPrefix(content);
     if (commandBody === null) return;
@@ -116,12 +158,6 @@ function createCommandHandlers(deps) {
       await request.reply({ content: `${commandDefinition.unavailableLabel || commandDefinition.requiredFeature} feature is disabled.` });
       return;
     }
-    // Actions in this set can change operational safety or access policy, so
-    // lockdown mode narrows them from normal admins to lockdown admins. Lights
-    // is included because its lock/unlock subcommands change room policy. Its
-    // ordinary on/off/color actions are also intentionally restricted to a
-    // lockdown admin while the entire server is in lockdown.
-    const moderationActions = new Set(['lock', 'unlock', 'mode', 'goal', 'reason', 'permissions', 'lights', 'ha', 'green', 'kick', 'lift', 'neato']);
     const isAccessModeCommand = commandDefinition?.permission === 'access-mode';
 
     // Feature commands are public activities while access is open or managed
@@ -129,63 +165,26 @@ function createCommandHandlers(deps) {
     // access, and lockdown continues to require the stricter lockdown role.
     // Keeping this policy in the shared dispatcher makes web chat and Discord
     // behave identically instead of each transport interpreting modes itself.
-    const featureKey = new Map([['lights', 'activities.control'], ['neato', 'neato.operate'], ['lift', 'lift.operate']]).get(action);
+    const featureKey = FEATURE_PERMISSIONS.get(action);
     if (featureKey && !isAdmin && !require('../identityService').hasUserPermission(request.actor?.userId, featureKey)) {
-      return request.reply({ content: 'Permission required.', allowedMentions: { parse: [], repliedUser: false } });
+      return request.reply({ content: 'Permission required.', allowedMentions: NO_MENTIONS });
     }
     if (isAccessModeCommand && mode === MODES.ADMIN && !isAdmin) {
-      await request.reply({ content: 'Admin mode: only admins can run feature commands.', allowedMentions: { parse: [], repliedUser: false } });
+      await request.reply({ content: 'Admin mode: only admins can run feature commands.', allowedMentions: NO_MENTIONS });
       return;
     }
 
     if (!isAccessModeCommand && !isAdmin && !SELF_GATED_ACTIONS.has(action)) {
-      await request.reply({ content: 'Only admins can run that command.', allowedMentions: { parse: [], repliedUser: false } });
+      await request.reply({ content: 'Only admins can run that command.', allowedMentions: NO_MENTIONS });
       return;
     }
 
-    if (mode === MODES.LOCKDOWN && moderationActions.has(action) && !isLockdownAdmin) {
-      await request.reply({ content: 'Lockdown mode: only lockdown admins can run that command.', allowedMentions: { parse: [], repliedUser: false } });
+    if (mode === MODES.LOCKDOWN && MODERATION_ACTIONS.has(action) && !isLockdownAdmin) {
+      await request.reply({ content: 'Lockdown mode: only lockdown admins can run that command.', allowedMentions: NO_MENTIONS });
       return;
     }
 
-    switch (action) {
-      case '':
-      case 'status':
-        return handleStatusCommand?.(request, rest);
-      case 'help':
-        return request.reply(formatHelp({ commandPrefix, timeStatusCommand, topic: rest, includeDiscord: request.transport === 'discord', isFeatureEnabled: deps.isFeatureEnabled }));
-      case 'replay':
-        return handleReplayCommand?.(request, tokens.join(' '));
-      case 'bridge':
-        if (!handleBridgeCommand) return request.reply(formatHelp({ commandPrefix, timeStatusCommand, includeDiscord: false, isFeatureEnabled: deps.isFeatureEnabled }));
-        return handleBridgeCommand(request, tokens);
-      case 'ha':
-        return handleHaCommand(request, tokens);
-      case 'lights':
-        return handleLightsCommand(request, tokens);
-      case 'green':
-        return handleGreenCommand(request, tokens);
-      case 'kick':
-        return handleKickCommand(request, rest);
-      case 'lift':
-        return handleLiftCommand(request, tokens);
-      case 'neato':
-        return handleNeatoCommand(request, tokens);
-      case 'lock':
-        return handleLockCommand(request, rest, true);
-      case 'unlock':
-        return handleLockCommand(request, rest, false);
-      case 'mode':
-        return handleModeCommand(request, tokens);
-      case 'goal':
-        return handleGoalCommand(request, tokens);
-      case 'reason':
-        return handleReasonCommand(request, tokens);
-      case 'permissions':
-        return handlePermissionsCommand(request, tokens);
-      default:
-        return request.reply(formatHelp({ commandPrefix, timeStatusCommand, includeDiscord: request.transport === 'discord', isFeatureEnabled: deps.isFeatureEnabled }));
-    }
+    return (handlers.get(action) || handleUnknownCommand)(request, { tokens, rest });
   }
 
   return { handleCommand };

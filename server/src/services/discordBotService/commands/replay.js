@@ -6,19 +6,21 @@ const io = require('../../../globals/io');
 const { hostReplay } = require('../../replayMediaService');
 const {
   DEFAULT_ALLOWED_MENTIONS,
-  buildReplayJobId,
-  createReplayJob,
-  createJobStatusEmitter,
-  createReplaySourceResolver,
-  createReplayCaptionBuilder,
   startDiscordTypingLoop,
-  buildReplayFilename,
   firstAttachmentFromMessage,
   buildDiscordReplayMediaPayload,
+} = require('../../replayDeliveryService/discordUpload');
+const {
+  buildReplayJobId,
+  createReplayJob,
+  buildReplayFilename,
   buildAcceptedMessage,
   buildStatusMessage,
   normalizeUserError,
-} = require('../../replayDeliveryService/workflow');
+} = require('../../replayDeliveryService/replayJob');
+const { createJobStatusEmitter } = require('../../replayDeliveryService/jobStatus');
+const { createReplaySourceResolver } = require('../../replayDeliveryService/sourceResolver');
+const { createReplayCaptionBuilder } = require('../../replayDeliveryService/caption');
 
 function createReplayCommand({
   logger,
@@ -93,7 +95,6 @@ function createReplayCommand({
       builtReplay = await buildReplayVideo({
         sources: job.sources,
         title: job.title,
-        requester: job.requester,
         includeSidebar: job.includeSidebar,
       });
       const { buffer, usedSources = job.sources, missingSources = [] } = builtReplay;
