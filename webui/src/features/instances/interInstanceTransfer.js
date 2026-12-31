@@ -21,7 +21,7 @@ export function base64UrlDecodeJson(value) {
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 
-export function buildExternalRoverUrl(instance, roverId, { includeSettings = false } = {}) {
+function buildExternalRoverUrl(instance, roverId, { includeSettings = false } = {}) {
   const publicUrl = String(instance?.instance?.publicUrl || instance?.publicUrl || instance?.url || '').trim();
   if (!publicUrl) return '';
   const url = new URL(publicUrl);

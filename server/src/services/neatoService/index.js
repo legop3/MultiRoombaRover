@@ -228,7 +228,6 @@ function buildState() {
     configured,
     connected,
     device,
-    entityPrefix: device ? `${device}_` : '',
     controls,
     telemetry: {
       batteryPercent,
@@ -240,7 +239,6 @@ function buildState() {
       robotError,
       robotAlert,
     },
-    entities: ENTITY_IDS,
   };
 }
 
@@ -310,7 +308,7 @@ async function clearErrors() {
 }
 
 async function powerCycle() {
-  await pressButton(ENTITY_IDS.buttons.powerCycle, 'powercucle');
+  await pressButton(ENTITY_IDS.buttons.powerCycle, 'powerCycle');
 }
 
 async function setNavigationMode(mode) {
@@ -432,7 +430,6 @@ module.exports = {
   sendHome,
   locateRobot,
   clearErrors,
-  powerCycle,
   setNavigationMode,
   neatoEvents: events,
 };

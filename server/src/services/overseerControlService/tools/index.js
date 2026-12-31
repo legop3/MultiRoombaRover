@@ -76,7 +76,6 @@ async function executeToolAction(toolId, args = {}, context = {}) {
 }
 
 module.exports = {
-  TOOL_DEFINITIONS,
   evaluateTools,
   buildOllamaTools,
   executeToolAction,

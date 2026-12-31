@@ -64,10 +64,6 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-function escapeXml(value) {
-  return escapeHtml(value);
-}
-
 async function loadIndexHtml() {
   const stat = await fsp.stat(INDEX_HTML_PATH);
   if (!cachedIndexHtml || stat.mtimeMs !== cachedIndexMtimeMs) {
@@ -209,30 +205,13 @@ async function renderIndexHtml(req) {
 
   let html = await loadIndexHtml();
   /*
-    Prefer the explicit marker so the insertion point remains stable across
-    Vite output changes. The closing-head fallback also keeps deployed builds
-    made before the marker was introduced compatible with the runtime loader.
+    Function replacements keep `$` sequences in operator-supplied text literal.
+    Instance-specific head values sit behind markers in the built index, while
+    per-page embed tags are always appended to the head.
   */
-  if (html.includes(ANALYTICS_PLACEHOLDER)) {
-    html = html.replace(ANALYTICS_PLACEHOLDER, analyticsHeadHtml);
-  } else if (analyticsHeadHtml) {
-    html = html.replace('</head>', `    ${analyticsHeadHtml}\n  </head>`);
-  }
-  /*
-    Keeping all instance-specific head values behind one marker prevents the
-    built index from carrying a second set of hardcoded titles and colors.
-    The fallback supports an older built index during a rolling deployment.
-  */
-  if (html.includes(SITE_METADATA_PLACEHOLDER)) {
-    html = html.replace(SITE_METADATA_PLACEHOLDER, siteMetadataBlock);
-  } else {
-    html = html.replace('</head>', `    ${siteMetadataBlock}\n  </head>`);
-  }
-  if (html.includes('<!-- embed meta -->')) {
-    html = html.replace(/<!-- embed meta -->[\s\S]*?<!-- \/embed meta -->/i, metaBlock);
-  } else {
-    html = html.replace('</head>', `    ${metaBlock}\n  </head>`);
-  }
+  html = html.replace(ANALYTICS_PLACEHOLDER, () => analyticsHeadHtml);
+  html = html.replace(SITE_METADATA_PLACEHOLDER, () => siteMetadataBlock);
+  html = html.replace('</head>', () => `    ${metaBlock}\n  </head>`);
   return html;
 }
 
@@ -255,19 +234,19 @@ function buildOverlaySvg({ title, subtitle, stats, cameraLabel, hasFrame, accent
   <rect x="56" y="48" width="210" height="40" rx="20" fill="rgba(0,0,0,0.55)" />
   <rect x="58" y="50" width="206" height="36" rx="18" fill="${accentColor}" />
   <text x="160" y="75" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" font-weight="700" text-anchor="middle" fill="${accentTextColor}">
-    ${escapeXml(badgeText)}
+    ${escapeHtml(badgeText)}
   </text>
   <text x="64" y="410" font-family="DejaVu Sans, Arial, sans-serif" font-size="${titleSize}" font-weight="700" fill="#ffffff">
-    ${escapeXml(title)}
+    ${escapeHtml(title)}
   </text>
   <text x="64" y="455" font-family="DejaVu Sans, Arial, sans-serif" font-size="${subtitleSize}" font-weight="500" fill="#d6e4ff">
-    ${escapeXml(subtitle)}
+    ${escapeHtml(subtitle)}
   </text>
   <text x="64" y="505" font-family="DejaVu Sans, Arial, sans-serif" font-size="${statsSize}" font-weight="600" fill="#7ef9b2">
-    ${escapeXml(stats)}
+    ${escapeHtml(stats)}
   </text>
   <text x="64" y="552" font-family="DejaVu Sans, Arial, sans-serif" font-size="${labelSize}" font-weight="500" fill="#a7b6d8">
-    ${escapeXml(cameraLabel)}
+    ${escapeHtml(cameraLabel)}
   </text>
 </svg>`;
 }

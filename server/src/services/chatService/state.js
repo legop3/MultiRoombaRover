@@ -43,7 +43,6 @@ function setLastAccessNoticeAt(ts) {
 }
 
 module.exports = {
-  rateBuckets,
   history,
   typingBySocket,
   withinRateLimit,

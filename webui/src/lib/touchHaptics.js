@@ -9,7 +9,7 @@ import { WebHaptics } from 'web-haptics';
   Safari's switch-based fallback room to express a button as several ticks, a
   drive boundary as fewer ticks, and a camera step as one light tick.
 */
-export const TOUCH_HAPTIC_PATTERNS = Object.freeze({
+const TOUCH_HAPTIC_PATTERNS = Object.freeze({
   button: [{ duration: 50, intensity: 1 }],
   drive: [{ duration: 30, intensity: 1 }],
   camera: [{ duration: 15, intensity: 1 }],

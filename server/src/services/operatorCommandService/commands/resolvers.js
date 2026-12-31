@@ -186,7 +186,6 @@ function mask(v) {
 
 module.exports = {
   compactJoin,
-  mask,
   normalizeText,
   normalizeSearchText,
   resolvePermissionSelector,

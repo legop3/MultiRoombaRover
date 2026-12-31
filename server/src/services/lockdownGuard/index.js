@@ -26,8 +26,6 @@ function enforceLockdown() {
 }
 
 module.exports = {
-  enforceLockdown,
-  disconnectForLockdown,
   clearLockdownTimer,
 };
 

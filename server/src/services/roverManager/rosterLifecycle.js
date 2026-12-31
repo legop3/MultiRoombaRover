@@ -207,11 +207,6 @@ function createRosterLifecycle(deps) {
     const next = normalizePrivateSafety({ ...current, ...(patch || {}) });
     record.privateSafety = next;
     const reason = options.reason || 'manual';
-    publishEvent({
-      source: 'roverManager',
-      type: 'rover.privateSafetyUpdated',
-      payload: { roverId: id, reason, safety: next },
-    });
     managerEvents.emit('privateSafety', { roverId: id, reason, safety: next });
     broadcastRoster();
     return next;

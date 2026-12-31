@@ -33,19 +33,11 @@ function listUsersForAdmin() {
   });
 }
 
-function listUserSummariesForAdmin({ query = '', filter = 'all' } = {}) {
+function listUserSummariesForAdmin({ query = '' } = {}) {
   const conn = getDb();
   const normalizedQuery = String(query || '').trim().toLowerCase().slice(0, 200);
-  const normalizedFilter = ['all', 'verified', 'deterred', 'muted', 'unverified'].includes(filter)
-    ? filter
-    : 'all';
   const conditions = [];
   const parameters = [];
-
-  if (normalizedFilter === 'verified') conditions.push('coalesce(user_status.verified_enabled, 0) = 1');
-  if (normalizedFilter === 'deterred') conditions.push('coalesce(user_status.deterrence_enabled, 0) = 1');
-  if (normalizedFilter === 'muted') conditions.push('coalesce(user_status.muted_enabled, 0) = 1');
-  if (normalizedFilter === 'unverified') conditions.push('coalesce(user_status.verified_enabled, 0) = 0');
 
   if (normalizedQuery) {
     const pattern = `%${normalizedQuery}%`;
@@ -56,7 +48,7 @@ function listUserSummariesForAdmin({ query = '', filter = 'all' } = {}) {
     */
     const permissionKeys = listRegisteredPermissions().map(({ key }) => key);
     const permissionMatch = permissionKeys.length
-      ? 'or exists (select 1 from user_permissions where user_id = users.id and lower(permission_key) like ? and permission_key in (select value from json_each(?)))'
+      ? 'or exists (select 1 from access_users where user_id = users.id and enabled = 1 and lower(key) like ? and key in (select value from json_each(?)))'
       : '';
     conditions.push(`(
       lower(users.id) like ?
@@ -73,7 +65,7 @@ function listUserSummariesForAdmin({ query = '', filter = 'all' } = {}) {
 
   const where = conditions.length ? `where ${conditions.join(' and ')}` : '';
   /*
-    The list needs only the newest visible signal and moderation flags. Full
+    The list needs only the newest visible signal. Full
     signal histories, permissions, and feature JSON remain available through
     getUserForAdmin after an administrator selects one of these summaries.
     Reading one extra row tells the UI whether it should ask for a narrower
@@ -85,14 +77,10 @@ function listUserSummariesForAdmin({ query = '', filter = 'all' } = {}) {
       users.created_at,
       users.updated_at,
       users.last_seen_at,
-      coalesce(user_status.verified_enabled, 0) as verified_enabled,
-      coalesce(user_status.deterrence_enabled, 0) as deterrence_enabled,
-      coalesce(user_status.muted_enabled, 0) as muted_enabled,
       (select nickname from user_nicknames where user_id = users.id order by last_seen_at desc limit 1) as nickname,
       (select cookie_user_id from user_cookie_ids where user_id = users.id order by last_seen_at desc limit 1) as cookie_user_id,
       (select fingerprint_id from user_fingerprint_ids where user_id = users.id order by last_seen_at desc limit 1) as fingerprint_id
     from users
-    left join user_status on user_status.user_id = users.id
     ${where}
     order by coalesce(users.last_seen_at, users.updated_at, users.created_at) desc
     limit ?
@@ -108,11 +96,6 @@ function listUserSummariesForAdmin({ query = '', filter = 'all' } = {}) {
       nickname: row.nickname || null,
       cookieUserIds: row.cookie_user_id ? [row.cookie_user_id] : [],
       fingerprintIds: row.fingerprint_id ? [row.fingerprint_id] : [],
-      verified: { enabled: Boolean(row.verified_enabled) },
-      deterrence: {
-        enabled: Boolean(row.deterrence_enabled),
-        muted: Boolean(row.muted_enabled),
-      },
     })),
   };
 }
@@ -188,8 +171,8 @@ function removeUserSignal(userId, type, value) {
 
   /*
     Removing a signal only detaches that one identifier. The canonical user row
-    remains because verification, deterrence, feature state, and legacy imports
-    may still refer to it even if all strong signals are removed.
+    remains because permissions and feature state may still refer to it
+    even if all strong signals are removed.
   */
   if (signal.type === 'cookieUserId') {
     conn.prepare('delete from user_cookie_ids where user_id = ? and cookie_user_id = ?').run(id, signal.value);

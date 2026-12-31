@@ -4,18 +4,16 @@ set -euo pipefail
 # Configurable via environment
 export DEVICE="${DEVICE:-/dev/video0}"
 export RESOLUTION="${RESOLUTION:-640x480}"
-export QUALITY="${QUALITY:-10}" # ffmpeg MJPEG quality (lower is better)
 export PORT="${PORT:-8088}"
 export WORKDIR="${WORKDIR:-/run/roomcam}"
 # Optional: set INPUT_FORMAT=bayer_grbg8 to transcode raw Bayer cams (e.g., OV534) to JPEG.
 export INPUT_FORMAT="${INPUT_FORMAT:-mjpeg}"
 export MJPEG_FPS="${MJPEG_FPS:-15}"
-export MJPEG_QUALITY="${MJPEG_QUALITY:-8}"
+export MJPEG_QUALITY="${MJPEG_QUALITY:-8}" # ffmpeg MJPEG quality (lower is better)
 
 mkdir -p "${WORKDIR}"
 SNAPSHOT_PATH="${WORKDIR}/snapshot.jpg"
 rm -f "${SNAPSHOT_PATH}"
-# push
 cleanup() {
   [[ -n "${HTTP_PID:-}" ]] && kill "${HTTP_PID}" 2>/dev/null || true
 }

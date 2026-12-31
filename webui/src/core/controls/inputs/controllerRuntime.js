@@ -62,12 +62,12 @@ export function isControllerControlLocked() {
   return controlLocks.size > 0;
 }
 
-export function subscribeControllerRuntime(listener) {
+function subscribeControllerRuntime(listener) {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
 
-export function getControllerRuntimeSnapshot() {
+function getControllerRuntimeSnapshot() {
   return snapshot;
 }
 

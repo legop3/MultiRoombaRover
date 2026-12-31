@@ -38,7 +38,7 @@ const socketSnapshotSubscriptions = new Map();
 const snapshotLastSentBySocket = new Map();
 let runtime = createCameraRuntime({ cameraConfig, logger, events, onChange: emitChange, getSocketLabel });
 const participation = createParticipation({
-  io, events, emitChange, getTurnDurationMs,
+  io, emitChange, getTurnDurationMs,
   canParticipate: (socket) => getOperatingMode(socket) === 'ptz' && Boolean(socket.data?.ptzEntered) && canUsePtzFeature(socket),
   stopMotion: (reason) => runtime.forceMotionStop(reason),
   revokeVideo: (socketId) => videoSessions.revokeWhere((info) => info.socketId === socketId && info.sourceType === 'ptz'),
@@ -324,23 +324,6 @@ function sendSnapshotFrame(socket, buffer, ts) {
   socket.emit('ptzCamera:snapshotFrame', { id: PTZ_CAMERA_ID, ts }, buffer);
 }
 
-function normalizeSocketArgs(firstArg, secondArg) {
-  /*
-    Socket.IO does not reserve a payload slot. If the browser emits only an ack
-    callback, the callback arrives as the first argument; if it emits no ack,
-    there is no callback at all. PTZ movement is sometimes fire-and-forget from
-    the shared rover control pipeline, so every handler needs the same small
-    normalizer before it calls back.
-  */
-  if (typeof firstArg === 'function') {
-    return { payload: {}, cb: firstArg };
-  }
-  return {
-    payload: firstArg && typeof firstArg === 'object' ? firstArg : {},
-    cb: typeof secondArg === 'function' ? secondArg : () => {},
-  };
-}
-
 function claimTurn(socket) {
   checkParticipationAccess(socket);
   participation.claim(socket);
@@ -406,7 +389,7 @@ roleEvents.on('change', reconcileAccess);
 verificationEvents.on('change', reconcileAccess);
 
 registerSocketGateway({
-  io, isAdmin, participation, normalizeSocketArgs, runPtzTurnAction,
+  io, isAdmin, participation, runPtzTurnAction,
   acceptMotionIntent, passesMode, normalizeSnapshotIds, addSnapshotSubscription,
   sendSnapshotFrame, removeSnapshotSubscriptions, getSnapshot: () => runtime.getSnapshot(),
   listPresets: (socket) => { requirePtzUser(socket); return runtime.listPresets(); },
@@ -442,7 +425,6 @@ module.exports = {
   releaseTurn,
   getParticipantSocketIds,
   countControllableUsers,
-  canSpeakThroughPtz,
   speakText,
   canRequestLiveVideo,
   disableEmittersForIdle: () => runtime.disableEmittersForIdle(),
@@ -476,9 +458,5 @@ module.exports = {
         inputUrl,
       },
     ];
-  },
-  getReplayWorkerSource: () => {
-    const [videoSource] = module.exports.getReplayWorkerSources();
-    return videoSource || null;
   },
 };

@@ -6,11 +6,9 @@ import { useLayoutEffect, useRef, useState } from 'react';
 export default function AutoFitText({
   children,
   className = '',
-  containerClassName = '',
   maxSize = 1000,
   minSize = 14,
   fitHeight = false,
-  style = undefined,
 }) {
   const containerRef = useRef(null);
   const textRef = useRef(null);
@@ -68,12 +66,12 @@ export default function AutoFitText({
   return (
     <div
       ref={containerRef}
-      className={`${fitHeight ? 'flex h-full items-center justify-center' : ''} w-full min-w-0 ${containerClassName}`}
+      className={`${fitHeight ? 'flex h-full items-center justify-center' : ''} w-full min-w-0`}
     >
       <div
         ref={textRef}
         className={`whitespace-nowrap ${className}`}
-        style={{ fontSize: `${fontSize}px`, lineHeight: fitHeight ? 1 : 1.1, ...(style || {}) }}
+        style={{ fontSize: `${fontSize}px`, lineHeight: fitHeight ? 1 : 1.1 }}
       >
         {children}
       </div>

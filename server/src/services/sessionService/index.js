@@ -538,7 +538,4 @@ configurationEvents.on('applied', () => {
 });
 
 module.exports = {
-  buildSession,
-  syncSocket,
-  syncAll,
 };

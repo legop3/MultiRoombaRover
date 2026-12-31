@@ -20,39 +20,40 @@ function isPtzIdlePayload(payload = {}) {
 }
 
 function registerSocketGateway(deps) {
-  const { io, isAdmin, participation, normalizeSocketArgs,
+  const { io, isAdmin, participation,
     runPtzTurnAction, acceptMotionIntent, setSpotlight, setIr,
     listPresets, gotoPreset, createPreset, removePreset, passesMode,
     normalizeSnapshotIds, addSnapshotSubscription, sendSnapshotFrame,
     getSnapshot, removeSnapshotSubscriptions } = deps;
   io.on('connection', (socket) => {
-    socket.on('ptzCamera:revokeOperator', (firstArg, secondArg) => {
-      const { cb } = normalizeSocketArgs(firstArg, secondArg);
-      if (!isAdmin(socket)) return cb({ error: 'Admin required' });
+    // Every handler answers with its result or one `{ error }` reply. Hardware
+    // actions also reset the idle timer, but only after they are accepted.
+    function handle(event, action, activity = null) {
+      socket.on(`ptzCamera:${event}`, async (payload = {}, cb = () => {}) => {
+        try {
+          cb(await action(payload));
+          if (activity) notePtzActivity(socket, activity);
+        } catch (err) {
+          cb({ error: err.message });
+        }
+      });
+    }
+
+    handle('revokeOperator', () => {
+      if (!isAdmin(socket)) throw new Error('Admin required');
       participation.revoke('admin-revoke');
-      cb({ ok: true });
+      return { ok: true };
     });
-    socket.on('ptzCamera:requestTurn', async (firstArg, secondArg) => {
-      const { cb } = normalizeSocketArgs(firstArg, secondArg);
-      try { cb({ ok: true, state: await runPtzTurnAction(socket, 'request') }); }
-      catch (err) { cb({ error: err.message }); }
-    });
-    socket.on('ptzCamera:release', async (firstArg, secondArg) => {
-      const { cb } = normalizeSocketArgs(firstArg, secondArg);
-      try {
-        cb({ ok: true, state: await runPtzTurnAction(socket, 'release') });
-      } catch (err) {
-        cb({ error: err.message });
-      }
-    });
-    socket.on('ptzCamera:motion', (firstArg, secondArg) => {
-      const { payload, cb } = normalizeSocketArgs(firstArg, secondArg);
+    handle('requestTurn', async () => ({ ok: true, state: await runPtzTurnAction(socket, 'request') }));
+    handle('release', async () => ({ ok: true, state: await runPtzTurnAction(socket, 'release') }));
+    socket.on('ptzCamera:motion', (payload = {}, cb = () => {}) => {
       try {
         /*
           Acknowledge acceptance of the newest desired state immediately. The
           serialized ONVIF pump deliberately runs independently of Socket.IO
           request latency so browser heartbeats cannot accumulate while waiting
-          for a camera SOAP response.
+          for a camera SOAP response. This stays synchronous so rapid motion
+          intents are always applied in the order they arrived.
         */
         cb(acceptMotionIntent(socket, payload));
         if (!isPtzIdlePayload(payload)) notePtzActivity(socket, 'motion');
@@ -60,75 +61,23 @@ function registerSocketGateway(deps) {
         cb({ error: err.message });
       }
     });
-    socket.on('ptzCamera:spotlight', async (firstArg, secondArg) => {
-      const { payload, cb } = normalizeSocketArgs(firstArg, secondArg);
-      try {
-        cb({ ok: true, light: await setSpotlight(socket, payload) });
-        notePtzActivity(socket, 'spotlight');
-      } catch (err) {
-        cb({ error: err.message });
-      }
+    handle('spotlight', async (payload) => ({ ok: true, light: await setSpotlight(socket, payload) }), 'spotlight');
+    handle('ir', async (payload) => ({ ok: true, ir: await setIr(socket, payload) }), 'ir');
+    handle('presets:list', async () => ({ ok: true, presets: await listPresets(socket) }));
+    handle('preset:goto', (payload) => gotoPreset(socket, payload), 'preset:goto');
+    handle('preset:create', (payload) => createPreset(socket, payload), 'preset:create');
+    handle('preset:remove', (payload) => removePreset(socket, payload), 'preset:remove');
+    handle('snapshotSubscribe', (payload) => {
+      if (!passesMode(socket) || !allowsSpectatorMedia(socket)) throw new Error('Not authorized for PTZ snapshots');
+      const ids = normalizeSnapshotIds(payload);
+      addSnapshotSubscription(socket, ids);
+      const lastSnapshotState = getSnapshot();
+      if (lastSnapshotState?.frame) sendSnapshotFrame(socket, lastSnapshotState.frame, lastSnapshotState.ts);
+      return { ok: true, subscribed: ids };
     });
-    socket.on('ptzCamera:ir', async (firstArg, secondArg) => {
-      const { payload, cb } = normalizeSocketArgs(firstArg, secondArg);
-      try {
-        cb({ ok: true, ir: await setIr(socket, payload) });
-        notePtzActivity(socket, 'ir');
-      } catch (err) {
-        cb({ error: err.message });
-      }
-    });
-    socket.on('ptzCamera:presets:list', async (firstArg, secondArg) => {
-      const { cb } = normalizeSocketArgs(firstArg, secondArg);
-      try {
-        cb({ ok: true, presets: await listPresets(socket) });
-      } catch (err) {
-        cb({ error: err.message });
-      }
-    });
-    socket.on('ptzCamera:preset:goto', async (firstArg, secondArg) => {
-      const { payload, cb } = normalizeSocketArgs(firstArg, secondArg);
-      try {
-        cb(await gotoPreset(socket, payload));
-        notePtzActivity(socket, 'preset:goto');
-      } catch (err) {
-        cb({ error: err.message });
-      }
-    });
-    socket.on('ptzCamera:preset:create', async (firstArg, secondArg) => {
-      const { payload, cb } = normalizeSocketArgs(firstArg, secondArg);
-      try {
-        cb(await createPreset(socket, payload));
-        notePtzActivity(socket, 'preset:create');
-      } catch (err) {
-        cb({ error: err.message });
-      }
-    });
-    socket.on('ptzCamera:preset:remove', async (firstArg, secondArg) => {
-      const { payload, cb } = normalizeSocketArgs(firstArg, secondArg);
-      try {
-        cb(await removePreset(socket, payload));
-        notePtzActivity(socket, 'preset:remove');
-      } catch (err) {
-        cb({ error: err.message });
-      }
-    });
-    socket.on('ptzCamera:snapshotSubscribe', (firstArg, secondArg) => {
-      const { payload, cb } = normalizeSocketArgs(firstArg, secondArg);
-      try {
-        if (!passesMode(socket) || !allowsSpectatorMedia(socket)) throw new Error('Not authorized for PTZ snapshots');
-        const ids = normalizeSnapshotIds(payload);
-        addSnapshotSubscription(socket, ids);
-        const lastSnapshotState = getSnapshot();
-        if (lastSnapshotState?.frame) sendSnapshotFrame(socket, lastSnapshotState.frame, lastSnapshotState.ts);
-        cb({ ok: true, subscribed: ids });
-      } catch (err) {
-        cb({ error: err.message });
-      }
-    });
-    socket.on('ptzCamera:snapshotUnsubscribe', (firstArg, secondArg) => {
-      const { payload } = normalizeSocketArgs(firstArg, secondArg);
+    handle('snapshotUnsubscribe', (payload) => {
       removeSnapshotSubscriptions(socket.id, normalizeSnapshotIds(payload));
+      return { ok: true };
     });
     socket.on('disconnect', () => {
       participation.release(socket.id, 'disconnect');

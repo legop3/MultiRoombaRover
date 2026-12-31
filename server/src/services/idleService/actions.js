@@ -46,22 +46,6 @@ async function turnOffRoomControls() {
   return { action: 'roomControlsOff', ...summary };
 }
 
-async function dockAllRovers() {
-  const attempted = [];
-  const failed = [];
-  roverManager.rovers.forEach((record) => {
-    if (!record?.ws) return;
-    const roverId = String(record.id);
-    try {
-      issueCommand(roverId, { type: 'autoDock' });
-      attempted.push(roverId);
-    } catch (err) {
-      failed.push({ roverId, error: err.message });
-    }
-  });
-  return { action: 'dockAllRovers', attempted, failed };
-}
-
 async function disableAllRoverHeadlights() {
   const attempted = [];
   const failed = [];
@@ -137,7 +121,6 @@ const idleActions = [
   turnOffRoomControls,
   // Generic activities use their own configured idle values and user locks.
   homeAssistantActivities.runIdleActions,
-  // dockAllRovers,
   disableAllRoverHeadlights,
   disableAllRoverLasers,
   disablePtzEmitters,

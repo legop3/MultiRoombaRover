@@ -12,8 +12,7 @@ import {
 } from './constants.js';
 import { bytesToBase64, clampRange } from './controlMath.js';
 
-export function useCommandPipeline(options = {}) {
-  const { driveTransform, auxTransform } = options;
+export function useCommandPipeline() {
   const socket = useSocket();
   const roverId = useSessionSelector((state) => state.session?.assignment?.roverId ?? null);
   const permissions = useSessionSelector(state => state.session?.permissions);
@@ -74,14 +73,9 @@ export function useCommandPipeline(options = {}) {
 
   const sendDriveDirect = useCallback(
     (speeds) => {
-      const rawPayload = {
+      const payload = {
         left: clampRange(speeds?.left ?? 0, [-500, 500]),
         right: clampRange(speeds?.right ?? 0, [-500, 500]),
-      };
-      const transformed = driveTransform ? driveTransform(rawPayload) : rawPayload;
-      const payload = {
-        left: clampRange(transformed?.left ?? 0, [-500, 500]),
-        right: clampRange(transformed?.right ?? 0, [-500, 500]),
       };
       if (!roverId) return null;
       emitCommand({
@@ -90,22 +84,16 @@ export function useCommandPipeline(options = {}) {
       });
       return payload;
     },
-    [driveTransform, emitCommand, roverId],
+    [emitCommand, roverId],
   );
 
   const sendAuxMotors = useCallback(
     ({ main = 0, side = 0, vacuum = 0 } = {}) => {
       if (!roverId) return null;
-      const rawPayload = {
+      const payload = {
         main: clampRange(main, AUX_LIMITS.main),
         side: clampRange(side, AUX_LIMITS.side),
         vacuum: clampRange(vacuum, AUX_LIMITS.vacuum),
-      };
-      const transformed = auxTransform ? auxTransform(rawPayload) : rawPayload;
-      const payload = {
-        main: clampRange(transformed?.main ?? 0, AUX_LIMITS.main),
-        side: clampRange(transformed?.side ?? 0, AUX_LIMITS.side),
-        vacuum: clampRange(transformed?.vacuum ?? 0, AUX_LIMITS.vacuum),
       };
       emitCommand({
         type: 'motors',
@@ -113,7 +101,7 @@ export function useCommandPipeline(options = {}) {
       });
       return payload;
     },
-    [auxTransform, emitCommand, roverId],
+    [emitCommand, roverId],
   );
 
   const sendServoAngle = useCallback(

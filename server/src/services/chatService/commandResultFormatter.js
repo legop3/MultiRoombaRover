@@ -40,5 +40,4 @@ function commandReplyToText(payload) {
 
 module.exports = {
   commandReplyToText,
-  embedToText,
 };

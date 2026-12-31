@@ -7,7 +7,6 @@ const PUBLIC_MODES = new Set(['open', 'turns']);
 const WATCHED_EVENT_TYPES = new Set([
   'mode.changed',
   'globalObjective.updated',
-  'communityGoal.updated',
   'rovers.allUnlocked',
 ]);
 
@@ -199,7 +198,7 @@ function createUserAnnouncements(deps) {
 
   // Objective pings: ping whenever the objective text changes, and say the objective in the message text.
   async function maybeAnnounceObjective(event, prev, next) {
-    if (event?.type !== 'globalObjective.updated' && event?.type !== 'communityGoal.updated') return false;
+    if (event?.type !== 'globalObjective.updated') return false;
     if (!didObjectiveChange(prev, next)) return false;
 
     const objectiveText = next.objectiveText || 'cleared';

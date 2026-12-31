@@ -160,16 +160,6 @@ export function controlReducer(state, action) {
         ...state,
         keymap: { ...state.keymap, ...(action.payload ?? {}) },
       };
-    case 'control/reset':
-      return {
-        ...state,
-        drive: createDriveState(),
-        aux: createAuxState(),
-        song: createSongState(),
-        horn: createHornState(),
-        mic: createMicState(),
-        lastControlIntentAt: 0,
-      };
     case 'control/set-horn-active':
       return {
         ...state,

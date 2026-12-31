@@ -200,12 +200,8 @@ function createJobStatusEmitter({ io, logger, sanitizeMentions }) {
     }
     if (status === 'ready' && extra.media) {
       for (const socket of io.sockets.sockets.values()) {
-        const allowed = allowsSpectatorMedia(socket);
-        socket.emit('replay:status', allowed ? payload : { ...payload, media: undefined });
-        if (allowed) socket.emit('replay:ready', extra.media);
+        if (allowsSpectatorMedia(socket)) socket.emit('replay:ready', extra.media);
       }
-    } else {
-      io.emit('replay:status', payload);
     }
     if (status === 'failed') io.emit('replay:failed', payload);
     if (logger?.debug) logger.debug('Replay job status', { jobId: job.id, status });
@@ -419,7 +415,6 @@ module.exports = {
   createReplaySourceResolver,
   createReplayCaptionBuilder,
   startDiscordTypingLoop,
-  sanitizeReplayTitleForFilename,
   buildReplayFilename,
   firstAttachmentFromMessage,
   buildDiscordReplayMediaPayload,

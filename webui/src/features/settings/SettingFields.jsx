@@ -1,13 +1,13 @@
 // Setting Fields
 // Purpose: Shared rows for the settings panel so labels and controls line up the same way in every card.
 
-export function SettingRow({ children, inline = false, className = '' }) {
+export function SettingRow({ children, inline = false }) {
   // Page settings are changed one row at a time, so each row gets a subtle container and a
   // max width. This keeps the label and control together instead of stretching them across
   // the full settings pane.
   return (
     <label
-      className={`mx-auto flex w-full max-w-lg items-center gap-1.5 rounded-sm bg-neutral-800/80 px-1.5 py-1 text-sm text-white ${inline ? 'flex-row' : 'flex-col items-stretch @lg:flex-row @lg:items-center'} ${className}`}
+      className={`mx-auto flex w-full max-w-lg items-center gap-1.5 rounded-sm bg-neutral-800/80 px-1.5 py-1 text-sm text-white ${inline ? 'flex-row' : 'flex-col items-stretch @lg:flex-row @lg:items-center'}`}
     >
       {children}
     </label>

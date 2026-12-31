@@ -124,8 +124,8 @@ export function Tab({ id, children, className = '' }) {
   );
 }
 
-export function TabPanels({ children, className = '' }) {
-  return <div className={classNames('mt-0', themeStackClass, className)}>{children}</div>;
+export function TabPanels({ children }) {
+  return <div className={classNames('mt-0', themeStackClass)}>{children}</div>;
 }
 
 export function TabPanel({ id, children }) {

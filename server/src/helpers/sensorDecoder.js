@@ -239,5 +239,4 @@ function parseSensorJSON(value) {
 module.exports = {
   parseSensorFrame,
   parseSensorJSON,
-  CHARGING_STATE,
 };

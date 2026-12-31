@@ -17,12 +17,7 @@ function getKnownIp(socket) {
 function createUser(conn = getDb(), ts = Date.now()) {
   const id = generateUserId();
   conn.prepare('insert into users (id, created_at, updated_at, last_seen_at) values (?, ?, ?, ?)').run(id, ts, ts, ts);
-  conn.prepare('insert into user_status (user_id) values (?)').run(id);
   return id;
-}
-
-function ensureUserStatus(conn, userId) {
-  conn.prepare('insert or ignore into user_status (user_id) values (?)').run(userId);
 }
 
 function findUserIdByCookie(conn, cookieUserId) {
@@ -54,8 +49,6 @@ function mergeUsers(conn, targetUserId, sourceUserId) {
   conn.prepare('delete from user_nicknames where user_id = ?').run(sourceUserId);
   conn.prepare('update or ignore user_known_ips set user_id = ? where user_id = ?').run(targetUserId, sourceUserId);
   conn.prepare('delete from user_known_ips where user_id = ?').run(sourceUserId);
-  conn.prepare('update verification_requests set user_id = ? where user_id = ?').run(targetUserId, sourceUserId);
-  conn.prepare('update legacy_imports set user_id = ? where user_id = ?').run(targetUserId, sourceUserId);
   /*
     Permissions describe the person, not one browser signal. Merging identities
     therefore unions their grants before the source user is deleted; a conflict
@@ -83,7 +76,6 @@ function mergeUsers(conn, targetUserId, sourceUserId) {
   });
 
   conn.prepare('delete from user_feature_state where user_id = ?').run(sourceUserId);
-  conn.prepare('delete from user_status where user_id = ?').run(sourceUserId);
   conn.prepare('delete from users where id = ?').run(sourceUserId);
   conn.prepare('update users set updated_at = ? where id = ?').run(ts, targetUserId);
   return targetUserId;
@@ -104,7 +96,6 @@ function resolveUserIdForIdentity(identity = {}, { create = true, conn = getDb()
 
 function attachIdentitySignals(userId, identity = {}, { conn = getDb(), ts = Date.now() } = {}) {
   if (!userId) return null;
-  ensureUserStatus(conn, userId);
 
   const cookieUserId = normalizeCookieUserId(identity.cookieUserId);
   if (cookieUserId && isValidCookieUserId(cookieUserId)) {

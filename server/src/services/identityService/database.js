@@ -126,44 +126,6 @@ function ensureSchema(conn) {
       primary key (user_id, ip)
     );
 
-    create table if not exists user_status (
-      user_id text primary key references users(id) on delete cascade,
-      verified_enabled integer not null default 0,
-      verified_at integer,
-      verified_by text,
-      deterrence_enabled integer not null default 0,
-      deterrence_reason text,
-      deterrence_at integer,
-      deterrence_by text,
-      muted_enabled integer not null default 0,
-      muted_at integer,
-      muted_by text
-    );
-
-    create table if not exists verification_requests (
-      id text primary key,
-      user_id text references users(id) on delete set null,
-      cookie_user_id text,
-      fingerprint_id text,
-      nickname text,
-      ip text,
-      socket_id text,
-      status text not null,
-      decision text,
-      created_at integer not null,
-      resolved_at integer,
-      resolved_by text,
-      legacy_json text
-    );
-    create index if not exists idx_verification_requests_user_status on verification_requests(user_id, status);
-
-    create table if not exists verification_dm_messages (
-      message_id text primary key,
-      request_id text not null references verification_requests(id) on delete cascade,
-      admin_discord_id text,
-      created_at integer not null
-    );
-
     create table if not exists user_feature_state (
       user_id text not null references users(id) on delete cascade,
       namespace text not null,
@@ -173,48 +135,8 @@ function ensureSchema(conn) {
       primary key (user_id, namespace)
     );
 
-    create table if not exists user_permissions (
-      user_id text not null references users(id) on delete cascade,
-      permission_key text not null,
-      granted_at integer not null,
-      granted_by text,
-      primary key (user_id, permission_key)
-    );
-    create index if not exists idx_user_permissions_key on user_permissions(permission_key);
-
-    create table if not exists legacy_imports (
-      source text not null,
-      legacy_id text not null,
-      user_id text references users(id) on delete set null,
-      imported_at integer not null,
-      data_json text,
-      primary key (source, legacy_id)
-    );
-
   `);
 
-  /*
-    SQLite's `create table if not exists` leaves an existing table untouched.
-    Add the mute columns explicitly for installations created before store
-    version 2. Permission grants now live in their own normalized table, so the
-    obsolete audio-specific status columns are deliberately removed instead of
-    carrying old grants into the new capability system.
-  */
-  const statusColumns = new Set(
-    conn.prepare('pragma table_info(user_status)').all().map((column) => column.name),
-  );
-  if (!statusColumns.has('muted_enabled')) {
-    conn.exec('alter table user_status add column muted_enabled integer not null default 0');
-  }
-  if (!statusColumns.has('muted_at')) {
-    conn.exec('alter table user_status add column muted_at integer');
-  }
-  if (!statusColumns.has('muted_by')) {
-    conn.exec('alter table user_status add column muted_by text');
-  }
-  ['audio_gain_boost_enabled', 'audio_gain_boost_at', 'audio_gain_boost_by'].forEach((column) => {
-    if (statusColumns.has(column)) conn.exec(`alter table user_status drop column ${column}`);
-  });
   // Old personal fractions were identity-backed feature state. The replacement
   // is intentionally browser-local, so retaining these unreachable rows would
   // make the database page imply that they still control runtime behavior.

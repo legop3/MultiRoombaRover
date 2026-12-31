@@ -82,11 +82,12 @@ module.exports = {
 
 io.on('connection', (socket) => {
   socket.emit('mode', { mode: currentMode });
-  socket.on('setMode', ({ mode }) => {
+  socket.on('setMode', ({ mode }, cb = () => {}) => {
     try {
-      setMode(mode, socket);
+      cb({ success: true, mode: setMode(mode, socket) });
     } catch (err) {
       sendAlert({ color: ALERT_COLOR, title: 'Mode change failed', message: err.message });
+      cb({ error: err.message });
     }
   });
 });

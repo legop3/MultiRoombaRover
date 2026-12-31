@@ -11,12 +11,10 @@ const { getRoomCameras, roomCameraEvents } = require('../roomCameraService');
 
 const {
   SEGMENT_ROOT,
-  SEGMENT_SECONDS,
-  BUFFER_SECONDS,
   CLEANUP_INTERVAL_MS,
   BUILD_DURATION_MS,
 } = require('./constants');
-const { events, runtime } = require('./state');
+const { runtime } = require('./state');
 const { createWorkerManager } = require('./workerManager');
 const { createSegmentStore } = require('./segmentStore');
 const { createSidebarRenderer } = require('./sidebarRenderer');
@@ -72,7 +70,6 @@ async function tick() {
     await workerManager.syncWorkers();
     await segmentStore.refreshSegmentIndex();
     await segmentStore.cleanupOldFiles();
-    events.emit('health', getReplayHealthSnapshot());
   } finally {
     runtime.tickInFlight = false;
   }
@@ -118,8 +115,4 @@ module.exports = {
   getDefaultWebSources,
   getDefaultDiscordSources,
   getReplayHealthSnapshot,
-  replayEngineEvents: events,
-  replaySegmentRootDir: () => runtime.activeSegmentRoot,
-  replaySegmentSeconds: SEGMENT_SECONDS,
-  replayBufferSeconds: BUFFER_SECONDS,
 };

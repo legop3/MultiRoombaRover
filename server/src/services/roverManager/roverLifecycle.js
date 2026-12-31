@@ -62,7 +62,6 @@ function createRoverLifecycle(deps) {
       force: adminForceControl || forceTurn,
       pauseQueue: adminForceControl,
     });
-    socket.emit('controlGranted', { roverId });
     managerEvents.emit('driver', { socketId: socket.id, roverId, action: 'add' });
     sendAlert({
       color: ALERT_COLOR,

@@ -181,9 +181,6 @@ function AuxColumnContent({ accessoriesAvailable, onShowAccessories }) {
             onStop={stopHorn}
             active={horn?.active}
             heat={horn?.heat}
-            defaultShowSettings={false}
-            showSettingsToggle
-            compactSettings
             className="min-h-0 min-w-0 flex-1"
           />
         ) : null}

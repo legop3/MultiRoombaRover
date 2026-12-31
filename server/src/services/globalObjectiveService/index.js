@@ -104,5 +104,4 @@ module.exports = {
   getGlobalObjective,
   setGlobalObjective,
   clearGlobalObjective,
-  MAX_GOAL_LENGTH,
 };

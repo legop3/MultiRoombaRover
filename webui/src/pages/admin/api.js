@@ -1,7 +1,7 @@
 // Admin Socket API
 // Purpose: Gives the setup and administration applications one promise-based boundary around acknowledged socket events.
 // Scope: Preserves server error codes and validation details so shared UI infrastructure can respond consistently.
-export function emitAdminRequest(socket, eventName, payload = {}) {
+function emitAdminRequest(socket, eventName, payload = {}) {
   return new Promise((resolve, reject) => {
     socket.emit(eventName, payload, (response = {}) => {
       if (response?.error) {

@@ -104,6 +104,5 @@ subscribe('replay.requested', (event) => {
 });
 
 module.exports = {
-  deliverReplay,
   registerPreferredDeliveryProvider,
 };

@@ -10,11 +10,8 @@ function issueIntent(record, type, payload) {
   if (type === 'enterDocking') type = 'dockAssist';
   return require('../commandService').issueCommand(record.id, { type, ...(type === 'undock' ? { speed: payload.speed } : {}) });
 }
-function handleResult(record, msg) {
-  if (record) require('../../globals/io').to(record.room).emit('commandAck', { roverId: record.id, id: msg.id, status: msg.status, error: msg.error });
-}
 module.exports = {
-  intents, issueIntent, snapshot, processState, handleResult,
+  intents, issueIntent, snapshot, processState,
   processTelemetry: snapshot,
   disconnect: processState,
   isUndocking: record => record?.roverState?.dockingStatus?.phase === 'undocking',

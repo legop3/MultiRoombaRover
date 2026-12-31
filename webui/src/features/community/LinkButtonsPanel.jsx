@@ -5,7 +5,7 @@ import { isFeatureEnabled } from '../../lib/features.js';
 import SocialButtonsGrid from './SocialButtonsGrid.jsx';
 import CardFrame from '../../ui/CardFrame.jsx';
 
-export default function LinkButtonsPanel({ className = '', fillHeight = true }) {
+export default function LinkButtonsPanel({ fillHeight = true }) {
   const enabled = useSessionSelector((state) => isFeatureEnabled(state, 'socials'));
 
   /*
@@ -19,7 +19,6 @@ export default function LinkButtonsPanel({ className = '', fillHeight = true }) 
     <CardFrame
       title="Links!"
       fillHeight={fillHeight}
-      className={className}
       bodyClassName="flex flex-1 min-h-0 flex-col gap-0.5 text-base"
     >
       <SocialButtonsGrid className="flex-1 min-h-0" />

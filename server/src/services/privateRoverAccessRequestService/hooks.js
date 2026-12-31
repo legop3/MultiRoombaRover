@@ -68,7 +68,6 @@ function registerPrivateRoverAccessHooks(deps) {
       }
     }
 
-    socket.on('privateRover:requestAccess', handleRequest);
     socket.on('session:privateRover:requestAccess', handleRequest);
     socket.on('session:identify', () => {
       /*

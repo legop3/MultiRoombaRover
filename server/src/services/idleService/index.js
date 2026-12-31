@@ -103,5 +103,4 @@ scheduleIdleTimer();
 
 module.exports = {
   noteOperatorActivity,
-  isServerIdle,
 };

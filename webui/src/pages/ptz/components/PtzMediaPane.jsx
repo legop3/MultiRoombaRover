@@ -6,9 +6,10 @@ import ChatExpansion from '../../../features/hud/CornerPods/ChatExpansion.jsx';
 import TopLeftPod from '../../../features/hud/CornerPods/TopLeftPod.jsx';
 import { usePtzCameraSnapshots } from '../../../features/video/useSnapshotFeeds.js';
 import { PTZ_CAMERA_ID } from '../../../lib/ptzCamera.js';
-function PtzSnapshotPreview({ feed, label = 'PTZ Camera', className = 'h-full w-full', statusClassName = 'pointer-events-none absolute left-1 bottom-1 z-20 font-medium text-slate-100 text-[0.65rem]' }) {
+
+function PtzSnapshotPreview({ feed, label, statusClassName }) {
   return (
-    <div className={`relative overflow-hidden bg-black ${className}`}>
+    <div className="relative h-full w-full overflow-hidden bg-black">
       {feed?.objectUrl ? (
         <img src={feed.objectUrl} alt={label} className="h-full w-full object-contain" />
       ) : (
@@ -63,4 +64,4 @@ function PtzMediaPane({ ptz, open }) {
   );
 }
 
-export { PtzSnapshotPreview, PtzMediaPane };
+export { PtzMediaPane };

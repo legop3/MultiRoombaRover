@@ -6,7 +6,7 @@ const { getRole } = require('../roleService');
 const { isDeterred, isMuted } = require('../verificationService');
 const { withinRateLimit } = require('./state');
 const { hasProfanity, isKeymash, normalizeUserText } = require('./contentFilters');
-const { buildMessage, buildTypingPayload, resolveRoverId, isPrivateClosedRoverId, buildRoverCtxSnapshot } = require('./contextBuilders');
+const { buildMessage, buildTypingPayload, resolveRoverId, isPrivateClosedRoverId } = require('./contextBuilders');
 const { broadcastMessage, broadcastTyping } = require('./broadcast');
 const { playTypingNote, normalizeTtsOptions, maybeSendAccessNotice, maybeSpeak, TYPING_SEND_NOTE } = require('./notifications');
 const { isTextCommand, runChatTextCommand } = require('./textCommands');
@@ -39,7 +39,6 @@ function createHandlers({ sendSystemMessage }) {
     const message = buildMessage(socket, clean, {
       fromDiscord: false,
       roverId,
-      roverCtx: buildRoverCtxSnapshot(roverId),
       tts: ttsOptions,
       bot,
       hidden,
@@ -97,7 +96,6 @@ function createHandlers({ sendSystemMessage }) {
         sendSystemMessage(`Command failed: ${err.message || 'unknown error'}`, { nickname: 'Rover bot', bot: true });
       });
     }
-    return;
   }
 
   function sendExternalMessage({ text, nickname = 'Discord', role = 'admin', roverId = null, discordGuildId = null, discordGuildName = null, discordGuildIconUrl = null, discordChannelId = null, discordUserId = null, discordUserName = null, discordUserAvatarUrl = null, bot = false, hidden = false, profileImage = null }) {
@@ -119,7 +117,6 @@ function createHandlers({ sendSystemMessage }) {
       nickname,
       role,
       roverId,
-      roverCtx: buildRoverCtxSnapshot(roverId),
       fromDiscord: true,
       discordGuildId,
       discordGuildName,

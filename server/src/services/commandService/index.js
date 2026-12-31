@@ -83,10 +83,8 @@ function issueCommand(roverId, payload) {
   const message = { ...normalizedPayload, id };
   if (payload.type === 'horn') {
     observeCommand({ phase: 'dispatched', roverId, commandId: id, command: normalizedPayload });
-    require('../roverSpeakerService').request('horn', roverId, payload.horn).then(
-      () => io.emit('commandAck', { roverId, id, status: 'ok' }),
-      error => io.emit('commandAck', { roverId, id, status: 'error', error: error.message }),
-    );
+    require('../roverSpeakerService').request('horn', roverId, payload.horn)
+      .catch((error) => logger.warn('Horn request failed', roverId, error.message));
     return id;
   }
   record.ws.send(JSON.stringify(message));
@@ -127,12 +125,6 @@ function handleAck(msg, roverId) {
   pendingCommands.delete(msg.id);
   observeCommand({ phase: 'acknowledged', roverId: pending.roverId, commandId: msg.id, acknowledgement: msg });
   logger.info('Command acknowledged', pending.roverId, pending.type, msg.status);
-  io.emit('commandAck', {
-    roverId: pending.roverId,
-    id: msg.id,
-    status: msg.status || 'ok',
-    error: msg.error,
-  });
   commandEvents.emit('observation', {
     ts: Date.now(),
     roverId: pending.roverId,
@@ -252,7 +244,6 @@ module.exports = {
   setDriveCooldown,
   commandEvents,
   subscribeCommandRecording,
-  submitCommand,
 };
 
 // Shared authorization/safety boundary for browser and service-owned control.
@@ -373,14 +364,9 @@ function submitCommand(socket, { roverId, type, data } = {}, cb) {
         bypassed: isAdminSocket,
       });
     }
-    const isDockingIntent = docking.intents.has(type);
-    const id = isDockingIntent
+    const id = docking.intents.has(type)
       ? docking.issueIntent(roverManager.rovers.get(roverId), type, payload, socket)
       : issueCommand(roverId, { ...payload, type });
-    if (isDockingIntent) {
-      // The server acknowledges accepting the intent; telemetry reports its completion.
-      io.emit('commandAck', { roverId, id, status: 'ok' });
-    }
     commandEvents.emit('observation', {
       ts: Date.now(),
       roverId: String(roverId),

@@ -63,9 +63,6 @@ function requestApplicationRestart({ actor, reason = 'administrator-requested' }
   notifyDriversOfRestart(actor);
   scheduleApplicationRestart();
   logger.warn('Application restart requested', { actor, reason });
-  // Restore and ordinary admin restarts share this one browser contract, so
-  // clients can explain the disconnect without knowing which control invoked it.
-  io.emit('server:restarting', { reason });
 }
 
 io.on('connection', (socket) => {
@@ -96,7 +93,6 @@ io.on('connection', (socket) => {
         // Wait for controller acceptance so rejected updates do not kick users.
         notifyDriversOfRestart(actorFor(socket));
         database.recordAuditEvent(actorFor(socket), 'application.update-requested', { tag: payload?.tag ?? lifecycle.selectedTag });
-        io.emit('server:restarting', { reason: 'application-update' });
         cb({ success: true, lifecycle });
       })
       .catch((error) => cb({ error: error.message, code: error.code || null }));
@@ -115,17 +111,16 @@ io.on('connection', (socket) => {
         notifyDriversOfRestart(actor);
         database.recordAuditEvent(actor, 'application.restart-requested', { reason: 'administrator-requested' });
         logger.warn('Application container restart requested', { actor });
-        io.emit('server:restarting', { reason: 'administrator-requested' });
         cb({ success: true, lifecycle });
       } catch (error) {
         /*
-          Legacy installations intentionally have no controller socket. Keep
-          their existing process-signal restart during migration, but never
-          bypass a real controller rejection such as an operation conflict.
+          Servers running outside Docker have no controller socket and restart
+          through a process signal. Never bypass a real controller rejection
+          such as an operation conflict.
         */
         if (!['ENOENT', 'ECONNREFUSED'].includes(error.code)) throw error;
         requestApplicationRestart({ actor });
-        cb({ success: true, legacy: true });
+        cb({ success: true });
       }
     }).catch((error) => cb({ error: error.message, code: error.code || null }));
   });

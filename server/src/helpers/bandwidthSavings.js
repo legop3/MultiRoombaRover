@@ -93,8 +93,6 @@ function shouldUseSnapshotsForExternalSpectatorVideo() {
 }
 
 module.exports = {
-  DEFAULT_BANDWIDTH_SAVINGS,
-  buildBandwidthSavingsPolicy,
   getBandwidthSavingsPolicy,
   shouldUseSnapshotsForNonTurnVideo,
   shouldUseSnapshotsForExternalSpectatorVideo,

@@ -65,7 +65,6 @@ io.on('connection', (socket) => {
   }
 
   socket.on('session:rebootOwnRover', handleRebootOwnRover);
-  socket.on('rebootOwnRover', handleRebootOwnRover);
 });
 
 module.exports = {};

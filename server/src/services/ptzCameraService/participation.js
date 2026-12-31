@@ -1,6 +1,6 @@
 // Owns PTZ turns only. Camera IO, permissions and operating-mode entry are supplied
 // by the service, so queue transitions cannot create physical rover ownership.
-function createParticipation({ io, events, emitChange, getTurnDurationMs, canParticipate, stopMotion, revokeVideo }) {
+function createParticipation({ io, emitChange, getTurnDurationMs, canParticipate, stopMotion, revokeVideo }) {
   const state = { operatorSocketId: null, queue: [], deadline: null, generation: 0 };
   let timer = null;
   let publishedTurn = JSON.stringify([null, [], null]);
@@ -28,7 +28,6 @@ function createParticipation({ io, events, emitChange, getTurnDurationMs, canPar
     if (!previous) return;
     revokeVideo(previous);
     stopMotion(reason).catch(() => {});
-    events.emit('operator', { socketId: previous, action: 'release', reason });
   }
 
   function scheduleTurn() {
@@ -69,7 +68,6 @@ function createParticipation({ io, events, emitChange, getTurnDurationMs, canPar
       if (!eligible(next)) continue;
       state.operatorSocketId = next;
       state.generation += 1;
-      events.emit('operator', { socketId: next, action: 'active' });
     }
     scheduleTurn();
     publishTurn(reason);

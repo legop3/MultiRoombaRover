@@ -33,7 +33,7 @@ export function canonicalizeKeyInput(value) {
   return KEY_ALIASES[lower] ?? lower;
 }
 
-export function deriveCodeForKey(value) {
+function deriveCodeForKey(value) {
   const canonical = canonicalizeKeyInput(value);
   if (!canonical) return null;
   if (BINDING_CODE_MAP[canonical]) return BINDING_CODE_MAP[canonical];
@@ -44,12 +44,12 @@ export function deriveCodeForKey(value) {
   return null;
 }
 
-export function createKeyToken(value) {
+function createKeyToken(value) {
   const canonical = canonicalizeKeyInput(value);
   return canonical ? `key:${canonical}` : null;
 }
 
-export function createCodeToken(value) {
+function createCodeToken(value) {
   const code = deriveCodeForKey(value);
   return code ? `code:${code}` : null;
 }

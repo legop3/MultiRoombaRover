@@ -66,7 +66,6 @@ function createMediaMtxProxy({ target = INTERNAL_WEBRTC_ORIGIN, logger = console
 }
 
 module.exports = {
-  INTERNAL_WEBRTC_ORIGIN,
   PUBLIC_MEDIA_PREFIX,
   createMediaMtxProxy,
 };

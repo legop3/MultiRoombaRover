@@ -55,14 +55,10 @@ function request(roverId, payload) {
   return { id, result };
 }
 
-// Existing reboot/update callers retain their permission gates and commandAck
-// UI, but transport and acknowledgement ownership now live on management.
+// Reboot/update callers own their permission gates and only need the command id.
 function issueCommand(roverId, payload) {
   const { id, result } = request(roverId, payload);
-  result.then(
-    () => io.emit('commandAck', { roverId, id, status: 'ok' }),
-    (error) => io.emit('commandAck', { roverId, id, status: 'error', error: error.message }),
-  );
+  result.catch((error) => logger.warn('Management command failed', { roverId, type: payload?.type, error: error.message }));
   return id;
 }
 
@@ -144,11 +140,6 @@ io.on('connection', (socket) => {
     } catch (error) { reply({ error: error.message }); }
   });
   bind('roverManagement:list', () => ({ rovers: [...rovers.values()].map(snapshot) }));
-  bind('roverManagement:get', ({ roverId }) => {
-    const record = rovers.get(String(roverId));
-    if (!record) throw new Error('Rover management offline');
-    return snapshot(record);
-  });
   bind('roverManagement:save', async ({ roverId, config }) => {
     const { id, result } = request(roverId, { type: 'config.set', config });
     await result;
@@ -190,12 +181,6 @@ io.on('connection', (socket) => {
   });
   bind('roverManagement:saveProfile', async ({ roverId, category, profile, config }) => {
     const { id, result } = request(roverId, { type: 'profile.set', category, profile, config });
-    await result;
-    return { id };
-  });
-  bind('roverManagement:command', async ({ roverId, type, reboot }) => {
-    if (!['reboot', 'update'].includes(type)) throw new Error('Unsupported management command');
-    const { id, result } = request(roverId, { type, reboot });
     await result;
     return { id };
   });

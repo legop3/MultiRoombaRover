@@ -9,7 +9,7 @@ export function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
-export function clampUnit(value) {
+function clampUnit(value) {
   if (typeof value !== 'number' || Number.isNaN(value)) return 0;
   return Math.max(-1, Math.min(1, value));
 }
@@ -19,7 +19,7 @@ export function clampRange(value, range) {
   return clamp(value, range[0], range[1]);
 }
 
-export function normalizeDriveVector(vector = {}) {
+function normalizeDriveVector(vector = {}) {
   const x = clampUnit(vector.x ?? 0);
   const y = clampUnit(vector.y ?? 0);
   return {

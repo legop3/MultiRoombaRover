@@ -23,11 +23,8 @@ export default function HornControl({
   active,
   heat = 0,
   className = '',
-  defaultShowSettings = true,
-  showSettingsToggle = false,
-  compactSettings = false,
 }) {
-  const [showSettings, setShowSettings] = useState(defaultShowSettings);
+  const [showSettings, setShowSettings] = useState(false);
   const { value: hornSettings, save: saveHornSettings } = useSettingsNamespace('horn');
   const [waveform, setWaveform] = useState(hornSettings?.waveform || HORN_SETTINGS_DEFAULTS.waveform);
   const settingsRootRef = useRef(null);
@@ -151,7 +148,7 @@ export default function HornControl({
     onStop?.();
   };
 
-  const settingsToggle = showSettingsToggle ? (
+  const settingsToggle = (
     <button
       type="button"
       onClick={(event) => {
@@ -164,7 +161,7 @@ export default function HornControl({
     >
       {showSettings ? 'Hide' : 'Settings'}
     </button>
-  ) : null;
+  );
 
   return (
     <div
@@ -218,53 +215,19 @@ export default function HornControl({
         </span>
       </div>
       {showSettings ? (
-        compactSettings ? (
-          <div ref={settingsRootRef} className="relative z-10 flex flex-col gap-0.5 text-[0.65rem]">
-            <label className="flex items-center justify-between gap-0.5 text-slate-200">
-              <span className="text-slate-300">Wave</span>
-              <select
-                value={formattedWaveform}
-                onChange={updateWaveform}
-                className="rounded-sm border border-slate-700 bg-slate-900 px-1 py-[2px] text-[0.65rem] text-slate-100"
-              >
-                <option value="saw">Saw</option>
-                <option value="sine">Sine</option>
-              </select>
-            </label>
-            <div className="grid grid-cols-2 gap-0.5">
-              {freqs.map((freq, idx) => (
-                <label key={`horn-freq-${idx}`} className="flex items-center gap-0.5 text-slate-200">
-                  <span className="text-[0.6rem] text-slate-400">{idx + 1}</span>
-                  <input
-                    type="number"
-                    min={0}
-                    max={HORN_MAX_FREQUENCY}
-                    step={1}
-                    value={freq}
-                    data-horn-freq-index={idx}
-                    onChange={(event) => updateFreq(idx, event.target.value)}
-                    className="w-full rounded-sm border border-slate-700 bg-slate-900 px-1 py-[2px] text-right text-[0.65rem] font-mono text-slate-100"
-                  />
-                </label>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div
-            ref={settingsRootRef}
-            className="relative z-10 grid grid-cols-[minmax(0,1.2fr)_repeat(4,minmax(0,1fr))] items-center gap-0.5 text-[0.65rem]"
-          >
-            <label className="flex items-center gap-0.5 text-slate-200">
-              <span className="text-slate-300">Wave</span>
-              <select
-                value={formattedWaveform}
-                onChange={updateWaveform}
-                className="rounded-sm border border-slate-700 bg-slate-900 px-1 py-[2px] text-[0.65rem] text-slate-100"
-              >
-                <option value="saw">Saw</option>
-                <option value="sine">Sine</option>
-              </select>
-            </label>
+        <div ref={settingsRootRef} className="relative z-10 flex flex-col gap-0.5 text-[0.65rem]">
+          <label className="flex items-center justify-between gap-0.5 text-slate-200">
+            <span className="text-slate-300">Wave</span>
+            <select
+              value={formattedWaveform}
+              onChange={updateWaveform}
+              className="rounded-sm border border-slate-700 bg-slate-900 px-1 py-[2px] text-[0.65rem] text-slate-100"
+            >
+              <option value="saw">Saw</option>
+              <option value="sine">Sine</option>
+            </select>
+          </label>
+          <div className="grid grid-cols-2 gap-0.5">
             {freqs.map((freq, idx) => (
               <label key={`horn-freq-${idx}`} className="flex items-center gap-0.5 text-slate-200">
                 <span className="text-[0.6rem] text-slate-400">{idx + 1}</span>
@@ -281,7 +244,7 @@ export default function HornControl({
               </label>
             ))}
           </div>
-        )
+        </div>
       ) : null}
     </div>
   );

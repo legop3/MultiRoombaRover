@@ -477,7 +477,6 @@ function createRuntimeEngine(deps) {
       source: 'entity',
       entityId: payload?.entityId || null,
     });
-    events.emit('trigger', basePayload);
     publishEvent({ source: 'homeAssistant', type: HA_BUTTON_EVENT_TYPE, payload: basePayload });
   }
 
@@ -512,9 +511,6 @@ function createRuntimeEngine(deps) {
       locked: runtime.lightsLockState != null,
       lockState: runtime.lightsLockState,
       lockedOn: runtime.lightsLockState === 'on',
-      idleOffMs: null,
-      idleOffAt: null,
-      activeDrivers: null,
     };
   }
 
@@ -526,10 +522,6 @@ function createRuntimeEngine(deps) {
       entities,
       lightPolicy: getLightPolicyState(),
     };
-  }
-
-  function evaluateLightAutomation() {
-    // Idle automation moved to idleService; HA service only owns explicit room-control lock behavior.
   }
 
   function handleEntitySnapshot(snapshot = {}) {
@@ -604,10 +596,6 @@ function createRuntimeEngine(deps) {
           Home Assistant alone so out-of-band controls such as wall switches,
           Home Assistant dashboards, or vendor apps can still adjust individual
           lights without being periodically overwritten.
-
-          Older callers may still pass forceApply from the previous behavior.
-          It is intentionally ignored here because repeated lock requests must
-          not become repeated light commands.
         */
         if (runtime.lightsLockState === 'on') {
           // The lock-on path is intentionally stronger than a normal bulk
@@ -621,8 +609,6 @@ function createRuntimeEngine(deps) {
           });
         }
       }
-    } else {
-      evaluateLightAutomation();
     }
 
     if (changed) {
@@ -649,7 +635,6 @@ function createRuntimeEngine(deps) {
     loadEntityConfig,
     loadTriggerConfig,
     handleEntitySnapshot,
-    evaluateLightAutomation,
     emitStatus,
     getState,
     getLightPolicyState,

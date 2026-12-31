@@ -10,7 +10,6 @@ const {
   addUserSignal,
   removeUserSignal,
   setUserPermission,
-  listRegisteredPermissions,
   setFeatureState,
   deleteFeatureState,
 } = require('../identityService');
@@ -69,18 +68,6 @@ function ackHandler(socket, eventName, handler) {
 
 io.on('connection', (socket) => {
   registerAccessHandlers(socket);
-  ackHandler(socket, 'identityAdmin:listUsers', ({ query, filter }) => {
-    const result = listUserSummariesForAdmin({ query, filter });
-    return {
-      ...result,
-      permissions: listRegisteredPermissions(),
-    };
-  });
-
-  ackHandler(socket, 'identityAdmin:listPermissions', () => ({
-    permissions: listRegisteredPermissions(),
-  }));
-
   ackHandler(socket, 'identityAdmin:getUser', ({ userId }) => {
     const user = getUserForAdmin(userId);
     if (!user) throw new Error('User not found.');
@@ -105,10 +92,6 @@ io.on('connection', (socket) => {
     user: deleteFeatureState(userId, namespace),
   }));
 });
-
-module.exports = {
-  isLockdownAdminSocket,
-};
 
 const access = require('../identityService');
 const { isAdmin } = require('../roleService');
@@ -142,8 +125,6 @@ function registerAccessHandlers(socket) {
   handle('access:reset', true, ({ userId }) => access.resetUserPermissions(userId));
   handle('access:set', true, ({ userId, key, enabled }) => { setUserPermission(userId, key, { enabled }); });
   handle('access:default', true, ({ key, enabled }) => { access.setAccessDefault(key, enabled); });
-  handle('access:approve', true, ({ userId, key }) => { setUserPermission(userId, key, { enabled: true, approveRequest: true }); });
-  handle('access:decline', true, ({ userId, key }) => { access.declineAccess(userId, key); });
 }
 
 // Refresh open admin views when another administrator or a requester changes access.

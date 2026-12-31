@@ -4,11 +4,11 @@
 // ChatMessageAction children (tools toggle, expand, future actions).
 
 // Shared button styling; `props` passes through onClick/disabled/title/etc.
-export function ChatMessageAction({ children, className = '', ...props }) {
+export function ChatMessageAction({ children, ...props }) {
   return (
     <button
       type="button"
-      className={`shrink-0 rounded-sm border border-slate-600/80 bg-slate-800/80 px-1 py-px text-[0.65rem] text-slate-200 hover:bg-slate-700 ${className}`}
+      className="shrink-0 rounded-sm border border-slate-600/80 bg-slate-800/80 px-1 py-px text-[0.65rem] text-slate-200 hover:bg-slate-700"
       {...props}
     >
       {children}
@@ -18,9 +18,9 @@ export function ChatMessageAction({ children, className = '', ...props }) {
 
 // Bottom-right corner overlay; renders above message content and is not clipped
 // by the message's height clamp (clamping happens on an inner sibling).
-export function ChatMessageActions({ children, className = '' }) {
+export function ChatMessageActions({ children }) {
   return (
-    <div className={`absolute bottom-0.5 right-0.5 z-10 flex items-center gap-1 ${className}`}>
+    <div className="absolute bottom-0.5 right-0.5 z-10 flex items-center gap-1">
       {children}
     </div>
   );

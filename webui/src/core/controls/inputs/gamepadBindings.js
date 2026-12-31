@@ -8,7 +8,7 @@ const ABSOLUTE_CAMERA_DEADZONE = 0.01;
   prompts all operate on the same complete action set. Adding an action here is intentionally
   controller-local and does not add controller concepts to the shared command pipeline.
 */
-export const GAMEPAD_BUTTON_ACTION_IDS = [
+const GAMEPAD_BUTTON_ACTION_IDS = [
   'tankCameraUp',
   'tankCameraDown',
   'vacuum',
@@ -47,7 +47,7 @@ export function getPadSignature(pad) {
   return `${id}::${mapping}::${axes}::${buttons}`;
 }
 
-export function cloneProfile(profile) {
+function cloneProfile(profile) {
   return JSON.parse(JSON.stringify(profile ?? {}));
 }
 

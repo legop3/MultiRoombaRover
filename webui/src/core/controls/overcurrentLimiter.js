@@ -6,7 +6,7 @@ import { useMemo } from 'react';
 import { useTelemetrySelector } from '../telemetry/TelemetryContext.jsx';
 import { useSessionSelector } from '../session/SessionContext.jsx';
 
-export const OVERCURRENT_GROUPS = [
+const OVERCURRENT_GROUPS = [
   { key: 'drive', motors: ['leftWheel', 'rightWheel'] },
   { key: 'aux', motors: ['mainBrush', 'sideBrush'] },
 ];

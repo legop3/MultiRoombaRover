@@ -14,7 +14,7 @@ function curveForX(x) {
   return x < 500 ? LEFT_CURVE : RIGHT_CURVE;
 }
 
-export function bumperCurvePoint(x) {
+function bumperCurvePoint(x) {
   const curve = curveForX(x);
   const t = Math.max(0, Math.min(1, (x - curve.x0) / (curve.x1 - curve.x0)));
   const oneMinusT = 1 - t;

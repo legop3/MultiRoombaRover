@@ -49,7 +49,6 @@ function endSession(socket) {
   delete socket.data.user;
   if (isAdmin(socket)) {
     setRole(socket, 'user');
-    socket.emit('auth:role', { role: 'user' });
   }
 }
 
@@ -100,7 +99,6 @@ io.on('connection', (socket) => {
   }
   setRole(socket, initialRole);
   logger.info('Socket connected with role', socket.id, initialRole);
-  socket.emit('auth:role', { role: initialRole });
   socket.on('auth:login', async ({ username, password, remember }, cb = () => {}) => {
     try {
       const admin = await authenticate(username, password);
@@ -127,7 +125,6 @@ io.on('connection', (socket) => {
       // admin service expires this timestamp before allowing sensitive writes.
       socket.data.adminPasswordConfirmedAt = Date.now();
       setRole(socket, role);
-      socket.emit('auth:role', { role });
       clearLockdownTimer(socket);
       logger.info('Login success', socket.id, role);
       cb({ success: true, role: socket.data.role, adminSessionToken: token });
@@ -147,7 +144,6 @@ io.on('connection', (socket) => {
   function handleRoleChange({ role } = {}, cb = () => {}) {
     if (role === 'spectator' || role === 'user') {
       setRole(socket, role);
-      socket.emit('auth:role', { role });
       logger.info('Role changed via client request', socket.id, role);
       cb({ success: true, role });
     } else {

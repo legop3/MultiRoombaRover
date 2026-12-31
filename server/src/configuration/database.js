@@ -428,7 +428,5 @@ function createConfigurationDatabase({ databasePath = DEFAULT_DATABASE_PATH } = 
 }
 
 module.exports = {
-  DEFAULT_DATABASE_PATH,
   createConfigurationDatabase,
-  redactConfiguration,
 };

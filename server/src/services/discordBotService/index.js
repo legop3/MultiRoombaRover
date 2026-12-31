@@ -427,5 +427,3 @@ registerConfigurationHandler('discord', applyDiscordConfig);
 connection.configure(discordConfig).catch((err) => {
   logger.error('Discord startup failed', err.message);
 });
-
-module.exports = {};

@@ -55,4 +55,4 @@ function createActions({ getConfig, ha, locks }) {
     runIdleActions: () => runAutomation('idle') };
 }
 
-module.exports = { createActions, assertAccess };
+module.exports = { createActions };

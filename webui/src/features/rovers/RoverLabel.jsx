@@ -32,7 +32,6 @@ export default function RoverLabel({
   fallback = null,
   className = '',
   as: Component = 'span',
-  style = undefined,
   ...props
 }) {
   const resolvedRoverId = roverId ?? rover?.id ?? null;
@@ -53,7 +52,7 @@ export default function RoverLabel({
         'inline-block rounded-sm border border-transparent px-1 py-px font-semibold text-white',
         className,
       )}
-      style={{ ...(style || {}), ...(roverNameChromeStyle(resolvedColor, 0.5) || {}) }}
+      style={roverNameChromeStyle(resolvedColor, 0.5) || undefined}
       {...props}
     >
       {label}

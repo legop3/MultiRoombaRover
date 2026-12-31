@@ -49,7 +49,7 @@ async function getLifecycleStatus({ id = '', offset = 0 } = {}) {
     return await requestLifecycleController({ path: `/status?${new URLSearchParams({ id, offset })}` });
   } catch (error) {
     /*
-      The legacy development/server installation deliberately has no lifecycle
+      A server running outside Docker deliberately has no lifecycle
       controller. Report that as an unavailable capability so the existing
       in-process restart remains usable instead of turning absence into a noisy
       server error.

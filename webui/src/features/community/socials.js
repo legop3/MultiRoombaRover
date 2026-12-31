@@ -1,4 +1,4 @@
-export function getSessionSocials(state) {
+function getSessionSocials(state) {
   const socials = state?.session?.socials;
   return Array.isArray(socials) ? socials : [];
 }

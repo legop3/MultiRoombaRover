@@ -7,7 +7,6 @@ const { buildBatteryStatusEmbed, buildBatteryCaption } = require('../batteryEmbe
 function createBusEventHandler(deps) {
   const { logger, config, discordConfig, roverManager, rovers, schedulePresenceRotation, formatDuration, sendToChannel } = deps;
   const ADMIN_ALERT_EVENT_TYPES = new Set(['rover.online', 'rover.offline', 'rover.dockGuard', 'rover.helpNeeded', 'rover.helpCleared', 'battery.warn', 'battery.urgent', 'battery.docked', 'battery.undocked', 'battery.charging.start', 'battery.charging.stop', 'battery.locked', 'battery.unlocked']);
-  let skippedFirstModeAnnouncement = false;
 
   function buildEmbed({ title, description, color, includeSiteUrl = true }) {
     const embed = new EmbedBuilder().setTitle(title || 'Update').setColor(color || 0x2196f3);
@@ -48,21 +47,9 @@ function createBusEventHandler(deps) {
 
     switch (type) {
       case 'mode.changed':
-        if (!skippedFirstModeAnnouncement) { skippedFirstModeAnnouncement = true; schedulePresenceRotation(); break; }
-        schedulePresenceRotation();
-        break;
       case 'globalObjective.updated':
-        schedulePresenceRotation();
-        break;
-      case 'communityGoal.updated':
-        schedulePresenceRotation();
-        break;
       case 'rover.locked':
-        schedulePresenceRotation();
-        break;
       case 'rover.unlocked':
-        schedulePresenceRotation();
-        break;
       case 'rovers.allUnlocked':
         schedulePresenceRotation();
         break;

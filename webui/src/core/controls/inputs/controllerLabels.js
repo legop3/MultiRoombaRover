@@ -97,7 +97,7 @@ function compactSourceName(source, type) {
   return '-';
 }
 
-export function bindingForControllerAction(profile, actionId) {
+function bindingForControllerAction(profile, actionId) {
   const direct = profile?.bindings?.[actionId];
   if (direct?.sources?.length) return { binding: direct, direction: null };
   if (profile?.calibration?.driveMode === 'tank' && actionId === 'cameraUp') {

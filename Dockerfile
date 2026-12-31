@@ -158,6 +158,8 @@ COPY server/index.js server/package.json server/package-lock.json ./
 COPY server/src ./src
 COPY server/assets ./assets
 COPY server/prompts ./prompts
+# Administrator recovery and media diagnostics are run inside the container.
+COPY server/scripts ./scripts
 
 ENV NODE_ENV=production \
     SERVER_DATA_DIR=/data \

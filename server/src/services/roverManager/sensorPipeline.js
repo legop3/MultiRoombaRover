@@ -110,11 +110,6 @@ function createSensorPipeline(deps) {
         title: 'Private Safety',
         message: `${roverId} ${mode} safety triggered.`,
       });
-      publishEvent({
-        source: 'roverManager',
-        type: 'rover.privateSafetyTriggered',
-        payload: { roverId, mode, cooldownMs, backoffMs, backoffSpeed, backoffDrive: explicitBackoffDrive },
-      });
     }
   }
 

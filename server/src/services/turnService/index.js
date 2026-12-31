@@ -455,7 +455,7 @@ function recordActivity(roverId, socketId) {
   }
 }
 
-modeEvents.on('change', (mode) => {
+modeEvents.on('change', () => {
   driverQueues.forEach((_, roverId) => syncState(roverId));
 });
 
@@ -483,8 +483,7 @@ function reapStaleDrivers() {
 
 /*
   Stale cleanup should run for the lifetime of the server, but it should not by
-  itself keep short-lived tools or the Node test runner alive after their work
-  has completed.
+  itself keep short-lived tools alive after their work has completed.
 */
 setInterval(reapStaleDrivers, STALE_REAPER_MS).unref();
 
