@@ -4,6 +4,7 @@ import { PermissionChoices, AccessRequests } from './UserAccessPanel.jsx';
 // Scope: Keeps list, detail, signal, status, feature-state, and raw JSON editing local to this feature.
 import { useEffect, useState } from 'react';
 import CardFrame from '../components/CardFrame/index.jsx';
+import { useConfirm } from '../components/Popup/useConfirm.js';
 import Tabs, { Tab, TabList, TabPanel, TabPanels } from '../components/Tabs/index.jsx';
 import { useSocket } from '../context/SocketContext.jsx';
 import {
@@ -140,6 +141,7 @@ function SignalsCard({ user, onAddSignal, onRemoveSignal }) {
 }
 
 function FeatureStateCard({ user, onSaveFeature, onDeleteFeature }) {
+  const confirm = useConfirm();
   const namespaces = Object.keys(user?.features || {}).sort();
   const initialNamespace = namespaces[0] || '';
   const [namespace, setNamespace] = useState(initialNamespace);
@@ -164,7 +166,7 @@ function FeatureStateCard({ user, onSaveFeature, onDeleteFeature }) {
   const remove = async () => {
     const ns = namespace.trim();
     if (!ns) return;
-    if (!window.confirm(`Delete feature state "${ns}" from ${user.id}?`)) return;
+    if (!await confirm(`Delete feature state "${ns}" from ${user.id}?`, 'Delete')) return;
     await onDeleteFeature(ns);
     // The selected namespace no longer exists after deletion. Reset the local
     // editor directly instead of mirroring new props through an effect.
@@ -215,6 +217,7 @@ function RawRecordCard({ user }) {
 }
 
 export default function IdentityDatabasePanel({ lockdown }) {
+  const confirm = useConfirm();
   const socket = useSocket();
   const [query, setQuery] = useState('');
   const [search, setSearch] = useState('');
@@ -277,8 +280,8 @@ export default function IdentityDatabasePanel({ lockdown }) {
               <TabList><Tab id="permissions">Permissions</Tab>{lockdown && <Tab id="signals">Signals</Tab>}
                 {lockdown && <Tab id="features">Feature state</Tab>}{lockdown && <Tab id="raw">Raw JSON</Tab>}</TabList>
               <TabPanels><TabPanel id="permissions"><PermissionChoices permissions={data.permissions} busy={saving}
-                onReset={() => {
-                  if (window.confirm(`Reset all permission overrides for ${data.selected?.nickname || selectedId} to the server defaults?`)) {
+                onReset={async () => {
+                  if (await confirm(`Reset all permission overrides for ${data.selected?.nickname || selectedId} to the server defaults?`, 'Reset')) {
                     change('access:reset', { userId: selectedId });
                   }
                 }}

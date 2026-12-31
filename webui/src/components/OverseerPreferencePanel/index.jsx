@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useSessionActions, useSessionSelector } from '../../context/SessionContext.jsx';
 import { useSettingsNamespace } from '../../settings/index.js';
 import CardFrame from '../CardFrame/index.jsx';
+import Popup from '../Popup/index.jsx';
 
 function formatUpdatedAt(value) {
   const timestamp = Number(value);
@@ -16,27 +17,11 @@ function OverseerMemoryPopup({ memory, onClose }) {
   const updatedAt = formatUpdatedAt(memory?.updatedAt);
 
   return (
-    <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-1"
-      onClick={onClose}
-    >
-      <div className="w-full max-w-2xl" onClick={(event) => event.stopPropagation()}>
-        <CardFrame
-          title="Overseer memory"
-          meta={updatedAt ? `Updated ${updatedAt}` : null}
-          actions={
-            <button type="button" onClick={onClose} className="button-dark px-1 py-0.25 text-[0.75rem]">
-              Close
-            </button>
-          }
-          bodyClassName="p-0.5 text-xs"
-        >
-          {/* The memory is rendered as the server's existing plain-text summary so
-              this popup stays consistent with the overseer/admin debug display. */}
-          <pre className="surface max-h-[70vh] overflow-y-auto whitespace-pre-wrap wrap-break-word font-mono text-[0.72rem] text-slate-200">{summary}</pre>
-        </CardFrame>
-      </div>
-    </div>
+    <Popup title="Overseer memory" meta={updatedAt ? `Updated ${updatedAt}` : null} size="lg" onClose={onClose}>
+      {/* The memory is rendered as the server's existing plain-text summary so
+          this popup stays consistent with the overseer/admin debug display. */}
+      <pre className="surface whitespace-pre-wrap wrap-break-word font-mono text-[0.72rem] text-slate-200">{summary}</pre>
+    </Popup>
   );
 }
 

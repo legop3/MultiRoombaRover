@@ -3,6 +3,7 @@
 // Scope: Transfers large bytes over one-use HTTP URLs while protected socket actions own authorization and restart intent.
 import { useEffect, useState } from 'react';
 import CardFrame from '../../components/CardFrame/index.jsx';
+import { useConfirm } from '../../components/Popup/useConfirm.js';
 import {
   confirmFullRestore,
   createFullBackup,
@@ -24,6 +25,7 @@ function formatBytes(value) {
 }
 
 export default function BackupRestorePanel({ socket, runSensitive }) {
+  const confirm = useConfirm();
   const [backupBusy, setBackupBusy] = useState(false);
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [backupFile, setBackupFile] = useState(null);
@@ -87,8 +89,9 @@ export default function BackupRestorePanel({ socket, runSensitive }) {
 
   async function restore() {
     if (!validatedRestore) return;
-    const confirmed = window.confirm(
+    const confirmed = await confirm(
       'Replace the complete server data folder with this backup and restart the application? Configuration, administrators, identities, history, and media will all be replaced.',
+      'Replace and restart',
     );
     if (!confirmed) return;
     setRestoreBusy(true);

@@ -6,6 +6,7 @@ import { useSocket } from '../../context/SocketContext.jsx';
 import { useSessionSelector } from '../../context/SessionContext.jsx';
 import { isFeatureEnabled } from '../../lib/features.js';
 import CardFrame from '../CardFrame/index.jsx';
+import { useConfirm } from '../Popup/useConfirm.js';
 
 const EMPTY_CORNERS = {
   topLeft: 0,
@@ -78,6 +79,7 @@ function BalanceBoardPanelContent() {
   const role = useSessionSelector((state) => state.session?.role || null);
   const [frame, setFrame] = useState(EMPTY_FRAME);
   const [unpairing, setUnpairing] = useState(false);
+  const confirm = useConfirm();
   const [zeroRequesting, setZeroRequesting] = useState(false);
   const [resettingRecord, setResettingRecord] = useState(false);
 
@@ -129,9 +131,9 @@ function BalanceBoardPanelContent() {
   const calibration = board?.calibration || null;
   const zeroing = Boolean(calibration?.active);
 
-  const zero = () => {
+  const zero = async () => {
     if (zeroRequesting || zeroing || !board?.connected) return;
-    if (!window.confirm('Use the board’s current load as zero? Keep everything still for ten seconds.')) return;
+    if (!await confirm('Use the board’s current load as zero? Keep everything still for ten seconds.', 'Set zero')) return;
     setZeroRequesting(true);
     socket.emit('balanceBoard:zero', {}, (response = {}) => {
       setZeroRequesting(false);
@@ -139,9 +141,9 @@ function BalanceBoardPanelContent() {
     });
   };
 
-  const unpair = () => {
+  const unpair = async () => {
     if (unpairing || !board?.paired) return;
-    if (!window.confirm('Unpair this Balance Board and require the red Sync button to pair it again?')) return;
+    if (!await confirm('Unpair this Balance Board and require the red Sync button to pair it again?', 'Unpair')) return;
     setUnpairing(true);
     socket.emit('balanceBoard:unpair', {}, (response = {}) => {
       setUnpairing(false);
@@ -153,9 +155,9 @@ function BalanceBoardPanelContent() {
     });
   };
 
-  const resetRecord = () => {
+  const resetRecord = async () => {
     if (resettingRecord) return;
-    if (!window.confirm('Reset the highest weight record?')) return;
+    if (!await confirm('Reset the highest weight record?', 'Reset')) return;
     setResettingRecord(true);
     socket.emit('balanceBoard:resetRecord', {}, (response = {}) => {
       setResettingRecord(false);

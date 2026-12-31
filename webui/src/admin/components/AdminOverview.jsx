@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import CardFrame from '../../components/CardFrame/index.jsx';
+import { useConfirm } from '../../components/Popup/useConfirm.js';
 import {
   checkForApplicationUpdate,
   getApplicationLifecycleStatus,
@@ -17,6 +18,7 @@ function formatDate(value) {
 }
 
 export default function AdminOverview({ snapshot, socket, runSensitive, onSnapshot }) {
+  const confirm = useConfirm();
   const config = snapshot.configuration;
   const [restartRequested, setRestartRequested] = useState(false);
   const [lifecycle, setLifecycle] = useState(null);
@@ -82,7 +84,7 @@ export default function AdminOverview({ snapshot, socket, runSensitive, onSnapsh
   }, [restartRequested, socket]);
 
   async function restore(revision) {
-    if (!window.confirm(`Restore configuration revision ${revision}? This creates and immediately applies a new active revision.`)) return;
+    if (!await confirm(`Restore configuration revision ${revision}? This creates and immediately applies a new active revision.`, 'Restore')) return;
     try {
       const response = await runSensitive(() => restoreConfigurationRevision(socket, {
         revision,
@@ -95,7 +97,7 @@ export default function AdminOverview({ snapshot, socket, runSensitive, onSnapsh
   }
 
   async function restart() {
-    if (!window.confirm('Restart the MultiRover application now? Connected rovers and browsers will disconnect briefly; the server host will not reboot.')) return;
+    if (!await confirm('Restart the MultiRover application now? Connected rovers and browsers will disconnect briefly; the server host will not reboot.', 'Restart')) return;
     setRestartRequested(true);
     try {
       await runSensitive(() => restartApplication(socket));
@@ -117,7 +119,7 @@ export default function AdminOverview({ snapshot, socket, runSensitive, onSnapsh
   async function update() {
     const tag = containerTag === null ? undefined : containerTag.trim();
     const target = tag === undefined ? lifecycle.targetImage : `${lifecycle.repository}:${tag}`;
-    if (!window.confirm(`Pull ${target} and replace the application container now? The page will reconnect automatically.`)) return;
+    if (!await confirm(`Pull ${target} and replace the application container now? The page will reconnect automatically.`, 'Update')) return;
     try {
       const response = await runSensitive(() => updateApplication(socket, tag));
       setLifecycle(response.lifecycle);

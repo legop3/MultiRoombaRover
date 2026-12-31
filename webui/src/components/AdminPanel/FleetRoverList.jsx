@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useSession } from '../../context/SessionContext.jsx';
 import CardFrame from '../CardFrame/index.jsx';
+import { useConfirm } from '../Popup/useConfirm.js';
 import RoverLabel from '../RoverLabel/index.jsx';
 import SpeakerControls from './SpeakerControls.jsx';
 
@@ -13,6 +14,7 @@ function rowBackground(rover) {
 }
 
 export default function FleetRoverList({ roster, fleet, records, managementError, selectedId, onSelect, isLockdownAdmin }) {
+  const confirm = useConfirm();
   const { lockRover, requestControl, rebootRover, updateRover, updateAllRovers, setSpeaker } = useSession();
   const [rebootStates, setRebootStates] = useState({});
   const [updateStates, setUpdateStates] = useState({});
@@ -35,7 +37,7 @@ export default function FleetRoverList({ roster, fleet, records, managementError
 
   const handleReboot = async (rover) => {
     if (!rover?.id) return;
-    const ok = window.confirm(`Reboot rover "${rover.name || rover.id}" now?`);
+    const ok = await confirm(`Reboot rover "${rover.name || rover.id}" now?`, 'Reboot');
     if (!ok) return;
     setRebootStates((prev) => ({ ...prev, [rover.id]: true }));
     try {
@@ -49,8 +51,9 @@ export default function FleetRoverList({ roster, fleet, records, managementError
 
   const handleUpdate = async (rover) => {
     if (!rover?.id) return;
-    const ok = window.confirm(
+    const ok = await confirm(
       `Update rover "${rover.name || rover.id}" now? The rover will git pull the repo, run the roverd installer, and may disconnect while services restart.`,
+      'Update',
     );
     if (!ok) return;
     setUpdateStates((prev) => ({ ...prev, [rover.id]: true }));
@@ -72,8 +75,9 @@ export default function FleetRoverList({ roster, fleet, records, managementError
     const roverCount = roster.filter((rover) => rover?.id).length;
     if (roverCount === 0) return;
 
-    const ok = window.confirm(
+    const ok = await confirm(
       `Update all ${roverCount} rover${roverCount === 1 ? '' : 's'} now? Each rover will run its self-update and reboot if the update starts successfully.`,
+      'Update all',
     );
     if (!ok) return;
 

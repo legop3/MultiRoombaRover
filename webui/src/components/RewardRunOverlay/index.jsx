@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSocket } from '../../context/SocketContext.jsx';
 import { useSettingsNamespace } from '../../settings/index.js';
 import { AUDIO_SETTINGS_DEFAULTS } from '../../settings/namespaces.js';
+import Popup from '../Popup/index.jsx';
 
 const SHOW_MS = 3200;
 
@@ -74,23 +75,19 @@ export default function RewardRunOverlay() {
   if (!overlay) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-120 flex items-center justify-center bg-black/75 px-1 py-1">
-      <div className="pointer-events-auto w-full max-w-2xl">
-        <div className="surface rounded-none border-2 border-cyan-300 bg-amber-100/95 px-1 py-1 text-center text-black shadow-2xl">
-          <div className="flex items-center justify-center gap-1 border-2 border-blue-600 bg-yellow-100 px-0.5 py-1">
-            <img src="/party1.gif" alt="" className="hidden shrink-0 sm:block" />
-            <div>
-            <p className="font-mono text-2xl font-bold text-red-700 sm:text-3xl">
-              Running event: {overlay.rewardName}!
-            </p>
-            <p className="font-mono text-xl font-bold text-blue-800 sm:text-2xl">
-              {overlay.count}/{overlay.goal}
-            </p>
-            </div>
-            <img src="/party2.gif" alt="" className="hidden shrink-0 sm:block" />
-          </div>
+    <Popup title="Event started" size="lg" layer="notice" interactive={false} bodyClassName="p-0.5">
+      <div className="flex items-center justify-center gap-1 border-2 border-blue-600 bg-yellow-100 px-0.5 py-1 text-center">
+        <img src="/party1.gif" alt="" className="hidden shrink-0 sm:block" />
+        <div>
+          <p className="font-mono text-2xl font-bold text-red-700 sm:text-3xl">
+            Running event: {overlay.rewardName}!
+          </p>
+          <p className="font-mono text-xl font-bold text-blue-800 sm:text-2xl">
+            {overlay.count}/{overlay.goal}
+          </p>
         </div>
+        <img src="/party2.gif" alt="" className="hidden shrink-0 sm:block" />
       </div>
-    </div>
+    </Popup>
   );
 }

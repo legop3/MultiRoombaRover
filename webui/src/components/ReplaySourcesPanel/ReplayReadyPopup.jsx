@@ -1,8 +1,9 @@
 // Replay Ready Popup
 // Purpose: Presents the latest delivered replay video, whether Discord-hosted or served by the rover server.
-// Scope: Owns the ephemeral modal shell, immediate video loading, and click-outside close behavior.
+// Scope: Owns immediate video loading and automatic closing; Popup owns the modal shell.
 import { useCallback, useEffect, useRef } from 'react';
 import CardFrame from '../CardFrame/index.jsx';
+import Popup from '../Popup/index.jsx';
 
 const CLOSE_AFTER_VIDEO_END_MS = 5000;
 const CLOSE_IF_VIDEO_NEVER_PLAYS_MS = 10000;
@@ -82,14 +83,11 @@ export default function ReplayReadyPopup({ replay, onClose, variant = 'modal' })
 
   if (!videoUrl) return null;
 
-  const isPanel = variant === 'panel';
-  const isFloatingPanel = variant === 'floating-panel';
-  const isModal = !isPanel && !isFloatingPanel;
   const title = String(replay?.title || 'Replay').trim() || 'Replay';
   const messageUrl = normalizeUrl(replay?.messageUrl);
   const meta = formatBytes(replay?.size) || null;
-  const actions = (
-    <div className="flex items-center gap-0.5">
+  const links = (
+    <>
       <a href={videoUrl} target="_blank" rel="noreferrer" className="button-dark px-1 py-0.25 text-[0.72rem]">
         Open video
       </a>
@@ -98,18 +96,22 @@ export default function ReplayReadyPopup({ replay, onClose, variant = 'modal' })
           Discord
         </a>
       ) : null}
-      <button type="button" onClick={onClose} className="button-dark px-1 py-0.25 text-[0.72rem]">
-        Close
-      </button>
-    </div>
+    </>
   );
 
-  if (isFloatingPanel) {
+  if (variant === 'floating-panel') {
     return (
       <CardFrame
         title={title}
         meta={meta}
-        actions={actions}
+        actions={(
+          <>
+            {links}
+            <button type="button" onClick={onClose} className="button-dark px-1 py-0.25 text-[0.72rem]">
+              Close
+            </button>
+          </>
+        )}
         clipOverflow={false}
         bodyClassName="p-0.5"
       >
@@ -133,17 +135,9 @@ export default function ReplayReadyPopup({ replay, onClose, variant = 'modal' })
     );
   }
 
-  const card = (
-    <CardFrame
-      title={title}
-      meta={meta}
-      actions={actions}
-      fillHeight={isPanel || isModal}
-      clipOverflow={false}
-      className={isModal ? 'h-full w-full' : ''}
-      bodyClassName={`${isPanel || isModal ? 'flex min-h-0 flex-1 flex-col' : ''} space-y-0.5 p-0.5 text-sm text-slate-200`}
-    >
-      <div className={`${isPanel || isModal ? 'min-h-0 flex-1' : ''} overflow-hidden rounded-sm bg-black`}>
+  return (
+    <Popup title={title} meta={meta} actions={links} size="full" backdrop="solid" onClose={onClose}>
+      <div className="min-h-0 flex-1 overflow-hidden rounded-sm bg-black">
         <video
           key={videoUrl}
           src={videoUrl}
@@ -156,29 +150,9 @@ export default function ReplayReadyPopup({ replay, onClose, variant = 'modal' })
           // that video should fill the available viewport instead of behaving like
           // a centered dialog preview. object-contain preserves the replay frame
           // without cropping if the browser viewport is not the same aspect ratio.
-          className={`${isPanel ? 'h-full min-h-40' : isModal ? 'h-full object-contain' : 'aspect-video max-h-[72vh]'} w-full bg-black`}
+          className="h-full w-full bg-black object-contain"
         />
       </div>
-    </CardFrame>
-  );
-
-  if (isPanel) {
-    return <div className="flex h-full min-h-56 flex-col">{card}</div>;
-  }
-
-  return (
-    <div className="fixed inset-0 z-110 flex items-stretch justify-stretch bg-black" onClick={onClose} role="presentation">
-      <div
-        className="pointer-events-auto h-full w-full"
-        onClick={(event) => {
-          // The backdrop closes the popup, but clicks inside the fullscreen card
-          // must leave video controls and header actions usable.
-          event.stopPropagation();
-        }}
-        role="presentation"
-      >
-        {card}
-      </div>
-    </div>
+    </Popup>
   );
 }

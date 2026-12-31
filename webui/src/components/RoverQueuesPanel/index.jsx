@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSessionActions, useSessionSelector } from '../../context/SessionContext.jsx';
 import { useSharedClock } from '../../hooks/useSharedClock.js';
 import CardFrame from '../CardFrame/index.jsx';
+import { useConfirm } from '../Popup/useConfirm.js';
 import QueueTargetRow from '../QueueTargetRow/index.jsx';
 import { trackAnalyticsEvent } from '../../analytics/index.js';
 import { openExternalRover } from '../../lib/interInstanceTransfer.js';
@@ -100,6 +101,7 @@ export default function RoverQueuesPanel({
   disabledOverlay = '',
   fillHeight = false,
 }) {
+  const confirm = useConfirm();
   const role = useSessionSelector((state) => state.session?.role || null);
   const canLeaveRover = useSessionSelector((state) => state.session?.canLeaveRover !== false);
   const localRoster = useSessionSelector((state) => state.session?.roster ?? []);
@@ -171,7 +173,7 @@ export default function RoverQueuesPanel({
 
   async function handleRebootOwnRover() {
     if (rebootPending) return;
-    const ok = window.confirm(`Reboot your rover "${assignedRoverName}" now?`);
+    const ok = await confirm(`Reboot your rover "${assignedRoverName}" now?`, 'Reboot');
     if (!ok) return;
     setRebootPending(true);
     try {

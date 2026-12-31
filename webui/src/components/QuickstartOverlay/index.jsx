@@ -1,10 +1,10 @@
 // Quickstart Overlay
 // Purpose: First-run "welcome / get started" dialog shown on the driver page.
-// Scope: Responsive CardFrame modal; owns modal accessibility/dismissal; reuses nickname, keybind, social controls.
-import { useRef } from 'react';
+// Scope: Owns the welcome content shown in Popup; reuses nickname, keybind, social controls.
 import CardFrame from '../CardFrame/index.jsx';
 import ControlHint from '../ControlHint/index.jsx';
 import NicknameForm from '../NicknameForm/index.jsx';
+import Popup from '../Popup/index.jsx';
 import SocialButton from '../SocialButton/index.jsx';
 import KeyPill from '../KeyPill.jsx';
 import { useSessionSelector } from '../../context/SessionContext.jsx';
@@ -79,7 +79,6 @@ export default function QuickstartOverlay({
   onClose,
 }) {
   const isDesktop = layout === 'desktop';
-  const dialogRef = useRef(null);
 
   if (!visible) return null;
 
@@ -89,75 +88,41 @@ export default function QuickstartOverlay({
     onToggleShowOnLoad?.(keepShowing);
   };
 
-  // Dismiss when clicking anywhere outside the dialog card.
-  const handleScrimClick = (event) => {
-    if (!dialogRef.current?.contains(event.target)) onClose?.();
-  };
-
   return (
-    <div
-      className="fixed inset-0 z-40 overflow-y-auto bg-black/75 p-1"
-      onClick={handleScrimClick}
-    >
-      <div className="mx-auto flex min-h-full w-full max-w-3xl items-center justify-center py-1">
-        <div
-          ref={dialogRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Welcome!"
-          className="w-full min-w-0"
-        >
-          <CardFrame
-            title="Welcome! To get started"
-            className="w-full"
-            bodyClassName="space-y-0.5 p-0.5 text-base"
-            actions={(
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close"
-                className="button-dark px-0.5 py-0.5 text-lg leading-none"
-              >
-                ×
-              </button>
-            )}
-          >
-            <div className={`grid min-w-0 gap-0.5 ${isDesktop ? 'md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]' : 'grid-cols-1'}`}>
-              <section className="min-w-0 space-y-0.5">
-                <CardFrame title='To get started:'>
-                {isDesktop ? <DesktopQuickstart /> : <MobileQuickstart />}
-                </CardFrame>
-              </section>
-              <section className="min-w-0 space-y-0.5">
-                <CardFrame title="Set your nickname" bodyClassName="space-y-0.5 p-0.5 text-base">
-                  <p className="text-sm font-semibold text-slate-200">Nicknames are assigned randomly by default, you can change yours here.</p>
-                  <NicknameForm compact />
-                </CardFrame>
-                <DiscordQuickstartCard />
-              </section>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-0.5 border-t border-neutral-500/50 pt-0.5 text-sm">
-              <label className="flex items-center gap-0.5 text-slate-300">
-                <input
-                  type="checkbox"
-                  checked={!showOnLoad}
-                  onChange={handleCheckbox}
-                  className="accent-cyan-500"
-                />
-                <span>Don&apos;t show again</span>
-              </label>
-              <button
-                type="button"
-                onClick={onClose}
-                className="button-dark bg-green-600 px-1 py-0.5 text-base hover:border-green-100 hover:bg-green-400 border-green-400"
-              >
-                Got it! Let me in!
-              </button>
-            </div>
+    <Popup title="Welcome! To get started" size="xl" onClose={onClose} bodyClassName="space-y-0.5 p-0.5 text-base">
+      <div className={`grid min-w-0 gap-0.5 ${isDesktop ? 'md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]' : 'grid-cols-1'}`}>
+        <section className="min-w-0 space-y-0.5">
+          <CardFrame title='To get started:'>
+          {isDesktop ? <DesktopQuickstart /> : <MobileQuickstart />}
           </CardFrame>
-        </div>
+        </section>
+        <section className="min-w-0 space-y-0.5">
+          <CardFrame title="Set your nickname" bodyClassName="space-y-0.5 p-0.5 text-base">
+            <p className="text-sm font-semibold text-slate-200">Nicknames are assigned randomly by default, you can change yours here.</p>
+            <NicknameForm compact />
+          </CardFrame>
+          <DiscordQuickstartCard />
+        </section>
       </div>
-    </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-0.5 border-t border-neutral-500/50 pt-0.5 text-sm">
+        <label className="flex items-center gap-0.5 text-slate-300">
+          <input
+            type="checkbox"
+            checked={!showOnLoad}
+            onChange={handleCheckbox}
+            className="accent-cyan-500"
+          />
+          <span>Don&apos;t show again</span>
+        </label>
+        <button
+          type="button"
+          onClick={onClose}
+          className="button-dark bg-green-600 px-1 py-0.5 text-base hover:border-green-100 hover:bg-green-400 border-green-400"
+        >
+          Got it! Let me in!
+        </button>
+      </div>
+    </Popup>
   );
 }

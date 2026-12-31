@@ -1,19 +1,22 @@
 import { useState } from 'react';
 import { useSession } from '../../context/SessionContext.jsx';
 import LlmCommentaryPanel from './LlmCommentaryPanel.jsx';
+import { useConfirm } from '../Popup/useConfirm.js';
 import OverseerControlPanel from './OverseerControlPanel.jsx';
 import ReplaySnapshotHealth from './ReplaySnapshotHealth.jsx';
 import AdminIpLogPanel from './AdminIpLogPanel.jsx';
 
 export default function FleetMonitoring({ roster }) {
+  const confirm = useConfirm();
   const { session, llmControl, overseerControl, adminLogs, llmCommentaryState, overseerControlState } = useSession();
   const [clearingLlmHistory, setClearingLlmHistory] = useState(false);
   const [clearingOverseerHistory, setClearingOverseerHistory] = useState(false);
   const health = session?.health || null;
 
   const handleClearLlmHistory = async () => {
-    const ok = window.confirm(
+    const ok = await confirm(
       'Clear LLM commentary history now? This resets chat context, bot memory, and rover activity metrics for narration.',
+      'Clear',
     );
     if (!ok) return;
     setClearingLlmHistory(true);
@@ -27,7 +30,7 @@ export default function FleetMonitoring({ roster }) {
   };
 
   const handleClearOverseerHistory = async () => {
-    const ok = window.confirm('Clear Overseer Control history now?');
+    const ok = await confirm('Clear Overseer Control history now?', 'Clear');
     if (!ok) return;
     setClearingOverseerHistory(true);
     try {

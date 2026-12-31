@@ -2,6 +2,7 @@
 // Purpose: Collects recent password proof for sensitive administrative mutations without storing it in page state longer than necessary.
 // Scope: Handles confirmation presentation only; retry ownership remains in AdminApp.
 import { useState } from 'react';
+import Popup from '../../components/Popup/index.jsx';
 
 export default function PasswordConfirmationDialog({ open, busy, error, onCancel, onConfirm }) {
   const [password, setPassword] = useState('');
@@ -21,10 +22,10 @@ export default function PasswordConfirmationDialog({ open, busy, error, onCancel
   }
 
   return (
-    <div className="fixed inset-0 z-1000 flex items-center justify-center bg-black/75 p-2">
-      <form className="w-full max-w-sm border border-neutral-500/70 bg-neutral-900 p-1 text-slate-100 shadow-2xl" onSubmit={submit}>
-        <h2 className="text-base font-semibold">Confirm password</h2>
-        <p className="mt-0.5 text-xs text-slate-400">This sensitive action requires recent confirmation of your administrator password.</p>
+    // A request already being checked cannot be cancelled, so closing is disabled while busy.
+    <Popup title="Confirm password" size="sm" onClose={busy ? null : cancel} bodyClassName="p-1">
+      <form onSubmit={submit}>
+        <p className="text-xs text-slate-400">This sensitive action requires recent confirmation of your administrator password.</p>
         <input
           autoFocus
           autoComplete="current-password"
@@ -39,6 +40,6 @@ export default function PasswordConfirmationDialog({ open, busy, error, onCancel
           <button type="submit" className="button-dark" disabled={busy || !password}>{busy ? 'Confirming…' : 'Confirm'}</button>
         </div>
       </form>
-    </div>
+    </Popup>
   );
 }

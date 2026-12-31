@@ -3,6 +3,7 @@
 // Scope: Edits and saves one complete configuration document as one immutable revision.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import CardFrame from '../../components/CardFrame/index.jsx';
+import { useConfirm } from '../../components/Popup/useConfirm.js';
 import { importAdminConfigurationFile, updateConfiguration } from '../api.js';
 import SchemaConfigurationForm from './SchemaConfigurationForm.jsx';
 
@@ -11,6 +12,7 @@ function clone(value) {
 }
 
 export default function ConfigurationEditor({ snapshot, socket, runSensitive, onSnapshot, onReload }) {
+  const confirm = useConfirm();
   const serverValue = snapshot?.configuration?.config;
   const schema = snapshot?.configuration?.schema;
   const revision = snapshot?.configuration?.revision;
@@ -106,8 +108,9 @@ export default function ConfigurationEditor({ snapshot, socket, runSensitive, on
       operator-selected file. Administrator accounts remain owned by the
       initialized database and are never imported from this screen.
     */
-    const confirmed = window.confirm(
+    const confirmed = await confirm(
       'Replace the current configuration with this YAML file and apply it now? Any unsaved edits will be discarded. Administrator accounts in the file will be ignored.',
+      'Replace and apply',
     );
     if (!confirmed) return;
 

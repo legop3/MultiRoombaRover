@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useSessionActions } from '../../context/SessionContext.jsx';
 import CardFrame from '../../components/CardFrame/index.jsx';
+import { useConfirm } from '../../components/Popup/useConfirm.js';
 function PtzPresetPanel({ ptz }) {
+  const confirm = useConfirm();
   const {
     ptzListPresets,
     ptzGotoPreset,
@@ -71,7 +73,7 @@ function PtzPresetPanel({ ptz }) {
 
   const removePreset = async (preset) => {
     if (!isPresetAdmin || busy || !preset?.token) return;
-    const confirmed = window.confirm(`Remove preset "${preset.name}"?`);
+    const confirmed = await confirm(`Remove preset "${preset.name}"?`, 'Remove');
     if (!confirmed) return;
     setBusy(`remove:${preset.token}`);
     try {

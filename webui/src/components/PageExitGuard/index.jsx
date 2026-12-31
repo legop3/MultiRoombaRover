@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { createPortal, flushSync } from 'react-dom';
+import { flushSync } from 'react-dom';
 import { useBlocker } from 'react-router-dom';
 import { useSessionSelector } from '../../context/SessionContext.jsx';
+import Popup from '../Popup/index.jsx';
 
 export default function PageExitGuard() {
   const shouldBlock = useSessionSelector((state) => state.session?.canLeaveRover === false);
@@ -67,27 +68,17 @@ export default function PageExitGuard() {
     if (blocker.state === 'blocked') blocker.reset();
   }
 
-  return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="page-exit-warning"
-      className="fixed inset-0 z-[2147483647] flex flex-col items-center justify-between gap-4 bg-black p-6 text-center text-white"
-      onKeyDown={(event) => {
-        event.stopPropagation();
-        if (event.key === 'Escape') dismiss();
-      }}
-    >
-      <p id="page-exit-warning" className="text-[clamp(3rem,10vw,10rem)] font-bold leading-tight">
-        Please dock your rover!
-      </p>
-      <button type="button" autoFocus className="button-dark px-8 py-4 text-3xl" onClick={dismiss}>
-        Okay
-      </button>
-      <p aria-hidden="true" className="text-[clamp(3rem,10vw,10rem)] font-bold leading-tight">
-        Please dock your rover!
-      </p>
-    </div>,
-    document.body,
+  return (
+    <Popup ariaLabel="Please dock your rover!" layer="critical" backdrop="solid" onClose={dismiss} frameless>
+      {/* The browser's own leave-page dialog covers the middle of the screen, so
+          the warning is repeated at the top and bottom to stay readable around it. */}
+      <div className="flex shrink-0 grow flex-col items-center justify-between gap-4 p-6 text-center text-white">
+        <p className="text-[clamp(3rem,10vw,10rem)] font-bold leading-tight">Please dock your rover!</p>
+        <button type="button" autoFocus className="button-dark px-8 py-4 text-3xl" onClick={dismiss}>
+          Okay
+        </button>
+        <p aria-hidden="true" className="text-[clamp(3rem,10vw,10rem)] font-bold leading-tight">Please dock your rover!</p>
+      </div>
+    </Popup>
   );
 }

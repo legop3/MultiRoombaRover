@@ -46,7 +46,7 @@ export default function AlertFeed({ scale = 1, opacity = 0.6 }) {
 
   return (
     <div
-      className="pointer-events-none fixed top-0.5 left-1/2 z-50 flex w-max max-w-[80vw] flex-col items-center gap-0.5"
+      className="pointer-events-none fixed top-0.5 left-1/2 z-250 flex w-max max-w-[80vw] flex-col items-center gap-0.5"
       style={{ transform: `translateX(-50%) scale(${scale})`, transformOrigin: 'top center' }}
       aria-live="polite"
     >

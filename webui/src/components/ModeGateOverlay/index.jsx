@@ -11,6 +11,8 @@ import ChatPanel from '../ChatPanel/index.jsx';
 import { InterInstanceBrowserFrame } from '../InterInstancePanel/index.jsx';
 import { isFeatureEnabled } from '../../lib/features.js';
 import DriverAdCard from '../DriverAdCard/index.jsx';
+import CardFrame from '../CardFrame/index.jsx';
+import Popup from '../Popup/index.jsx';
 
 const PRIVILEGED_ROLES = new Set(['admin', 'lockdown']);
 const LOCKDOWN_ROLES = new Set(['lockdown']);
@@ -78,8 +80,8 @@ export default function ModeGateOverlay() {
   const details = getModeDetails(serverMode || mode);
 
   return (
-    <div className="pointer-events-auto fixed inset-0 z-50 overflow-y-auto bg-black px-0.5 py-0.5">
-      <div className="mx-auto flex min-h-full w-full max-w-7xl flex-col gap-0.5">
+    <Popup ariaLabel={details.title} layer="gate" backdrop="solid" frameless>
+      <div className="mx-auto flex w-full max-w-7xl grow shrink-0 flex-col gap-0.5">
         {/*
           The access and external-instance cards live in a flexible center
           region. The ad remains a separate final row, so it stays centered at
@@ -88,11 +90,8 @@ export default function ModeGateOverlay() {
         */}
         <div className="flex min-h-0 flex-1 items-center justify-center">
           <div className="flex w-full min-w-0 flex-col items-center justify-center gap-0.5 lg:flex-row lg:items-center">
-            <div className="surface w-full max-w-md shrink-0 space-y-0.5 text-slate-100 shadow-2xl">
-              <div className="space-y-0.5">
-                <p className="text-lg font-semibold">{details.title}</p>
-                <p className="text-sm text-slate-300">{details.description}</p>
-              </div>
+            <CardFrame title={details.title} className="w-full max-w-md shrink-0 shadow-2xl" bodyClassName="space-y-0.5 p-0.5">
+              {details.description ? <p className="text-sm text-slate-300">{details.description}</p> : null}
               <div className="surface-muted space-y-0.5">
                 <p className="text-[0.7rem] tracking-wide text-slate-400">Reason for locking:</p>
                 <p className="text-lg font-semibold text-slate-100">
@@ -109,7 +108,7 @@ export default function ModeGateOverlay() {
               <div className='max-h-80 overflow-y-auto'>
                 <ChatPanel nicknameLayout="stacked" />
               </div>
-            </div>
+            </CardFrame>
             {interInstanceEnabled ? (
               /*
                 Give the mode-gate copy of the shared browser a stable width
@@ -135,6 +134,6 @@ export default function ModeGateOverlay() {
         */}
         <DriverAdCard className="mx-auto max-w-3xl" />
       </div>
-    </div>
+    </Popup>
   );
 }

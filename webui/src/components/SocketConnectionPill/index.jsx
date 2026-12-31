@@ -95,7 +95,7 @@ export default function SocketConnectionPill() {
   return (
     <div
       className={cls(
-        'fixed bottom-2 left-2 z-120 transition-opacity duration-500',
+        'fixed bottom-2 left-2 z-350 transition-opacity duration-500',
         !visible && 'hidden',
         faded ? 'opacity-0 pointer-events-none' : 'opacity-100',
       )}

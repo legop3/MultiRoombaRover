@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import './styles.css';
 import { useSessionSelector } from '../../context/SessionContext.jsx';
 import CardFrame from '../CardFrame/index.jsx';
+import Popup from '../Popup/index.jsx';
 import RoverQueuesPanel from '../RoverQueuesPanel/index.jsx';
 import { openExternalRover } from '../../lib/interInstanceTransfer.js';
 import { isFeatureEnabled } from '../../lib/features.js';
@@ -183,15 +184,22 @@ export function ExternalInstancesCompact({ onBrowse = null }) {
 }
 
 export function InterInstancePopup({ onClose }) {
+  const enabled = useInterInstanceEnabled();
+  const instances = useRemoteInstances();
+  if (!enabled) return null;
   return (
-    <div className="fixed inset-0 z-70 flex items-center justify-center bg-black/80 p-0.5">
-      <InterInstanceBrowserFrame
-        onClose={onClose}
-        scaledOverlay
-        className="inter-instance-overlay-frame w-fit @container-normal"
-        bodyClassName="inter-instance-overlay-body overflow-y-auto p-0.5"
-      />
-    </div>
+    <Popup title="External instances" size="fit" onClose={onClose} className="inter-instance-overlay-scale">
+      <InterInstanceBrowserContent instances={instances} />
+    </Popup>
+  );
+}
+
+// Shared by the popup and the mode gate so both show the same server cards.
+function InterInstanceBrowserContent({ instances, singleColumn = false }) {
+  return instances.length ? (
+    <InterInstanceCards instances={instances} singleColumn={singleColumn} />
+  ) : (
+    <p className="text-sm text-slate-500">No external instances discovered.</p>
   );
 }
 
@@ -232,11 +240,9 @@ function InterInstanceCards({ instances, centered = false, singleColumn = false 
 }
 
 export function InterInstanceBrowserFrame({
-  onClose = null,
   hideWhenEmpty = false,
   className = '',
   bodyClassName = 'p-0.5',
-  centered = false,
   scaledOverlay = false,
   singleColumn = false,
 }) {
@@ -244,29 +250,14 @@ export function InterInstanceBrowserFrame({
   const instances = useRemoteInstances();
   if (!enabled) return null;
   if (!instances.length && hideWhenEmpty) return null;
-  const actions = onClose ? (
-    <button type="button" className="button-dark" onClick={onClose}>
-      Close
-    </button>
-  ) : null;
-  /*
-    This frame is shared by the popup and the admin/lockdown overlay. Keeping
-    the wrapper here means those surfaces get the same external-instance card
-    without placing it inside the login card or duplicating layout behavior.
-  */
   return (
     <CardFrame
       title="External instances"
-      actions={actions}
       className={classNames(scaledOverlay && 'inter-instance-overlay-scale', className)}
       bodyClassName={bodyClassName}
       clipOverflow={false}
     >
-      {instances.length ? (
-        <InterInstanceCards instances={instances} centered={centered} singleColumn={singleColumn} />
-      ) : (
-        <p className="text-sm text-slate-500">No external instances discovered.</p>
-      )}
+      <InterInstanceBrowserContent instances={instances} singleColumn={singleColumn} />
     </CardFrame>
   );
 }
