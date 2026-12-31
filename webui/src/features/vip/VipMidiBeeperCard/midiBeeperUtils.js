@@ -536,3 +536,7 @@ export async function parseMidiFile(file) {
     parts,
   };
 }
+
+export function getNow() {
+  return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
+}

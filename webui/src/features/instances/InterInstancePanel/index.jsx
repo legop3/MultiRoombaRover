@@ -1,12 +1,12 @@
 // Inter Instance Panel
 // Purpose: Renders remote rover servers discovered through the inter-instance directory.
-// Scope: Owns external server metadata presentation while reusing RoverQueuesPanel for rover/queue rows.
+// Scope: Owns external server metadata presentation while reusing RoverQueueCard for rover/queue rows.
 import { useMemo } from 'react';
 import './styles.css';
 import { useSessionSelector } from '../../../core/session/SessionContext.jsx';
 import CardFrame from '../../../ui/CardFrame.jsx';
 import Popup from '../../../ui/Popup/index.jsx';
-import RoverQueuesPanel from '../../rovers/RoverQueuesPanel.jsx';
+import RoverQueueCard from '../../rovers/RoverQueueCard.jsx';
 import { openExternalRover } from '../interInstanceTransfer.js';
 import { isFeatureEnabled } from '../../../lib/features.js';
 import { useSettingsNamespace } from '../../../core/settings/index.js';
@@ -168,7 +168,7 @@ export function ExternalInstancesCompact({ onBrowse = null }) {
       */}
       {visible.map((remote) =>
         remote.online ? (
-          <RoverQueuesPanel
+          <RoverQueueCard
             key={remote.url}
             title={remote.instance?.name || remote.url}
             roster={remote.roster}
@@ -219,13 +219,13 @@ function InterInstanceCards({ instances, singleColumn = false }) {
             {/*
               The large browser should read as one card per external server:
               the server metadata, room snapshots, and the exact existing rover
-              queues panel are grouped together here. RoverQueuesPanel keeps its
+              queues panel are grouped together here. RoverQueueCard keeps its
               own CardFrame and default title, so this component only controls
               where that already-existing panel is placed.
             */}
             <>
               <RemoteMediaStrip remote={remote} />
-              <RoverQueuesPanel
+              <RoverQueueCard
                 roster={remote.roster}
                 externalInstance={remote}
                 disabledOverlay={getRemoteAvailability(remote).blocked ? getRemoteAvailability(remote).overlay : ''}

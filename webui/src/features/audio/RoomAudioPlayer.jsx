@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useSessionSelector } from '../../core/session/SessionContext.jsx';
 import { useSocket } from '../../core/socket/SocketContext.jsx';
-import { useSettingsNamespace } from '../../core/settings/index.js';
+import useAudioSettings from '../../hooks/useAudioSettings.js';
 import { RESTART_DELAY_MS, startWhepPlayback } from '../video/whepPlayback.js';
 import useWhepRestart from '../video/useWhepRestart.js';
 import useServerUrl from '../video/useServerUrl.js';
@@ -41,8 +41,8 @@ export default function RoomAudioPlayer() {
   const container = useRef(null);
   const streams = useSessionSelector((state) => state.session?.roomAudioStreams);
   const connected = useSessionSelector((state) => state.connected);
-  const { value } = useSettingsNamespace('audio');
-  const volume = value.masterVolume * value.roomVolume;
+  const { masterVolume, roomVolume } = useAudioSettings();
+  const volume = masterVolume * roomVolume;
   const play = useCallback(() => {
     const root = container.current;
     if (!root) return;

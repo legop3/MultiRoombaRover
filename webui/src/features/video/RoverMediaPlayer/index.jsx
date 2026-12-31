@@ -1,25 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { observeVideo } from '../networkTelemetry.js';
-import { startWhepPlayback } from '../whepPlayback.js';
-import useWhepRestart from '../useWhepRestart.js';
-import useServerUrl from '../useServerUrl.js';
-import { useTelemetrySelector } from '../../../core/telemetry/TelemetryContext.jsx';
-import {
-  mainBrushAudioTelemetryEqual,
-  selectMainBrushAudioTelemetry,
-} from '../../../core/telemetry/telemetryViews.js';
+// Rover Media Player
+// Purpose: Shows a rover's live video or snapshot fallback together with its audio and connection status.
+import { useEffect, useMemo, useRef } from 'react';
 import { useSessionSelector } from '../../../core/session/SessionContext.jsx';
-import { useVideoRequests } from '../useVideoRequests.js';
-import { useRoverSnapshots } from '../useSnapshotFeeds.js';
 import { useSettingsNamespace } from '../../../core/settings/index.js';
-import { AUDIO_SETTINGS_DEFAULTS } from '../../../core/settings/namespaces.js';
-import {
-  UNMUTE_RETRY_MS,
-  AUDIO_RETRY_MS,
-  BRUSH_CURRENT_THRESHOLD_MA,
-  DUCK_RELEASE_FADE_MS,
-} from './constants.js';
 import { getVideoFilterStyle } from '../../../lib/videoFilters.js';
+import { useRoverSnapshots } from '../useSnapshotFeeds.js';
+import { useVideoRequests } from '../useVideoRequests.js';
+import useAudioDebugLog from './useAudioDebugLog.js';
+import useDedicatedAudio from './useDedicatedAudio.js';
+import useRoverAudioGain from './useRoverAudioGain.js';
+import useRoverVideoPlayback from './useRoverVideoPlayback.js';
+import useVideoVisibilityGate from './useVideoVisibilityGate.js';
 
 function hasRoverAudioCapture(rover) {
   // The browser asks for the separate "<rover>-audio" WHEP source only when
@@ -29,75 +20,10 @@ function hasRoverAudioCapture(rover) {
   return Boolean(rover?.media?.audioCapture?.enabled && rover?.media?.audioCapture?.publishUrl);
 }
 
-function useVideoVisibilityGate(enabled) {
-  const containerRef = useRef(null);
-  const [observedVisibility, setObservedVisibility] = useState(false);
-
-  useEffect(() => {
-    /*
-      Some surfaces, notably /mini, intentionally keep video players warm while
-      they are visually hidden. The explicit opt-out must bypass every part of
-      this gate so those existing reconnect and rotation semantics do not change.
-    */
-    if (!enabled) {
-      return undefined;
-    }
-
-    const container = containerRef.current;
-    if (!container || typeof window === 'undefined' || typeof document === 'undefined') {
-      return undefined;
-    }
-
-    let intersectsViewport = true;
-    const publishVisibility = () => {
-      /*
-        IntersectionObserver covers media scrolled or laid out outside the
-        viewport, while the Page Visibility API covers an otherwise intersecting
-        player in a background browser tab. Video should run only when both are
-        true; dedicated rover audio is deliberately not connected to this state.
-      */
-      setObservedVisibility(intersectsViewport && document.visibilityState !== 'hidden');
-    };
-    const handlePageVisibilityChange = () => publishVisibility();
-
-    document.addEventListener('visibilitychange', handlePageVisibilityChange);
-
-    if (typeof IntersectionObserver !== 'function') {
-      /*
-        Page visibility is still a useful safe fallback on older browsers. We
-        cannot reliably infer scroll clipping without IntersectionObserver, so
-        the video remains active while the page itself is visible.
-      */
-      publishVisibility();
-      return () => document.removeEventListener('visibilitychange', handlePageVisibilityChange);
-    }
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        intersectsViewport = Boolean(entry?.isIntersecting);
-        publishVisibility();
-      },
-      {
-        // Match room-camera behavior: do not pre-connect video before it reaches the viewport.
-        root: null,
-        rootMargin: '0px',
-        threshold: 0,
-      },
-    );
-    observer.observe(container);
-
-    return () => {
-      observer.disconnect();
-      document.removeEventListener('visibilitychange', handlePageVisibilityChange);
-    };
-  }, [enabled]);
-
-  /*
-    Derive the opt-out directly instead of synchronizing it through an effect.
-    That makes disabling the gate immediate and avoids an unnecessary render for
-    /mini, whose behavior must remain permanently enabled.
-  */
-  return { containerRef, isVisible: enabled ? observedVisibility : true };
+function describePlayback(url, status, detail) {
+  if (!url) return 'waiting';
+  if (status === 'error') return `Error: ${detail || 'unknown'}`;
+  return detail ? `${status} (${detail})` : status;
 }
 
 export default function RoverMediaPlayer({
@@ -110,7 +36,6 @@ export default function RoverMediaPlayer({
   pauseVideoWhenHidden = null,
 }) {
   const assignedRoverId = useSessionSelector((state) => state.session?.assignment?.roverId ?? null);
-  const serverUrl = useServerUrl();
   const effectiveRoverId = roverId ?? assignedRoverId;
   const mode = useSessionSelector((state) => state.session?.mode || null);
   const configuredPauseHiddenRoverVideo = useSessionSelector(
@@ -181,39 +106,40 @@ export default function RoverMediaPlayer({
     effectiveRoverId ? autoSnapshots[effectiveRoverId] || null : null;
   const resolvedLabel =
     label || rosterEntry?.name || (effectiveRoverId ? `Rover ${effectiveRoverId}` : 'Rover');
-  const mainBrushTelemetry = useTelemetrySelector(
-    effectiveRoverId,
-    selectMainBrushAudioTelemetry,
-    mainBrushAudioTelemetryEqual,
-  );
-  const resolvedMainBrushTelemetry = sensors
-    ? {
-        mainBrushCurrentMa: sensors?.mainBrushCurrentMa ?? 0,
-        mainBrushOvercurrent: Boolean(sensors?.wheelOvercurrents?.mainBrush),
-      }
-    : mainBrushTelemetry;
-  const { restartToken, scheduleRestart } = useWhepRestart();
-  const { restartToken: audioRestartToken, scheduleRestart: scheduleAudioRestart } = useWhepRestart();
-  const videoRef = useRef(null);
-  const audioRef = useRef(null);
-  const audioPlayInterval = useRef(null);
-  const unmuteTimer = useRef(null);
-  const volumeFadeFrameRef = useRef(null);
-  const appliedVolumeRef = useRef(null);
-  const [status, setStatus] = useState('idle');
-  const [detail, setDetail] = useState(null);
-  const [audioStatus, setAudioStatus] = useState('idle');
-  const [audioDetail, setAudioDetail] = useState(null);
-  const [muted, setMuted] = useState(true);
   const hasDedicatedAudio = Boolean(resolvedAudioSessionInfo?.url);
   const usingSnapshot = videoMode === 'snapshot' || (!videoMode && !resolvedSessionInfo?.url);
-  const monitorVideo = monitorViewing && isVideoVisible && !usingSnapshot && Boolean(resolvedSessionInfo?.url);
-  useEffect(() => monitorVideo && effectiveRoverId
-    ? observeVideo(videoRef.current, String(effectiveRoverId)) : undefined, [monitorVideo, effectiveRoverId]);
+  const audioRef = useRef(null);
+  const audioGain = useRoverAudioGain(effectiveRoverId, sensors);
+  const logAudio = useAudioDebugLog({
+    audioRef,
+    label: resolvedLabel,
+    state: { hasDedicatedAudio, audioUrl: resolvedAudioSessionInfo?.url || null, ...audioGain },
+  });
 
-  const { value: audioSettings } = useSettingsNamespace('audio');
+  useEffect(() => {
+    logAudio('settings/update');
+  }, [logAudio]);
+
+  const { videoRef, videoStatus, videoDetail, videoMuted } = useRoverVideoPlayback({
+    forceMute,
+    hasDedicatedAudio,
+    isVisible: isVideoVisible,
+    logAudio,
+    monitorViewing,
+    networkSource: effectiveRoverId,
+    source: resolvedSessionInfo,
+    usingSnapshot,
+  });
+  const audio = useDedicatedAudio({
+    audioRef,
+    gain: audioGain.effectiveRoverGain,
+    logAudio,
+    networkSource: effectiveRoverId,
+    source: resolvedAudioSessionInfo,
+  });
+
   const { value: videoSettings } = useSettingsNamespace('video');
-  const videoFilterStyle = getVideoFilterStyle(videoSettings?.colorFilter);
+  const videoFilterStyle = getVideoFilterStyle(videoSettings.colorFilter);
   const mediaStyle = videoFilterStyle
     ? {
         // Apply the filter only to the camera pixels. The parent overlays remain unfiltered so
@@ -221,397 +147,6 @@ export default function RoverMediaPlayer({
         filter: videoFilterStyle,
       }
     : undefined;
-  const masterVolume = Number.isFinite(audioSettings?.masterVolume)
-    ? audioSettings.masterVolume
-    : AUDIO_SETTINGS_DEFAULTS.masterVolume;
-  const roverVolume = Number.isFinite(audioSettings?.roverVolume)
-    ? audioSettings.roverVolume
-    : AUDIO_SETTINGS_DEFAULTS.roverVolume;
-  const mainBrushDuckEnabled =
-    typeof audioSettings?.mainBrushDuckEnabled === 'boolean'
-      ? audioSettings.mainBrushDuckEnabled
-      : typeof audioSettings?.autoLevelEnabled === 'boolean'
-      ? audioSettings.autoLevelEnabled
-      : AUDIO_SETTINGS_DEFAULTS.mainBrushDuckEnabled;
-  const mainBrushDuckAmount = Number.isFinite(audioSettings?.mainBrushDuckAmount)
-    ? Math.max(0, Math.min(1, audioSettings.mainBrushDuckAmount))
-    : AUDIO_SETTINGS_DEFAULTS.mainBrushDuckAmount;
-  const baseRoverGain = Math.max(0, Math.min(1, masterVolume * roverVolume));
-  const mainBrushActive = Boolean(
-    (Number(resolvedMainBrushTelemetry?.mainBrushCurrentMa) || 0) > BRUSH_CURRENT_THRESHOLD_MA ||
-      resolvedMainBrushTelemetry?.mainBrushOvercurrent,
-  );
-  const duckGain = mainBrushDuckEnabled && mainBrushActive ? 1 - mainBrushDuckAmount : 1;
-  const effectiveRoverGain = Math.max(0, Math.min(1, baseRoverGain * duckGain));
-
-  const debugAudio = useMemo(() => {
-    if (typeof window === 'undefined') {
-      return false;
-    }
-    const params = new URLSearchParams(window.location.search);
-    return params.has('debugAudio');
-  }, []);
-
-  const audioDebugStateRef = useRef({
-    hasDedicatedAudio: false,
-    audioUrl: null,
-    mainBrushDuckEnabled: false,
-    mainBrushDuckAmount: 0,
-    mainBrushActive: false,
-    baseRoverGain: 0,
-    effectiveRoverGain: 0,
-  });
-  useEffect(() => {
-    audioDebugStateRef.current = {
-      hasDedicatedAudio,
-      audioUrl: resolvedAudioSessionInfo?.url || null,
-      mainBrushDuckEnabled,
-      mainBrushDuckAmount,
-      mainBrushActive,
-      baseRoverGain,
-      effectiveRoverGain,
-    };
-  }, [
-    hasDedicatedAudio,
-    resolvedAudioSessionInfo?.url,
-    mainBrushDuckEnabled,
-    mainBrushDuckAmount,
-    mainBrushActive,
-    baseRoverGain,
-    effectiveRoverGain,
-  ]);
-
-  const logAudio = useCallback(
-    (event, meta = {}) => {
-      if (!debugAudio) return;
-      const audioEl = audioRef.current;
-      const state = audioDebugStateRef.current;
-      const payload = {
-        event,
-        ts: Date.now(),
-        roverLabel: resolvedLabel || null,
-        hasDedicatedAudio: state.hasDedicatedAudio,
-        audioUrl: state.audioUrl,
-        mainBrushDuckEnabled: state.mainBrushDuckEnabled,
-        mainBrushDuckAmount: state.mainBrushDuckAmount,
-        mainBrushActive: state.mainBrushActive,
-        baseRoverGain: state.baseRoverGain,
-        effectiveRoverGain: state.effectiveRoverGain,
-        element: audioEl
-          ? {
-              muted: audioEl.muted,
-              volume: audioEl.volume,
-              paused: audioEl.paused,
-              ended: audioEl.ended,
-              readyState: audioEl.readyState,
-              networkState: audioEl.networkState,
-            }
-          : null,
-        ...meta,
-      };
-      try {
-        console.log(`[AudioDebug] ${event} ${JSON.stringify(payload)}`);
-      } catch {
-        console.log('[AudioDebug]', event, payload);
-      }
-    },
-    [debugAudio, resolvedLabel],
-  );
-
-  useEffect(() => {
-    logAudio('settings/update');
-  }, [logAudio]);
-
-  const ensurePlayback = useCallback(async () => {
-    const video = videoRef.current;
-    if (!video) return;
-    try {
-      video.muted = true;
-      await video.play();
-    } catch {
-      // Autoplay might still be blocked; retry logic elsewhere will handle it.
-    }
-  }, []);
-
-  const attemptUnmute = useCallback(
-    (delay = 0) => {
-      if (forceMute || hasDedicatedAudio) return;
-      clearTimeout(unmuteTimer.current);
-
-      const scheduleRetry = () => {
-        clearTimeout(unmuteTimer.current);
-        unmuteTimer.current = setTimeout(() => {
-          if (!forceMute) {
-            tryPlay();
-          }
-        }, UNMUTE_RETRY_MS);
-      };
-
-      const tryPlay = async () => {
-        const video = videoRef.current;
-        if (!video) return;
-        try {
-          await ensurePlayback();
-          video.muted = false;
-          await video.play();
-          setMuted(false);
-        } catch {
-          video.muted = true;
-          setMuted(true);
-          scheduleRetry();
-        }
-      };
-
-      unmuteTimer.current = setTimeout(tryPlay, delay);
-    },
-    [ensurePlayback, forceMute, hasDedicatedAudio],
-  );
-
-  useEffect(
-    () => () => {
-      clearTimeout(unmuteTimer.current);
-      clearInterval(audioPlayInterval.current);
-      if (volumeFadeFrameRef.current) {
-        cancelAnimationFrame(volumeFadeFrameRef.current);
-        volumeFadeFrameRef.current = null;
-      }
-    },
-    [],
-  );
-
-  useEffect(() => {
-    if (status === 'playing') {
-      attemptUnmute(0);
-    }
-  }, [status, attemptUnmute]);
-
-  useEffect(() => {
-    if (usingSnapshot) {
-      setStatus('snapshot');
-      setDetail(null);
-    }
-  }, [usingSnapshot]);
-
-  useEffect(() => {
-    if (!isVideoVisible || usingSnapshot || !resolvedSessionInfo?.url || !videoRef.current) {
-      return undefined;
-    }
-    const resetMuteId = setTimeout(() => setMuted(true), 0);
-    const stop = startWhepPlayback({
-      networkSource: effectiveRoverId,
-      url: serverUrl(resolvedSessionInfo.url),
-      token: resolvedSessionInfo.token,
-      video: videoRef.current,
-      receiveAudio: !hasDedicatedAudio,
-      scheduleRestart,
-      onStatus: (nextStatus, info) => {
-        logAudio('video/status', { nextStatus, info: info || null });
-        setStatus(nextStatus);
-        setDetail(info || null);
-        if (nextStatus === 'playing') ensurePlayback();
-      },
-      onError: (err) => {
-        setStatus('error');
-        setDetail(err.message);
-      },
-    });
-    return () => {
-      clearTimeout(resetMuteId);
-      stop();
-    };
-  }, [
-    usingSnapshot,
-    isVideoVisible,
-    resolvedSessionInfo?.url,
-    resolvedSessionInfo?.token,
-    restartToken,
-    scheduleRestart,
-    ensurePlayback,
-    hasDedicatedAudio,
-    logAudio,
-    effectiveRoverId,
-    serverUrl,
-  ]);
-
-  useEffect(() => {
-    if (status === 'stopped' && resolvedSessionInfo?.url) {
-      scheduleRestart();
-    }
-  }, [status, resolvedSessionInfo?.url, scheduleRestart]);
-
-  useEffect(() => {
-    const audioEl = audioRef.current;
-    if (!audioEl || !resolvedAudioSessionInfo?.url) {
-      logAudio('route/no-audio-url');
-      appliedVolumeRef.current = null;
-      return;
-    }
-    const targetVolume = Math.max(0, Math.min(1, effectiveRoverGain));
-    const currentVolume =
-      appliedVolumeRef.current == null
-        ? Math.max(0, Math.min(1, audioEl.volume))
-        : appliedVolumeRef.current;
-    if (volumeFadeFrameRef.current) {
-      cancelAnimationFrame(volumeFadeFrameRef.current);
-      volumeFadeFrameRef.current = null;
-    }
-    if (targetVolume > currentVolume) {
-      const startedAt = performance.now();
-      const from = currentVolume;
-      const delta = targetVolume - from;
-      const tick = (ts) => {
-        const progress = Math.min(1, (ts - startedAt) / DUCK_RELEASE_FADE_MS);
-        const next = from + delta * progress;
-        audioEl.volume = next;
-        appliedVolumeRef.current = next;
-        if (progress < 1) {
-          volumeFadeFrameRef.current = requestAnimationFrame(tick);
-        } else {
-          volumeFadeFrameRef.current = null;
-        }
-      };
-      volumeFadeFrameRef.current = requestAnimationFrame(tick);
-    } else {
-      audioEl.volume = targetVolume;
-      appliedVolumeRef.current = targetVolume;
-    }
-    logAudio('route/direct', {
-      elementVolume: targetVolume,
-      duckEnabled: mainBrushDuckEnabled,
-      mainBrushActive,
-      duckAmount: mainBrushDuckAmount,
-    });
-  }, [
-    resolvedAudioSessionInfo?.url,
-    effectiveRoverGain,
-    mainBrushDuckEnabled,
-    mainBrushActive,
-    mainBrushDuckAmount,
-    logAudio,
-  ]);
-
-  useEffect(() => {
-    if (!resolvedAudioSessionInfo?.url || !audioRef.current) {
-      return undefined;
-    }
-    return startWhepPlayback({
-      networkSource: effectiveRoverId,
-      url: serverUrl(resolvedAudioSessionInfo.url),
-      token: resolvedAudioSessionInfo.token,
-      video: audioRef.current,
-      audioOnly: true,
-      // Dedicated rover audio historically retries only errors and failures.
-      terminalStates: ['error', 'failed'],
-      scheduleRestart: scheduleAudioRestart,
-      onStatus: (nextStatus, info) => {
-        logAudio('audio/status', { nextStatus, info: info || null });
-        setAudioStatus(nextStatus);
-        setAudioDetail(info || null);
-      },
-      onError: (err) => {
-        setAudioStatus('error');
-        setAudioDetail(err.message);
-      },
-    });
-  }, [
-    resolvedAudioSessionInfo?.url,
-    resolvedAudioSessionInfo?.token,
-    audioRestartToken,
-    scheduleAudioRestart,
-    logAudio,
-    serverUrl,
-  ]);
-
-  useEffect(() => {
-    const audioEl = audioRef.current;
-    if (!resolvedAudioSessionInfo?.url || !audioEl) {
-      clearInterval(audioPlayInterval.current);
-      return undefined;
-    }
-    const shouldAttempt = ['connecting', 'connected', 'playing', 'paused'].includes(audioStatus);
-    if (!shouldAttempt) {
-      clearInterval(audioPlayInterval.current);
-      return undefined;
-    }
-
-    const attemptPlay = async () => {
-      const target = audioRef.current;
-      if (!target) return;
-      target.muted = false;
-      if (!target.paused && !target.ended) return;
-      logAudio('retry/play-attempt');
-      target
-        .play()
-        .then(() => {
-          logAudio('retry/play-ok');
-          setAudioStatus((prev) =>
-            ['error', 'failed', 'disconnected', 'closed'].includes(prev) ? prev : 'playing',
-          );
-          setAudioDetail(null);
-        })
-        .catch((err) => {
-          logAudio('retry/play-fail', { error: err?.message });
-          setAudioDetail((prev) => prev || err?.message || 'autoplay blocked');
-        });
-    };
-
-    attemptPlay();
-    audioPlayInterval.current = setInterval(attemptPlay, AUDIO_RETRY_MS);
-
-    return () => clearInterval(audioPlayInterval.current);
-  }, [resolvedAudioSessionInfo?.url, audioStatus, logAudio]);
-
-  useEffect(() => {
-    const audioEl = audioRef.current;
-    if (!audioEl) return undefined;
-
-    const handlePlay = () => {
-      logAudio('element/play');
-      setAudioStatus((prev) => (prev === 'error' ? prev : 'playing'));
-      setAudioDetail(null);
-    };
-    const handlePause = () => {
-      logAudio('element/pause');
-      setAudioStatus((prev) => {
-        if (['error', 'failed', 'disconnected', 'closed', 'stopped'].includes(prev)) return prev;
-        return 'paused';
-      });
-      setAudioDetail((prev) => prev || 'paused');
-    };
-    const handleEnded = () => {
-      logAudio('element/ended');
-      setAudioStatus((prev) => (prev === 'error' ? prev : 'stopped'));
-      setAudioDetail((prev) => prev || 'ended');
-    };
-    const handleError = () => {
-      const { error } = audioEl;
-      const message = error?.message || 'audio error';
-      logAudio('element/error', { error: message });
-      setAudioStatus('error');
-      setAudioDetail(message);
-    };
-    const handleWaiting = () => logAudio('element/waiting');
-    const handleCanPlay = () => logAudio('element/canplay');
-    const handleStalled = () => logAudio('element/stalled');
-
-    audioEl.addEventListener('play', handlePlay);
-    audioEl.addEventListener('pause', handlePause);
-    audioEl.addEventListener('ended', handleEnded);
-    audioEl.addEventListener('error', handleError);
-    audioEl.addEventListener('waiting', handleWaiting);
-    audioEl.addEventListener('canplay', handleCanPlay);
-    audioEl.addEventListener('stalled', handleStalled);
-
-    return () => {
-      audioEl.removeEventListener('play', handlePlay);
-      audioEl.removeEventListener('pause', handlePause);
-      audioEl.removeEventListener('ended', handleEnded);
-      audioEl.removeEventListener('error', handleError);
-      audioEl.removeEventListener('waiting', handleWaiting);
-      audioEl.removeEventListener('canplay', handleCanPlay);
-      audioEl.removeEventListener('stalled', handleStalled);
-    };
-  }, [resolvedAudioSessionInfo?.url, logAudio]);
 
   const snapshotStatus = resolvedSnapshotFeed?.error
     ? `Error: ${resolvedSnapshotFeed.error}`
@@ -620,26 +155,14 @@ export default function RoverMediaPlayer({
     : resolvedSnapshotFeed?.status || 'waiting';
   const renderedStatus = usingSnapshot
     ? snapshotStatus
-    : !resolvedSessionInfo?.url
-    ? 'waiting'
-    : status === 'error'
-    ? `Error: ${detail || 'unknown'}`
-    : detail
-    ? `${status} (${detail})`
-    : status;
+    : describePlayback(resolvedSessionInfo?.url, videoStatus, videoDetail);
   const renderedAudioStatus = resolvedAudioSessionInfo?.error
     ? `Error: ${resolvedAudioSessionInfo.error}`
-    : !resolvedAudioSessionInfo?.url
-    ? 'waiting'
-    : audioStatus === 'error'
-    ? `Error: ${audioDetail || 'unknown'}`
-    : audioDetail
-    ? `${audioStatus} (${audioDetail})`
-    : audioStatus;
+    : describePlayback(resolvedAudioSessionInfo?.url, audio.status, audio.detail);
   const showConnectingOverlay =
     !usingSnapshot &&
     !resolvedSessionInfo?.error &&
-    status !== 'playing';
+    videoStatus !== 'playing';
 
   return (
     <div ref={containerRef} className="relative h-full w-full">
@@ -660,7 +183,7 @@ export default function RoverMediaPlayer({
       ) : (
         <video
           ref={videoRef}
-          muted={forceMute || muted || hasDedicatedAudio}
+          muted={videoMuted}
           playsInline
           autoPlay
           controls={false}
@@ -681,7 +204,7 @@ export default function RoverMediaPlayer({
       <div className="pointer-events-none absolute left-1 top-1 z-0 font-medium text-slate-100 opacity-50 text-[0.65rem]">
         <div className="flex flex-col gap-0.5 leading-none">
           <span>Status: {renderedStatus}</span>
-          {renderedAudioStatus ? <span>Audio: {renderedAudioStatus}</span> : null}
+          <span>Audio: {renderedAudioStatus}</span>
         </div>
       </div>
     </div>
