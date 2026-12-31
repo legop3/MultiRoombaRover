@@ -95,5 +95,4 @@ function buildMediaMtxConfig({ config, serverPort, snapshotWriterPath }) {
 
 module.exports = {
   buildMediaMtxConfig,
-  normalizeAdditionalHosts,
 };

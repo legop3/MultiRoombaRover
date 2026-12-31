@@ -69,5 +69,4 @@ module.exports = {
   INTERNAL_WEBRTC_ORIGIN,
   PUBLIC_MEDIA_PREFIX,
   createMediaMtxProxy,
-  rewriteSessionLocation,
 };

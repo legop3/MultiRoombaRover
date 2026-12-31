@@ -583,6 +583,5 @@ const service = createOvercurrentProtectionService();
 
 module.exports = {
   ...service,
-  createOvercurrentProtectionService,
   DEFAULT_CONFIG,
 };

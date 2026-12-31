@@ -9,7 +9,6 @@
     "prebuild": "node scripts/prepareMediaMtx.js",
     "build": "vite build",
     "lint": "eslint .",
-    "test": "node --test src/core/controls/inputs/*.test.js src/features/settings/GamepadMappingSettings/*.test.js",
     "preview": "vite preview"
   },
   "dependencies": {

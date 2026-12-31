@@ -131,10 +131,5 @@ function createHelpHornNotifier({
 }
 
 module.exports = {
-  HELP_HORN_DURATION_MS,
-  HELP_HORN_FREQUENCY_HZ,
-  HELP_HORN_INTERVAL_MS,
-  HELP_ROOMBA_NOTE,
-  HELP_ROOMBA_NOTE_DURATION,
   createHelpHornNotifier,
 };

@@ -208,7 +208,5 @@ async function prepareRestoreArchive({ archivePath, jobDir, actor }) {
 
 module.exports = {
   MAX_ARCHIVE_BYTES,
-  inspectArchive,
   prepareRestoreArchive,
-  validateExtractedRestore,
 };

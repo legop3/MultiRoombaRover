@@ -495,6 +495,5 @@ registerConfigurationHandler('publicUrl', () => {
 module.exports = {
   getState,
   interInstanceEvents,
-  buildLocalInfo,
   pollNow,
 };

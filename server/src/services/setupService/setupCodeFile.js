@@ -69,6 +69,5 @@ function createSetupCodeFile({ filePath = DEFAULT_SETUP_CODE_PATH } = {}) {
 
 module.exports = {
   DEFAULT_SETUP_CODE_PATH,
-  SETUP_CODE_PATTERN,
   createSetupCodeFile,
 };
