@@ -403,7 +403,6 @@ registerSocketGateway({
   io, isAdmin, participation, normalizeSocketArgs, runPtzTurnAction,
   acceptMotionIntent, passesMode, normalizeSnapshotIds, addSnapshotSubscription,
   sendSnapshotFrame, removeSnapshotSubscriptions, getSnapshot: () => runtime.getSnapshot(),
-  getStatus: (socket) => { requirePtzUser(socket); return runtime.getStatus(); },
   listPresets: (socket) => { requirePtzUser(socket); return runtime.listPresets(); },
   gotoPreset: (socket, payload) => operatorAction('gotoPreset', socket, payload),
   setSpotlight: (socket, payload) => operatorAction('setSpotlight', socket, payload),

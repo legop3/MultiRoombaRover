@@ -31,8 +31,6 @@ function formatLabel(user, selfId) {
 export default function RawUserPilePanel({
   hideNicknameForm = false,
   hideHeader = false,
-  className = '',
-  fillHeight = false,
   compact = false,
 }) {
   const users = useSessionSelector((state) => state.session?.users ?? []);
@@ -48,19 +46,13 @@ export default function RawUserPilePanel({
     [selfId, users],
   );
 
-  const baseListClass = fillHeight
-    ? 'flex-1 min-h-0 overflow-y-auto'
-    : compact
-      ? 'h-28 overflow-y-auto'
-      : 'h-48 overflow-y-auto';
+  const baseListClass = compact ? 'h-28 overflow-y-auto' : 'h-48 overflow-y-auto';
 
   return (
     <CardFrame
       title={!hideHeader ? 'Users' : ''}
      
       hideHeader={hideHeader}
-      fillHeight={fillHeight}
-      className={className}
       bodyClassName="space-y-0.5 text-base"
     >
       {!hideNicknameForm && (
@@ -78,7 +70,7 @@ export default function RawUserPilePanel({
         </div>
       )}
 
-      <div className={`space-y-0.5 ${fillHeight ? 'flex flex-1 min-h-0 flex-col' : ''}`}>
+      <div className="space-y-0.5">
         <div
           className={`flex flex-wrap content-start items-start gap-0.5 px-0 pb-0 ${baseListClass} ${compact ? 'text-[0.8rem]' : ''}`}
         >

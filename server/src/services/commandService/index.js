@@ -429,7 +429,6 @@ function submitCommand(socket, { roverId, type, data } = {}, cb) {
 io.on('connection', (socket) => {
   const recordedCommand = (request, reply) => recordCommandRequest(socket, request, reply, (message, cb) => submitCommand(socket, message, cb));
   socket.on('command', recordedCommand);
-  socket.on('command:issue', recordedCommand);
 
   socket.on('command:updateAllRovers', (_payload = {}, cb) => {
     const reply = typeof cb === 'function' ? cb : () => {};

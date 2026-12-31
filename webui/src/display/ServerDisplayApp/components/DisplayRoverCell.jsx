@@ -72,7 +72,7 @@ export default function DisplayRoverCell({ rover, driver }) {
         <div className={classNames('absolute inset-0 rounded-sm', privateRing, privateOpen && 'p-1')}>
           <AutoFitText fitHeight minSize={1} className="flex w-max shrink-0 flex-col items-center font-bold tabular-nums">
             <span className={classNames('relative isolate overflow-hidden rounded-sm px-1', urgent || warn ? 'text-red-100' : 'text-white')}>
-              <BatteryBar visual={visual} variant="background" />
+              <BatteryBar visual={visual} />
               <span className="relative z-10">{batteryText}</span>
             </span>
             <span>{formatVoltage(batteryVoltage)} V</span>

@@ -10,7 +10,7 @@ const { passesMode } = require('../modeManager');
 const SUBSCRIBE_LIMIT = 50;
 const SUBSCRIBE_WINDOW_MS = 10000;
 
-function registerRoomCameraSocketGateway({ getRoomCamera, getRoomCameras, getRoomCameraState, roomCameraStreamEvents, getStreamIntervalMs }) {
+function registerRoomCameraSocketGateway({ getRoomCamera, getRoomCameras, roomCameraStreamEvents, getStreamIntervalMs }) {
   const cameraSubscribers = new Map();
   const socketSubscriptions = new Map();
   const subscribeBuckets = new Map();
@@ -107,11 +107,6 @@ function registerRoomCameraSocketGateway({ getRoomCamera, getRoomCameras, getRoo
         if (!passesMode(socket) || !allowsSpectatorMedia(socket)) throw new Error('Not authorized for room camera');
         const validIds = uniqueIds.filter((id) => !!getRoomCamera(id));
         validIds.forEach((cameraId) => addSubscription(socket, cameraId));
-        // validIds.forEach((cameraId) => {
-          // const state = getRoomCameraState(cameraId);
-          // if (state?.frame) sendFrame(socket, cameraId, { ts: state.ts }, state.frame);
-          // sendStatus(socket, cameraId, { ts: state?.ts || null, error: state?.error || null });
-        // });
         cb({ ok: true, subscribed: validIds });
       } catch (err) {
         logger.warn('Room camera subscribe failed', { socketId: socket.id, err: err.message });

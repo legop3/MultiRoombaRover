@@ -141,5 +141,4 @@ if (typeof cleanupTimer.unref === 'function') cleanupTimer.unref();
 module.exports = {
   hostReplay,
   cleanup,
-  replayDirectory: REPLAY_DIR,
 };

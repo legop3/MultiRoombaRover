@@ -302,7 +302,7 @@ export default function MiniSummaryContent() {
                   </div>
                   {isTile && (
                     <div className="relative flex shrink-0 items-center justify-between gap-1 bg-black px-1 py-0.5 text-[clamp(16px,4.5vmin,36px)] font-bold leading-tight">
-                      {battery?.available && <BatteryBar visual={battery} variant="background" />}
+                      {battery?.available && <BatteryBar visual={battery} />}
                       <span className="relative z-10 truncate rounded-sm px-1" style={displayDriverNameStyle(rover.color)}>
                         {rover.name || rover.id}
                       </span>

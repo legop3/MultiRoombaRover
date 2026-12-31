@@ -7,7 +7,6 @@ const liftUp = require('./liftUp');
 const liftDown = require('./liftDown');
 const neatoStart = require('./neatoStart');
 const neatoSendHome = require('./neatoSendHome');
-// const neatoLocate = require('./neatoLocate');
 const neatoClearErrors = require('./neatoClearErrors');
 const haSetEntity = require('./haSetEntity');
 const haSetLightColor = require('./haSetLightColor');
@@ -24,7 +23,6 @@ const TOOL_DEFINITIONS = [
   liftDown,
   neatoStart,
   neatoSendHome,
-  // neatoLocate,
   neatoClearErrors,
   haSetEntity,
   haSetLightColor,
@@ -77,21 +75,9 @@ async function executeToolAction(toolId, args = {}, context = {}) {
   return tool.execute({ ...context, args: args || {} });
 }
 
-function getToolById(toolId) {
-  return TOOL_BY_ID.get(String(toolId || '').trim()) || null;
-}
-
-function getIdForSignature(signature) {
-  const sig = String(signature || '').trim();
-  const match = TOOL_DEFINITIONS.find((tool) => tool.signature === sig);
-  return match?.id || null;
-}
-
 module.exports = {
   TOOL_DEFINITIONS,
   evaluateTools,
   buildOllamaTools,
   executeToolAction,
-  getToolById,
-  getIdForSignature,
 };

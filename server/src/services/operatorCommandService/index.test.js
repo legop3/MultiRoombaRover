@@ -35,9 +35,6 @@ function createRouter({ mode = MODES.OPEN, featureEnabled = true } = {}) {
     greenModeService: { setEnabled: (enabled) => Promise.resolve(Boolean(enabled)) },
     liftService: null,
     neatoService: null,
-    listVerifiedUsers: () => [],
-    listDeterredUsers: () => [],
-    listMutedUsers: () => [],
     listUsersForAdmin: () => [],
     listUsersWithPermission: () => [],
     listRegisteredPermissions: () => [],
@@ -85,7 +82,7 @@ test('commands that police themselves still reach their handler as a non-admin',
   const run = createRouter();
   // These reply with their own role-specific message, so the dispatcher must not
   // short-circuit them with the generic admin denial.
-  for (const command of ['rs goal', 'rs reason', 'rs verify list', 'rs deter list']) {
+  for (const command of ['rs goal', 'rs reason']) {
     assert.doesNotMatch(await run(command, nonAdmin), ADMIN_DENIAL, `${command} enforces its own permission`);
   }
 });

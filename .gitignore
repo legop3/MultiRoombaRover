@@ -43,3 +43,7 @@ server/data/configuration.sqlite
 server/data/configuration.sqlite-shm
 server/data/configuration.sqlite-wal
 AGENTS.md
+
+# The production image builds its own web UI, so local output stays local.
+server/public/
+webui/dist/

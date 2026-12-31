@@ -25,11 +25,11 @@ function metricToneClass(tone) {
   return 'bg-slate-700 text-slate-100';
 }
 
-function StatusTile({ label, value, tone = 'muted', valueClass = '', hideLabel = false }) {
+function StatusTile({ label, value, tone = 'muted', hideLabel = false }) {
   return (
     <div className={`rounded-md px-1 py-0.75 text-center ${metricToneClass(tone)}`}>
       {!hideLabel ? <div className="text-[0.72rem] opacity-90">{label}</div> : null}
-      <div className={`text-sm font-semibold ${valueClass}`} title={String(value || '')}>
+      <div className="text-sm font-semibold" title={String(value || '')}>
         {value}
       </div>
     </div>

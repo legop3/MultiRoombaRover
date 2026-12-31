@@ -30,7 +30,6 @@ function publishEvent({ source, type, payload = null }) {
   const logFn = typeof logger.debug === 'function' ? 'debug' : 'info';
   logger[logFn](`Publishing event ${type}`, { source });
   eventBus.emit(type, event);
-  eventBus.emit('*', event);
 }
 
 /**
@@ -43,18 +42,8 @@ function subscribe(type, handler) {
   return () => eventBus.off(type, handler);
 }
 
-/**
- * Subscribe to all events on the bus.
- * @param {(event: object) => void} handler
- */
-function subscribeAll(handler) {
-  eventBus.on('*', handler);
-  return () => eventBus.off('*', handler);
-}
-
 module.exports = {
   eventBus,
   publishEvent,
   subscribe,
-  subscribeAll,
 };

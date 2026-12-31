@@ -38,7 +38,6 @@ function selectedKeysEqual(left, right) {
 
 export default function ReplaySourcesPanel({
   panelId = 'replay-sources',
-  fillHeight = false,
   defaultSelectedKey = null,
 }) {
   const replaySources = useSessionSelector((state) => state.session?.replaySources ?? []);
@@ -209,10 +208,8 @@ export default function ReplaySourcesPanel({
     }
   }, [defaultTitle, includeSidebar, replayDisabled, selected, title, triggerReplay]);
 
-  const listWrapClass = fillHeight ? 'flex-1 min-h-0 overflow-y-auto' : '';
-
   return (
-    <div className={`relative ${fillHeight ? 'flex h-full min-h-0 flex-col' : ''}`}>
+    <div className="relative">
       {showPanelReplay ? (
         <div className="absolute bottom-[calc(100%+0.125rem)] left-1/2 z-70 w-[min(20rem,calc(100vw-1rem))] -translate-x-1/2">
           <ReplayReadyPopup
@@ -222,11 +219,11 @@ export default function ReplaySourcesPanel({
           />
         </div>
       ) : null}
-      <CardFrame title="Replay Sources" fillHeight={fillHeight} bodyClassName="space-y-0.5 text-sm">
+      <CardFrame title="Replay Sources" bodyClassName="space-y-0.5 text-sm">
         {/* Both source lists are intentionally compact enough to share the
             current desktop sidebar. They only collapse when the card becomes
             narrower than the supported new-drive desktop column. */}
-        <div className={`grid grid-cols-2 gap-0.5 @max-[15rem]:grid-cols-1 ${listWrapClass}`}>
+        <div className="grid grid-cols-2 gap-0.5 @max-[15rem]:grid-cols-1">
           <GroupList title="Rovers" items={grouped.rovers} selectedSet={selectedSet} activeSourceKeys={activeSourceKeys} onToggle={toggleKey} />
           <GroupList title="Room Cams" items={grouped.rooms} selectedSet={selectedSet} activeSourceKeys={activeSourceKeys} onToggle={toggleKey} />
         </div>

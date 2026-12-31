@@ -3,7 +3,6 @@
 // Scope: Owns rover-side notification effects derived from chat activity.
 const logger = require('../../globals/logger').child('chatService');
 const { getMode, MODES } = require('../modeManager');
-const { getRole } = require('../roleService');
 const roverManager = require('../roverManager');
 const { issueCommand } = require('../commandService');
 const { speakToRover } = require('../roverSpeakerService');

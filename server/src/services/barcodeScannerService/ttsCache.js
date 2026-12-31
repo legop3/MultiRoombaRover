@@ -2,7 +2,6 @@
 // Purpose: Generates and caches scanner speech audio on the server with Kokoro.
 // Scope: Keeps neural TTS completely outside the browser UI so scanner/audio experiments cannot freeze other web pages.
 const crypto = require('crypto');
-const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
 const logger = require('../../globals/logger').child('barcodeScannerTts');
@@ -136,13 +135,7 @@ function warmAudioForTexts(texts = []) {
   );
 }
 
-function getCacheDir() {
-  fs.mkdirSync(CACHE_DIR, { recursive: true });
-  return CACHE_DIR;
-}
-
 module.exports = {
   ensureAudioForText,
   warmAudioForTexts,
-  getCacheDir,
 };

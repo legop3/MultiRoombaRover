@@ -55,10 +55,6 @@ function canViewRover(socket, roverId) {
   return roverManager.isDriver(roverId, socket);
 }
 
-function canViewRoomCamera(socket) {
-  return passesMode(socket);
-}
-
 function countControllableUsers() {
   const ids = new Set();
   io.sockets.sockets.forEach((candidate) => {

@@ -22,16 +22,15 @@ function resolveIcon(iconName) {
   return typeof icon === 'function' ? icon : FaLink;
 }
 
-export default function SocialButton({ id = null, label, url, icon, color, layout = 'stacked', className = '' }) {
+export default function SocialButton({ id = null, label }) {
   const socialFromId = useSessionSelector((state) => (id ? getSocialById(state, id) : null));
-  const resolvedUrl = url || socialFromId?.url || null;
+  const resolvedUrl = socialFromId?.url || null;
   if (!resolvedUrl) return null;
-  const resolvedIcon = icon || socialFromId?.icon || null;
-  const resolvedColor = color || socialFromId?.color || null;
+  const resolvedIcon = socialFromId?.icon || null;
+  const resolvedColor = socialFromId?.color || null;
   const Icon = resolveIcon(resolvedIcon);
   const bgColor = sanitizeCssColor(resolvedColor);
   const text = label || socialFromId?.label || 'Link';
-  const isInline = layout === 'inline';
 
   return (
     <a
@@ -43,26 +42,18 @@ export default function SocialButton({ id = null, label, url, icon, color, layou
         trackAnalyticsEvent('social_link_clicked', {
           destination: id || 'custom',
           label: text,
-          layout,
+          layout: 'stacked',
         });
       }}
-      className={`grid h-full min-h-0 w-full place-items-center rounded-md bg-slate-700 px-0.5 ${isInline ? 'py-0.5' : 'pb-3'} text-center text-sm font-medium text-white transition hover:opacity-90 ${className}`}
+      className="grid h-full min-h-0 w-full place-items-center rounded-md bg-slate-700 px-0.5 pb-3 text-center text-sm font-medium text-white transition hover:opacity-90"
       style={bgColor ? { backgroundColor: bgColor } : undefined}
     >
-      {isInline ? (
-        <span className="inline-flex max-w-full items-center justify-center gap-1 text-center leading-tight">
-          <Icon className="shrink-0" style={{ fontSize: '1.1em' }} />
-          <span className="wrap-break-word">{text}</span>
+      <span className="flex h-full w-full max-w-full flex-col items-center justify-between text-center leading-tight">
+        <span className="flex min-h-0 flex-1 items-center justify-center">
+          <Icon className="shrink-0" style={{ fontSize: 'clamp(1rem, 2.2vh + 1.2vw, 2rem)' }} />
         </span>
-      ) : (
-        <span className="flex h-full w-full max-w-full flex-col items-center justify-between text-center leading-tight">
-          <span className="flex min-h-0 flex-1 items-center justify-center">
-            <Icon className="shrink-0" style={{ fontSize: 'clamp(1rem, 2.2vh + 1.2vw, 2rem)' }} />
-            {/* <Icon className="shrink-0" style={{ fontSize: '2vh' }} /> */}
-          </span>
-          <span className="w-full wrap-break-word leading-tight">{text}</span>
-        </span>
-      )}
+        <span className="w-full wrap-break-word leading-tight">{text}</span>
+      </span>
     </a>
   );
 }

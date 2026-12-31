@@ -166,7 +166,6 @@ function ChatComposer({
   setInterruptOwn,
   onOpenSpeechSettings,
   hideSpectatorNotice = false,
-  inputTarget = 'panel',
 }) {
   const {
     sendMessage,
@@ -253,7 +252,7 @@ function ChatComposer({
             setTypingActive(false);
           }
         }}
-        ref={(el) => registerInputRef(el, { target: inputTarget })}
+        ref={(el) => registerInputRef(el, { target: 'panel' })}
         placeholder={canChat ? 'Type a message…' : hideSpectatorNotice ? '' : 'Spectators cannot chat'}
         disabled={!canChat}
       />
@@ -304,21 +303,18 @@ function ShowHiddenToggle() {
 }
 
 export default function ChatPanel({
-  hideInput = false,
   hideSpectatorNotice = false,
   fillHeight = false,
   allowSpectatorInput = false,
   title = 'Chat and speech',
   minimal = false,
-  inputTarget = 'panel',
   defaultHeight = null,
   resizable = false,
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { canChat, ttsSupported } = useChatComposerSessionState(allowSpectatorInput);
   const speech = useChatSpeechSettings();
-  const effectiveHideInput = minimal || hideInput;
-  const showSettings = settingsOpen && !effectiveHideInput && ttsSupported && Boolean(speech.payload);
+  const showSettings = settingsOpen && !minimal && ttsSupported && Boolean(speech.payload);
   const effectiveTitle = minimal ? '' : title;
 
   return (
@@ -337,11 +333,10 @@ export default function ChatPanel({
         className={`space-y-0.5 ${fillHeight ? 'flex min-h-0 flex-1 flex-col' : ''}`}
       >
         <MemoizedChatMessageList fillHeight={fillHeight} />
-        {!effectiveHideInput && (
+        {!minimal && (
           <MemoizedChatComposer
             canChat={canChat}
             hideSpectatorNotice={hideSpectatorNotice}
-            inputTarget={inputTarget}
             speechPayload={ttsSupported ? speech.payload : null}
             interruptOwn={speech.interruptOwn}
             setInterruptOwn={speech.setInterruptOwn}

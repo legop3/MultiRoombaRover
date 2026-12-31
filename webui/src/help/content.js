@@ -1,10 +1,9 @@
 // Help Content Definitions
 // Purpose: Stores static/dynamic help text content displayed by help UI components. Scope: Central content source for onboarding instructions and control references.
-export const HELP_LAYOUTS = ['desktop', 'mobile-portrait', 'mobile-landscape'];
 
 // Block-based help content; each layout defines a hero plus main/aside blocks.
 // Text supports inline key pills via segments: strings or { action: 'driveMacro' }.
-export const HELP_CONTENT = {
+const HELP_CONTENT = {
   desktop: {
     main: [
       {
@@ -204,54 +203,6 @@ export const HELP_CONTENT = {
         ],
       },
     ],
-    // aside: [
-    //   {
-    //     type: 'keyboard',
-    //     title: 'Keyboard (if attached)',
-    //     footnote: 'Per-browser; adjust in Settings → Controls.',
-    //     groups: [
-    //       {
-    //         id: 'movement',
-    //         title: 'Movement',
-    //         items: [
-    //           { action: 'driveForward', label: 'Forward' },
-    //           { action: 'driveBackward', label: 'Backward' },
-    //           { action: 'driveLeft', label: 'Turn left' },
-    //           { action: 'driveRight', label: 'Turn right' },
-    //           { action: 'boostModifier', label: 'Boost' },
-    //           { action: 'slowModifier', label: 'Precision' },
-    //         ],
-    //       },
-    //       {
-    //         id: 'camera',
-    //         title: 'Camera',
-    //         items: [
-    //           { action: 'cameraUp', label: 'Tilt up' },
-    //           { action: 'cameraDown', label: 'Tilt down' },
-    //         ],
-    //       },
-    //       {
-    //         id: 'macros',
-    //         title: 'Macros & chat',
-    //         items: [
-    //           { action: 'driveMacro', label: 'Drive macro' },
-    //           { action: 'dockMacro', label: 'Dock macro' },
-    //           { action: 'headlightToggle', label: 'Toggle headlight' },
-    //           { action: 'laserToggle', label: 'Toggle laser' },
-    //           { action: 'chatFocus', label: 'Chat focus' },
-    //         ],
-    //       },
-    //     ],
-    //   },
-    //   {
-    //     type: 'gamepad',
-    //     title: 'Gamepad / joystick',
-    //     items: [
-    //       'Left stick drives; right stick/D-pad: camera when mapped.',
-    //       'Buttons can trigger macros or aux motors; adjust deadzones if drifting.',
-    //     ],
-    //   },
-    // ],
   },
 };
 

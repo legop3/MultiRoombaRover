@@ -58,12 +58,6 @@ const ChatFocusContext = createContext(CHAT_FOCUS_DEFAULT);
 // changes, while still giving every mounted composer one shared history source.
 const ChatHistoryContext = createContext(CHAT_HISTORY_DEFAULT);
 
-const ChatContext = createContext({
-  ...CHAT_TIMELINE_DEFAULT,
-  ...CHAT_ACTIONS_DEFAULT,
-  ...CHAT_FOCUS_DEFAULT,
-});
-
 export function ChatProvider({ children }) {
   const socket = useSocket();
   const session = useSessionSelector((state) => state.session);
@@ -355,16 +349,6 @@ export function ChatProvider({ children }) {
     [chatSettings],
   );
 
-  const value = useMemo(
-    () => ({
-      ...timelineValue,
-      ...actionsValue,
-      ...focusValue,
-      ...historyValue,
-    }),
-    [actionsValue, focusValue, historyValue, timelineValue],
-  );
-
   return (
     // Nesting the focused providers keeps the public provider API unchanged for
     // callers while giving individual consumers smaller subscriptions.
@@ -372,20 +356,12 @@ export function ChatProvider({ children }) {
       <ChatActionsContext.Provider value={actionsValue}>
         <ChatFocusContext.Provider value={focusValue}>
           <ChatHistoryContext.Provider value={historyValue}>
-            <ChatContext.Provider value={value}>{children}</ChatContext.Provider>
+            {children}
           </ChatHistoryContext.Provider>
         </ChatFocusContext.Provider>
       </ChatActionsContext.Provider>
     </ChatTimelineContext.Provider>
   );
-}
-
-export function useChat() {
-  const ctx = useContext(ChatContext);
-  if (!ctx) {
-    throw new Error('useChat must be used inside ChatProvider');
-  }
-  return ctx;
 }
 
 export function useChatTimeline() {

@@ -5,7 +5,6 @@ const { RATE_LIMIT_WINDOW_MS, RATE_LIMIT_MAX, MAX_HISTORY } = require('./constan
 
 const rateBuckets = new Map();
 const history = [];
-const lastMessageBySocket = new Map();
 const typingBySocket = new Map();
 let lastAccessNoticeAt = 0;
 
@@ -43,21 +42,13 @@ function setLastAccessNoticeAt(ts) {
   lastAccessNoticeAt = ts;
 }
 
-function clearHistory() {
-  history.length = 0;
-  lastMessageBySocket.clear();
-  typingBySocket.clear();
-}
-
 module.exports = {
   rateBuckets,
   history,
-  lastMessageBySocket,
   typingBySocket,
   withinRateLimit,
   pushHistory,
   getRecentMessages,
   getLastAccessNoticeAt,
   setLastAccessNoticeAt,
-  clearHistory,
 };

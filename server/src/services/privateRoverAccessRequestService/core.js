@@ -113,23 +113,6 @@ function refreshAllSocketGrantCaches() {
   io.sockets.sockets.forEach((socket) => applySocketGrantCache(socket));
 }
 
-function getGrantForRequester(requesterKey, roverId) {
-  if (!requesterKey || !roverId) return null;
-  const grantKey = buildGrantKey(requesterKey, roverId);
-  const grant = grants.get(grantKey) || null;
-  if (!grant) return null;
-  if (isGrantExpired(grant)) {
-    grants.delete(grantKey);
-    return null;
-  }
-  return grant;
-}
-
-function hasClosedPrivateAccessForSocket(socket, roverId) {
-  if (!socket || !roverId) return false;
-  return Boolean(getGrantForRequester(buildRequesterKey(socket), roverId));
-}
-
 function getStateForSocket(socket) {
   pruneExpiredGrants();
   const requesterKey = buildRequesterKey(socket);
@@ -381,7 +364,6 @@ function createRequest(socket, roverIdRaw) {
 module.exports = {
   getStateForSocket,
   createRequest,
-  hasClosedPrivateAccessForSocket,
   attachDmMessage,
   getRequestByMessageId,
   approveRequest,

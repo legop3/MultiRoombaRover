@@ -177,15 +177,10 @@ function registerSocketHandlers(deps) {
       cb({ success: true });
     }
 
-    socket.on('requestControl', handleRequestControl);
     socket.on('session:requestControl', handleRequestControl);
-    socket.on('releaseControl', handleReleaseControl);
     socket.on('session:releaseControl', handleReleaseControl);
-    socket.on('lockRover', handleLockToggle);
     socket.on('session:lockRover', handleLockToggle);
-    socket.on('privateSafety:set', handlePrivateSafetySet);
     socket.on('session:privateSafety:set', handlePrivateSafetySet);
-    socket.on('subscribeAll', handleSubscribeAll);
     socket.on('session:subscribeAll', handleSubscribeAll);
 
     socket.on('disconnecting', () => {

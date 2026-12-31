@@ -30,7 +30,7 @@ import { LayoutProvider } from '../layouts/LayoutContext.jsx';
 import DriverLayoutRoot from '../layouts/driver/DriverLayoutRoot.jsx';
 
 /* Driver-page compositions live under layouts/driver. App retains only global providers, overlays, and route-level state. */
-function DriverPageRoot({ oldDesktop = false }) {
+function DriverPageRoot() {
   const layout = useLayoutMode();
   const { value: pageSettings } = useSettingsNamespace('page', {
     backgroundTheme: DEFAULT_PAGE_THEME_KEY,
@@ -41,12 +41,12 @@ function DriverPageRoot({ oldDesktop = false }) {
 
   return (
     <div className={`${pageBackgroundClass} text-slate-100`}>
-      <DriverPageContent layout={layout} oldDesktop={oldDesktop} />
+      <DriverPageContent layout={layout} />
     </div>
   );
 }
 
-function DriverPageContent({ layout, oldDesktop }) {
+function DriverPageContent({ layout }) {
   useDefaultNickname();
   useIncomingInterInstanceTransfer();
   useUserIdentitySync({ identitySurface: 'driver' });
@@ -98,9 +98,7 @@ function DriverPageContent({ layout, oldDesktop }) {
       <main className={`relative flex w-full flex-col ${themeGapClass} text-base`}>
         <LayoutProvider layout={layout}>
           <DriverHelpProvider openHelp={openHelp}>
-            {/* Route selection affects only which desktop composition is mounted;
-                all providers, overlays, inputs, and mobile layouts remain shared. */}
-            <DriverLayoutRoot oldDesktop={oldDesktop} />
+            <DriverLayoutRoot />
           </DriverHelpProvider>
         </LayoutProvider>
       </main>

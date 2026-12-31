@@ -19,9 +19,8 @@ const { buildCommandRegistry } = require('./registry');
 /*
   Commands that enforce their own permissions inside their handler rather than at
   the dispatcher. `goal` and `reason` are readable by anyone but only writable by
-  an admin; `verify` and `deter` reject non-lockdown-admins themselves so they can
-  explain which role is missing. Listing them here preserves that behavior now
-  that the general non-admin gate is driven by registry metadata.
+  an admin. Listing them here keeps the general non-admin gate, which is driven
+  by registry metadata, from rejecting them first.
 */
 const SELF_GATED_ACTIONS = new Set(['', 'status', 'help', 'replay', 'bridge', 'goal', 'reason']);
 

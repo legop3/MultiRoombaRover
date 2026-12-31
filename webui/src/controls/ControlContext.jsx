@@ -47,7 +47,6 @@ const CONTROL_ACTION_NAMES = [
   'setServoAngle',
   'nudgeServo',
   'setCameraAxisIntent',
-  'goServoHome',
   'setCameraPrecisionMode',
   'undock',
   'sendCommand',
@@ -397,18 +396,6 @@ export function ControlSystemProvider({ children }) {
     [ptzControls],
   );
 
-  const goServoHome = useCallback(() => {
-    const config = pipeline.servoConfig;
-    if (!config) return;
-    const target =
-      typeof config.homeAngle === 'number'
-        ? config.homeAngle
-        : typeof config.minAngle === 'number' && typeof config.maxAngle === 'number'
-        ? (config.minAngle + config.maxAngle) / 2
-        : 0;
-    setServoAngle(target);
-  }, [pipeline.servoConfig, setServoAngle]);
-
   const setCameraPrecisionMode = useCallback((active) => {
     /*
       This action only changes how the browser chooses servo increments. The Pi
@@ -675,7 +662,6 @@ export function ControlSystemProvider({ children }) {
       setServoAngle,
       nudgeServo,
       setCameraAxisIntent,
-      goServoHome,
       setCameraPrecisionMode,
       undock,
       sendCommand,
@@ -703,7 +689,6 @@ export function ControlSystemProvider({ children }) {
       setServoAngle,
       nudgeServo,
       setCameraAxisIntent,
-      goServoHome,
       setCameraPrecisionMode,
       undock,
       sendCommand,
@@ -819,14 +804,4 @@ export function useControlActions() {
     throw new Error('useControlActions must be used within ControlSystemProvider');
   }
   return store.actions;
-}
-
-export function useControlSystem() {
-  /*
-    This compatibility hook intentionally selects the whole snapshot, so it has
-    the same broad update behavior as the old context API. New and migrated
-    consumers should prefer useControlSelector/useControlActions so they only
-    re-render for data they actually read.
-  */
-  return useControlSelector((snapshot) => snapshot);
 }

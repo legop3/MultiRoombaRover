@@ -1,9 +1,9 @@
 // Chat Service Orchestrator
 // Purpose: Composes chat submodules into the public service API and boots socket/event wiring.
 // Scope: Keeps external chat contracts stable while delegating logic to focused modules.
-const { history, clearHistory } = require('./state');
+const { history } = require('./state');
 const { normalizeUserText } = require('./contentFilters');
-const { buildMessage, buildTypingPayload } = require('./contextBuilders');
+const { buildMessage } = require('./contextBuilders');
 const { broadcastMessage, getRecentMessages } = require('./broadcast');
 const { createHandlers } = require('./handlers');
 const { registerChatSocketHooks } = require('./socketHooks');
@@ -35,8 +35,6 @@ module.exports = {
   handleIncoming,
   sendExternalMessage,
   sendExternalTyping,
-  buildTypingPayload,
   sendSystemMessage,
   getRecentMessages,
-  clearHistory,
 };

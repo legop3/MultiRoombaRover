@@ -53,9 +53,6 @@ const router = createBrowserRouter([{
       <PageExitGuard />
       <Routes>
         <Route path="/" element={<DriverPageRoot />} />
-        {/* The retired desktop composition remains available for direct comparison
-            without duplicating the driver shell or changing canonical mobile layouts. */}
-        <Route path="/old" element={<DriverPageRoot oldDesktop />} />
         <Route path="/spectate" element={<SpectatorApp />} />
         <Route path="/network" element={lazyRoute(<NetworkPage />, 'network health')} />
         <Route path="/mini" element={<MiniSummaryApp />} />

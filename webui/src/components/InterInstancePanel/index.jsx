@@ -203,7 +203,7 @@ function InterInstanceBrowserContent({ instances, singleColumn = false }) {
   );
 }
 
-function InterInstanceCards({ instances, centered = false, singleColumn = false }) {
+function InterInstanceCards({ instances, singleColumn = false }) {
   return (
     <div className={classNames(
       /*
@@ -212,7 +212,6 @@ function InterInstanceCards({ instances, centered = false, singleColumn = false 
         only add vertical scrolling and can never widen the gate overlay.
       */
       singleColumn ? 'flex flex-col items-center gap-0.5' : 'flex flex-wrap justify-center gap-0.5',
-      centered && 'mx-auto w-full max-w-3xl',
     )}>
       {instances.map((remote) => (
         <div key={remote.url} className="w-80 max-w-full shrink-0 space-y-0.5">
@@ -260,19 +259,4 @@ export function InterInstanceBrowserFrame({
       <InterInstanceBrowserContent instances={instances} singleColumn={singleColumn} />
     </CardFrame>
   );
-}
-
-export default function InterInstancePanel({ compact = false, centered = false }) {
-  const enabled = useInterInstanceEnabled();
-  const instances = useRemoteInstances();
-  if (!enabled) return null;
-  if (compact) return <ExternalInstancesCompact />;
-  if (!instances.length) {
-    return (
-      <CardFrame title="External instances" bodyClassName="p-0.5 text-sm">
-        <p className="text-slate-500">No external instances discovered.</p>
-      </CardFrame>
-    );
-  }
-  return <InterInstanceCards instances={instances} centered={centered} />;
 }

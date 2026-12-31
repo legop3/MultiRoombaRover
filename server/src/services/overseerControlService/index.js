@@ -411,7 +411,6 @@ async function runDecision(triggerReason) {
     memorySummary: summarizeMemory(runtime.memoryStore),
     recentEvents: buildRecentEventsSummary(now),
     conversationMessages,
-    availableTools: toolState.available,
     blockedTools: toolState.blocked,
   });
   const ollamaTools = buildOllamaTools(toolState.availableIds);

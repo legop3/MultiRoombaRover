@@ -189,7 +189,7 @@ function BlockRenderer({ block, keymap }) {
   }
 }
 
-export function HelpContentView({ layout, keymap }) {
+export default function HelpContentView({ layout, keymap }) {
   const content = useMemo(() => getHelpContent(layout), [layout]);
   const bindings = keymap || {};
   const mainBlocks = content.main || [];
@@ -217,5 +217,3 @@ export function HelpContentView({ layout, keymap }) {
     </div>
   );
 }
-
-export default HelpContentView;

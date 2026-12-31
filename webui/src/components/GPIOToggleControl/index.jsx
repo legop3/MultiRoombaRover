@@ -15,8 +15,6 @@ export default function GPIOToggleControl({
   on,
   disabled,
   onToggle,
-  keyLabel,
-  className = '',
   heightClass = '',
 }) {
   const [optimistic, setOptimistic] = useState(
@@ -110,10 +108,10 @@ export default function GPIOToggleControl({
       'mobile-touch-control group flex w-full flex-col items-center justify-center gap-0.35 rounded-xl border-2 px-1 py-0.75 text-center select-none no-touch-select';
     const active = 'border-emerald-300/70 bg-emerald-800 text-emerald-50 hover:bg-emerald-700';
     const inactive = 'border-amber-300/70 bg-amber-900 text-amber-50 hover:bg-amber-800';
-    return [base, displayOn ? active : inactive, 'disabled:opacity-50', heightClass, className]
+    return [base, displayOn ? active : inactive, 'disabled:opacity-50', heightClass]
       .filter(Boolean)
       .join(' ');
-  }, [className, displayOn, heightClass]);
+  }, [displayOn, heightClass]);
 
   return (
     <button
@@ -130,11 +128,6 @@ export default function GPIOToggleControl({
             established density while narrow mobile controls gain faster recognition. */}
         {Icon ? <Icon className="shrink-0 text-base" aria-hidden="true" /> : null}
         <span className="text-sm font-semibold">{label}</span>
-        {keyLabel ? (
-          <span className="rounded-sm bg-slate-800 px-1 py-0.5 text-[0.6rem] font-semibold text-slate-200">
-            {keyLabel}
-          </span>
-        ) : null}
       </span>
       <span className={`rounded-sm px-1 py-0.5 text-[0.7rem] font-semibold ${statusClasses}`}>
         {statusLabel}

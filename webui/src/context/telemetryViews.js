@@ -10,17 +10,7 @@ const EMPTY_BATTERY_TELEMETRY = Object.freeze({
   batteryVoltage: null,
 });
 
-
-
-
-
 const EMPTY_HOST_STATS = Object.freeze({});
-const EMPTY_OVERCURRENT_FLAGS = Object.freeze({
-  leftWheel: false,
-  rightWheel: false,
-  mainBrush: false,
-  sideBrush: false,
-});
 const EMPTY_MAIN_BRUSH_AUDIO = Object.freeze({
   mainBrushCurrentMa: 0,
   mainBrushOvercurrent: false,
@@ -29,7 +19,7 @@ const EMPTY_MAIN_BRUSH_AUDIO = Object.freeze({
 function bucketNumber(value, step) {
   // Visual widgets do not benefit from repainting for tiny analog jitter. The
   // bucket step intentionally applies only to display selectors; raw telemetry
-  // remains available through useTelemetryFrame for control and debugging code.
+  // remains available through useTelemetrySelector for control and debugging code.
   if (value == null || !Number.isFinite(Number(value))) return value ?? null;
   return Math.round(Number(value) / step) * step;
 }
@@ -72,16 +62,6 @@ export function lightBumpTelemetryEqual(left, right) {
   return shallowArrayEqual(left, right);
 }
 
-// Battery bars and warnings follow rover state even without electrical sensors.
-export function selectBatteryState(frame) {
-  const battery = frame?.roverState?.battery;
-  return {
-    percentDisplay: battery?.percent ?? null,
-    warnActive: battery?.low === true,
-    urgentActive: battery?.critical === true,
-  };
-}
-
 export function selectBatteryTelemetry(frame) {
   const sensors = frame?.sensors;
   if (!sensors) return EMPTY_BATTERY_TELEMETRY;
@@ -90,17 +70,6 @@ export function selectBatteryTelemetry(frame) {
     batteryCapacityMah: sensors.batteryCapacityMah ?? null,
     batteryVoltage: Number.isFinite(sensors.voltageMv) ? (sensors.voltageMv / 1000).toPrecision(4) : null,
     batteryCurrent: (sensors.currentMa) ?? null,
-  };
-}
-
-export function selectOvercurrentFlags(frame) {
-  const wheelOvercurrents = frame?.sensors?.wheelOvercurrents;
-  if (!wheelOvercurrents) return EMPTY_OVERCURRENT_FLAGS;
-  return {
-    leftWheel: Boolean(wheelOvercurrents.leftWheel),
-    rightWheel: Boolean(wheelOvercurrents.rightWheel),
-    mainBrush: Boolean(wheelOvercurrents.mainBrush),
-    sideBrush: Boolean(wheelOvercurrents.sideBrush),
   };
 }
 
@@ -114,10 +83,6 @@ export function selectMainBrushAudioTelemetry(frame) {
 }
 
 export function mainBrushAudioTelemetryEqual(left, right) {
-  return shallowObjectEqual(left, right);
-}
-
-export function overcurrentFlagsEqual(left, right) {
   return shallowObjectEqual(left, right);
 }
 
@@ -156,8 +121,4 @@ export function spectatorTelemetryEqual(left, right) {
 
 export function selectHostStats(frame) {
   return frame?.hostStats || EMPTY_HOST_STATS;
-}
-
-export function selectFrameForDisplay(frame) {
-  return frame || null;
 }

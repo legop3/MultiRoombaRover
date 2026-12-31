@@ -120,10 +120,6 @@ export function subscribeGamepadHub(listener) {
   };
 }
 
-export function getGamepadHubState() {
-  return lastState;
-}
-
 export function useGamepadHubState() {
   const [state, setState] = useState(lastState);
 

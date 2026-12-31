@@ -25,5 +25,3 @@ export function ChatMessageActions({ children, className = '' }) {
     </div>
   );
 }
-
-export default ChatMessageActions;

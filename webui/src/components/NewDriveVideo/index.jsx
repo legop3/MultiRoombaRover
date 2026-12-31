@@ -1,5 +1,5 @@
 // New Drive Video
-// Purpose: Mirrors DriverVideo's ownership by composing media and rover HUD overlays in one stage.
+// Purpose: Composes media and rover HUD overlays in one stage.
 // Scope: Owns the current driver video surface; page columns remain layout concerns.
 import RoverMediaPlayer from '../RoverMediaPlayer/index.jsx';
 import MicConnectionNotice from '../HudOverlays/MicConnectionNotice.jsx';
@@ -13,7 +13,7 @@ import { useSessionSelector } from '../../context/SessionContext.jsx';
 import { useControlSelector } from '../../controls/index.js';
 import { useDriverVideoModePolicy } from '../../hooks/useDriverVideoModePolicy.js';
 import { useLayout } from '../../layouts/LayoutContext.jsx';
-import EmptyDriverVideoNotice from '../DriverVideo/EmptyDriverVideoNotice.jsx';
+import EmptyDriverVideoNotice from './EmptyDriverVideoNotice.jsx';
 
 // Mobile keeps the same HUD composition and coordinate system as desktop, but its
 // physically smaller video stage needs the complete interface reduced as one unit.

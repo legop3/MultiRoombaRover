@@ -20,7 +20,7 @@ export default function MobileChatTab() {
   return (
     <TabPanel id="chat">
       <div className={themeStackClass}>
-        <ChatPanel nicknameLayout="stacked" />
+        <ChatPanel />
         <div className={`grid items-start ${themeGapClass} ${showSocialButtons ? 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)]'}`}>
           {showSocialButtons ? <SocialButtonsGrid /> : null}
           <div className={`flex min-w-0 flex-col ${themeGapClass} ${showSocialButtons ? '' : 'max-w-sm'}`}>

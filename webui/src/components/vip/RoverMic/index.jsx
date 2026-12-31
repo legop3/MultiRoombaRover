@@ -12,7 +12,7 @@ import CardFrame from '../../CardFrame/index.jsx';
 import ExpansionToggle from '../../HudOverlays/newgen/CornerPods/ExpansionToggle.jsx';
 import { FaMicrophone } from 'react-icons/fa';
 
-export default function RoverMic({ roverId, warmOnMount = false, allowOpenMic = true }) {
+export default function RoverMic({ roverId }) {
   const { startRoverMic, readyRoverMic, stopRoverMic } = useSessionActions();
   const available = useSessionSelector(state => state.connected &&
     state.session?.roster?.some(rover => rover.id === roverId && rover.media?.audioPlayback?.enabled));
@@ -20,7 +20,7 @@ export default function RoverMic({ roverId, warmOnMount = false, allowOpenMic = 
   const binding = useControlHintLabel('micPtt');
   const ptt = useControlSelector(control => Boolean(control.state.mic?.pttActive || control.state.mic?.touchRoverId === roverId));
   const { value, save } = useSettingsNamespace('roverMic', { openMicEnabled: false });
-  const open = allowOpenMic && Boolean(value?.openMicEnabled);
+  const open = Boolean(value?.openMicEnabled);
   const micRequest = useControlSelector(control => control.state.mic?.micRequest ?? 0);
   const [localRequest, setLocalRequest] = useState(0);
   const lastRequest = useRef(null);
@@ -64,7 +64,7 @@ export default function RoverMic({ roverId, warmOnMount = false, allowOpenMic = 
       return;
     }
     const request = `${micRequest}:${localRequest}`;
-    const newPress = lastRequest.current === null ? warmOnMount : lastRequest.current !== request;
+    const newPress = lastRequest.current !== null && lastRequest.current !== request;
     lastRequest.current = request;
     if ((!wanted && !newPress) || attempt.current) return;
 
@@ -132,7 +132,7 @@ export default function RoverMic({ roverId, warmOnMount = false, allowOpenMic = 
       });
     }
     void start().catch(fail);
-  }, [available, localRequest, micRequest, readyRoverMic, roverId, serverUrl, startRoverMic, stop, stopRoverMic, wanted, warmOnMount]);
+  }, [available, localRequest, micRequest, readyRoverMic, roverId, serverUrl, startRoverMic, stop, stopRoverMic, wanted]);
 
   useEffect(() => {
     if (status !== 'ready' || connected) return;
@@ -167,7 +167,7 @@ export default function RoverMic({ roverId, warmOnMount = false, allowOpenMic = 
         {expanded && <div className="absolute right-full bottom-0 w-40 max-w-[70vw] rounded-l-lg bg-black/60 p-1">
           <CardFrame title="Microphone" bodyClassName="p-1">
             <label className="flex items-center gap-1 text-sm">
-              <input type="checkbox" checked={open} disabled={!available || !allowOpenMic}
+              <input type="checkbox" checked={open} disabled={!available}
                 onChange={event => save({ openMicEnabled: event.target.checked })} /> Open mic
             </label>
           </CardFrame>

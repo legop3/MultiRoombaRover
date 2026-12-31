@@ -54,7 +54,6 @@ function createWebReplayTextCommand(socket, sendSystemMessage, replayApi) {
   return function createReplayHandler({
     rovers,
     getReplaySources: getAllReplaySources,
-    getDefaultDiscordSources,
     validateSources: validateReplaySources,
   }) {
     const sourceResolver = createReplaySourceResolver({

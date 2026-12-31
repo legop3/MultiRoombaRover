@@ -1,7 +1,7 @@
 // Rover Queues Panel
 // Purpose: Defines the Rover Queues Panel module and the local helpers/components used in this file.
 // Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSessionActions, useSessionSelector } from '../../context/SessionContext.jsx';
 import { useSharedClock } from '../../hooks/useSharedClock.js';
 import CardFrame from '../CardFrame/index.jsx';
@@ -26,80 +26,11 @@ function batteryClass(rover) {
   return 'text-emerald-300';
 }
 
-function ScrollableQueueContent({ enabled = false, children }) {
-  const viewportRef = useRef(null);
-  const contentRef = useRef(null);
-  const [canScrollDown, setCanScrollDown] = useState(false);
-
-  const measureScrollRemainder = useCallback(() => {
-    const viewport = viewportRef.current;
-    if (!viewport) return;
-
-    /*
-      Fractional layout measurements can leave a sub-pixel remainder even at
-      the bottom. The tolerance keeps the cue from flickering there while still
-      showing it for any meaningful hidden queue content.
-    */
-    const remaining = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight;
-    setCanScrollDown(remaining > 2);
-  }, []);
-
-  useEffect(() => {
-    if (!enabled) return undefined;
-    const viewport = viewportRef.current;
-    const content = contentRef.current;
-    if (!viewport || !content) return undefined;
-
-    /*
-      Queue membership, user chips, and remote instances all update from live
-      session state and may change the content height without resizing the
-      window. Observing both boxes keeps the overflow cue accurate without
-      using JavaScript to calculate or assign the panel's actual height.
-    */
-    const observer = new ResizeObserver(measureScrollRemainder);
-    observer.observe(viewport);
-    observer.observe(content);
-    const animationFrame = window.requestAnimationFrame(measureScrollRemainder);
-
-    return () => {
-      window.cancelAnimationFrame(animationFrame);
-      observer.disconnect();
-    };
-  }, [enabled, measureScrollRemainder]);
-
-  if (!enabled) return children;
-
-  return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
-      <div
-        ref={viewportRef}
-        className="min-h-0 flex-1 overflow-y-auto"
-        onScroll={measureScrollRemainder}
-      >
-        <div ref={contentRef}>{children}</div>
-      </div>
-      {canScrollDown ? (
-        /*
-          This indicator is deliberately removed from layout so it consumes no
-          permanent panel height. It also adds no padding to the scroll content,
-          keeping scrollHeight stable when the indicator disappears at the
-          bottom. The explicit stacking level and opaque background keep queue
-          cards from painting through or over the message.
-        */
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-neutral-950 px-1 py-0.5 text-center text-xs font-semibold text-slate-200">
-          Scroll for more ↓
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 export default function RoverQueuesPanel({
   title = 'Rovers',
   roster: rosterOverride = null,
   externalInstance = null,
   disabledOverlay = '',
-  fillHeight = false,
 }) {
   const confirm = useConfirm();
   const role = useSessionSelector((state) => state.session?.role || null);
@@ -206,90 +137,87 @@ export default function RoverQueuesPanel({
       <CardFrame
         title={title}
         actions={headerActions}
-        fillHeight={fillHeight}
         bodyClassName="space-y-0.5 text-sm"
       >
-        <ScrollableQueueContent enabled={fillHeight}>
-          <div className="relative space-y-0.5">
-            {roster.length === 0 ? (
-              <p className="text-sm text-slate-500">No rovers registered.</p>
-            ) : (
-              <ul className="space-y-0.5 text-sm">
-                {roster.map((rover) => {
-                  const roverId = String(rover.id);
-                  const info = rover.turn;
-                  /*
-                    A turn handoff and an inactivity skip are separate server
-                    deadlines. Keep them separate through formatting so an idle
-                    warning cannot masquerade as the length of the whole turn or
-                    jump from seven seconds back to the turn countdown.
-                  */
-                  const turnDeadline = info?.deadline || null;
-                  const idleDeadline = info?.idleDeadline || null;
-                  const turnRemainingSeconds = turnDeadline
-                    ? Math.max(0, Math.ceil((turnDeadline - now) / 1000))
-                    : null;
-                  const idleRemainingSeconds = idleDeadline
-                    ? Math.max(0, Math.ceil((idleDeadline - now) / 1000))
-                    : null;
-                  const currentId = info?.currentId || null;
-                  const nextId = info?.nextId || null;
-                  const isSelfCurrent = Boolean(selfId && currentId && currentId === selfId);
-                  const isSelfNext = Boolean(selfId && nextId && nextId === selfId);
-                  const timerLabel = isSelfCurrent
-                    ? [
-                        turnRemainingSeconds != null ? `${turnRemainingSeconds}s left` : '',
-                        idleRemainingSeconds != null ? `Idle skip in ${idleRemainingSeconds}s` : '',
-                      ].filter(Boolean).join(' · ')
-                    : isSelfNext && turnRemainingSeconds != null
-                    ? `Your turn in ${turnRemainingSeconds}s`
-                    : '';
-                  const isPrivateOpen = Boolean(rover?.private?.enabled && rover?.private?.open);
-                  const isGrantedClosedPrivate = Boolean(rover?.private?.enabled && !rover?.private?.open);
-                  const locked = Boolean(rover.locked);
-                  const lockedBlocked = locked && (externalMode || (!adminCapable && !isGrantedClosedPrivate));
-                  const lockLabel = rover.lockReason ? `locked: ${rover.lockReason}` : 'locked';
-                  const buttonLabel = pending[roverId]
-                    ? '...'
-                    : lockedBlocked
-                    ? lockLabel
-                    : externalMode
-                    ? 'Open'
-                    : 'Switch';
-                  const canClickRow = canRequest && !lockedBlocked && !pending[roverId];
-                  return (
-                    <QueueTargetRow
-                      key={rover.id}
-                      target={{ ...rover, rover, roverId, id: roverId }}
-                      turn={info}
-                      selfId={selfId}
-                      canClick={canClickRow}
-                      pending={Boolean(pending[roverId])}
-                      locked={locked}
-                      lockedBlocked={lockedBlocked}
-                      privateOpen={isPrivateOpen}
-                      buttonLabel={buttonLabel}
-                      batteryLabel={formatBattery(rover)}
-                      batteryClassName={batteryClass(rover)}
-                      timerLabel={timerLabel}
-                      thumbnailUrl={externalMode ? rover?.snapshots?.latestUrl : ''}
-                      onRequest={handleRequest}
-                      showAction={Boolean(canRequest)}
-                    />
-                  );
-                })}
-              </ul>
-            )}
-            {externalBlocked ? (
-              <div className="absolute inset-0 z-10 flex items-center justify-center rounded-sm bg-black/70 px-2 text-center text-sm font-semibold text-slate-100">
-                {disabledOverlay}
-              </div>
-            ) : null}
-            {!externalMode && interInstanceEnabled ? (
-              <ExternalInstancesCompact onBrowse={() => setInterInstancePopupOpen(true)} />
-            ) : null}
-          </div>
-        </ScrollableQueueContent>
+        <div className="relative space-y-0.5">
+          {roster.length === 0 ? (
+            <p className="text-sm text-slate-500">No rovers registered.</p>
+          ) : (
+            <ul className="space-y-0.5 text-sm">
+              {roster.map((rover) => {
+                const roverId = String(rover.id);
+                const info = rover.turn;
+                /*
+                  A turn handoff and an inactivity skip are separate server
+                  deadlines. Keep them separate through formatting so an idle
+                  warning cannot masquerade as the length of the whole turn or
+                  jump from seven seconds back to the turn countdown.
+                */
+                const turnDeadline = info?.deadline || null;
+                const idleDeadline = info?.idleDeadline || null;
+                const turnRemainingSeconds = turnDeadline
+                  ? Math.max(0, Math.ceil((turnDeadline - now) / 1000))
+                  : null;
+                const idleRemainingSeconds = idleDeadline
+                  ? Math.max(0, Math.ceil((idleDeadline - now) / 1000))
+                  : null;
+                const currentId = info?.currentId || null;
+                const nextId = info?.nextId || null;
+                const isSelfCurrent = Boolean(selfId && currentId && currentId === selfId);
+                const isSelfNext = Boolean(selfId && nextId && nextId === selfId);
+                const timerLabel = isSelfCurrent
+                  ? [
+                      turnRemainingSeconds != null ? `${turnRemainingSeconds}s left` : '',
+                      idleRemainingSeconds != null ? `Idle skip in ${idleRemainingSeconds}s` : '',
+                    ].filter(Boolean).join(' · ')
+                  : isSelfNext && turnRemainingSeconds != null
+                  ? `Your turn in ${turnRemainingSeconds}s`
+                  : '';
+                const isPrivateOpen = Boolean(rover?.private?.enabled && rover?.private?.open);
+                const isGrantedClosedPrivate = Boolean(rover?.private?.enabled && !rover?.private?.open);
+                const locked = Boolean(rover.locked);
+                const lockedBlocked = locked && (externalMode || (!adminCapable && !isGrantedClosedPrivate));
+                const lockLabel = rover.lockReason ? `locked: ${rover.lockReason}` : 'locked';
+                const buttonLabel = pending[roverId]
+                  ? '...'
+                  : lockedBlocked
+                  ? lockLabel
+                  : externalMode
+                  ? 'Open'
+                  : 'Switch';
+                const canClickRow = canRequest && !lockedBlocked && !pending[roverId];
+                return (
+                  <QueueTargetRow
+                    key={rover.id}
+                    target={{ ...rover, rover, roverId, id: roverId }}
+                    turn={info}
+                    selfId={selfId}
+                    canClick={canClickRow}
+                    pending={Boolean(pending[roverId])}
+                    locked={locked}
+                    lockedBlocked={lockedBlocked}
+                    privateOpen={isPrivateOpen}
+                    buttonLabel={buttonLabel}
+                    batteryLabel={formatBattery(rover)}
+                    batteryClassName={batteryClass(rover)}
+                    timerLabel={timerLabel}
+                    thumbnailUrl={externalMode ? rover?.snapshots?.latestUrl : ''}
+                    onRequest={handleRequest}
+                    showAction={Boolean(canRequest)}
+                  />
+                );
+              })}
+            </ul>
+          )}
+          {externalBlocked ? (
+            <div className="absolute inset-0 z-10 flex items-center justify-center rounded-sm bg-black/70 px-2 text-center text-sm font-semibold text-slate-100">
+              {disabledOverlay}
+            </div>
+          ) : null}
+          {!externalMode && interInstanceEnabled ? (
+            <ExternalInstancesCompact onBrowse={() => setInterInstancePopupOpen(true)} />
+          ) : null}
+        </div>
       </CardFrame>
       {interInstancePopupOpen ? (
         /*

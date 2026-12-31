@@ -29,9 +29,9 @@ test('removed fun commands and their category are absent from help', () => {
 });
 
 test('detailed help keeps usage readable without em dashes', () => {
-  const help = formatHelp({ topic: 'deter', includeDiscord: true, isFeatureEnabled: () => true });
+  const help = formatHelp({ topic: 'permissions', includeDiscord: true, isFeatureEnabled: () => true });
 
-  assert.match(help, /\*\*deter\*\*/);
-  assert.match(help, /Usage:\n- `rs deter list`/);
+  assert.match(help, /\*\*permissions\*\*/);
+  assert.match(help, /Usage:\n- `rs permissions list \[permission\]`/);
   assert.doesNotMatch(help, /—/);
 });

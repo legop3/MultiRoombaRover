@@ -20,7 +20,6 @@ function getIdentitySurface() {
     control surfaces; every other route is passive identity-wise.
   */
   return window.location.pathname === '/'
-    || window.location.pathname === '/old'
     ? 'driver'
     : window.location.pathname === '/ptz' ? 'ptz' : 'passive';
 }

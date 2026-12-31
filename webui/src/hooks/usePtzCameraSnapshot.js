@@ -124,13 +124,3 @@ export function usePtzCameraSnapshots(sourceList = [], options = {}) {
 
   return feeds;
 }
-
-export function usePtzCameraSnapshot(options = {}) {
-  /*
-    This wrapper keeps older callers working while new PTZ UI uses the same
-    keyed feed shape as useRoverSnapshots(). It should stay tiny so the real
-    subscription behavior only has one implementation to maintain.
-  */
-  const feeds = usePtzCameraSnapshots([PTZ_CAMERA_ID], options);
-  return feeds[PTZ_CAMERA_ID] || null;
-}

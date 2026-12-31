@@ -295,34 +295,6 @@ export function getPresetPartIds(parts = [], preset = 'default') {
   }
 }
 
-export function collectNotesForParts(parts = [], selectedPartIds = []) {
-  if (!Array.isArray(parts) || !Array.isArray(selectedPartIds) || selectedPartIds.length === 0) return [];
-  const selected = new Set(selectedPartIds.map((id) => String(id)));
-  return parts
-    .filter((part) => selected.has(String(part.id)))
-    .flatMap((part) => part.notes || [])
-    .sort((a, b) => a.startMs - b.startMs || b.velocity - a.velocity || b.noteNumber - a.noteNumber);
-}
-
-function groupNotesByStart(notes = []) {
-  const groups = [];
-  let current = null;
-
-  notes.forEach((note) => {
-    /*
-      A tiny tolerance catches chord notes that quantize to the same musical
-      time but differ by a fraction of a millisecond after tempo conversion.
-    */
-    if (!current || Math.abs(note.startMs - current.startMs) > 1) {
-      current = { startMs: note.startMs, notes: [] };
-      groups.push(current);
-    }
-    current.notes.push(note);
-  });
-
-  return groups;
-}
-
 function groupNotesForArrangement(notes = [], toleranceMs = 24) {
   const groups = [];
   let current = null;
@@ -342,54 +314,6 @@ function noteDurationToRoombaTicks(note, fallbackTicks, maxTicks) {
   const naturalTicks = note.durationMs / ROOMBA_DURATION_TICK_MS;
   const cap = clampPracticalDurationTicks(maxTicks || MAX_FILE_NOTE_TICKS);
   return clampPracticalDurationTicks(Math.min(cap, naturalTicks || fallbackTicks));
-}
-
-export function filterNotesByChannels(notes = [], selectedChannels = []) {
-  if (!Array.isArray(selectedChannels) || selectedChannels.length === 0) return [];
-  const channelSet = new Set(selectedChannels.map((channel) => Number(channel)));
-  return notes.filter((note) => channelSet.has(Number(note?.channel)));
-}
-
-export function buildBeeperEvents(notes = [], mode = 'mono', options = {}) {
-  const groups = groupNotesByStart(notes);
-  const events = [];
-  const arpeggioTicks = clampPracticalDurationTicks(options.arpeggioTicks || DEFAULT_ARPEGGIO_NOTE_TICKS);
-  const arpeggioLimit = clamp(Math.round(options.arpeggioLimit || DEFAULT_ARPEGGIO_NOTE_LIMIT), 1, 16);
-  const monoFallbackTicks = clampPracticalDurationTicks(options.monoFallbackTicks || DEFAULT_FILE_NOTE_TICKS);
-  const monoMaxTicks = clampPracticalDurationTicks(options.monoMaxTicks || MAX_FILE_NOTE_TICKS);
-
-  groups.forEach((group) => {
-    const playableNotes = [...group.notes].sort((a, b) => {
-      /*
-        Higher velocity usually represents the melody or accented chord tone.
-        Note number breaks ties so dense chords become predictable instead of
-        depending on the file's internal event order.
-      */
-      return b.velocity - a.velocity || b.noteNumber - a.noteNumber;
-    });
-
-    if (mode === 'arpeggio') {
-      playableNotes.slice(0, arpeggioLimit).forEach((note, index) => {
-        const ticks = arpeggioTicks;
-        events.push({
-          atMs: group.startMs + index * roombaTicksToMs(ticks),
-          note: clampRoombaNote(note.noteNumber),
-          duration: ticks,
-        });
-      });
-      return;
-    }
-
-    const selected = playableNotes[0];
-    if (!selected) return;
-    events.push({
-      atMs: selected.startMs,
-      note: clampRoombaNote(selected.noteNumber),
-      duration: noteDurationToRoombaTicks(selected, monoFallbackTicks, monoMaxTicks),
-    });
-  });
-
-  return events.sort((a, b) => a.atMs - b.atMs || b.note - a.note);
 }
 
 function sortBestLeadNotes(a, b) {

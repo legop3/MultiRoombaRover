@@ -14,7 +14,6 @@ const { listRegisteredPermissions, requireRegisteredPermission } = require('./pe
 
 const COOKIE_USER_ID_RE = /^cu_[a-f0-9]{32}$/;
 const FINGERPRINT_ID_RE = /^tm_[a-z0-9_-]{8,256}$/;
-const USER_ID_RE = /^usr_[a-f0-9]{32}$/;
 const DB_PATH = resolveDataPath('identity.sqlite');
 const LEGACY_BARCODE_PATH = resolveDataPath('barcode-games.json');
 const STORE_VERSION = 6;
@@ -61,10 +60,6 @@ function isValidFingerprintId(value) {
 
 function generateUserId() {
   return `usr_${crypto.randomBytes(16).toString('hex')}`;
-}
-
-function isValidUserId(value) {
-  return USER_ID_RE.test(String(value || '').trim());
 }
 
 function getKnownIp(socket) {

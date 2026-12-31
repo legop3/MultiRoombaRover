@@ -4,7 +4,6 @@
 const { v4: uuidv4 } = require('uuid');
 const io = require('../../globals/io');
 const loggerRoot = require('../../globals/logger');
-const logger = loggerRoot.child('logStream');
 
 const MAX_HISTORY = 200;
 const LOG_ROOM = 'log:subscribers';

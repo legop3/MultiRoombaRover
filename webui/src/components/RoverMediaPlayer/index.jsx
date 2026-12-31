@@ -122,10 +122,7 @@ function useVideoVisibilityGate(enabled) {
 
 export default function RoverMediaPlayer({
   roverId = null,
-  sessionInfo = null,
-  audioSessionInfo = null,
   videoMode = null,
-  snapshotFeed = null,
   monitorViewing = true,
   label,
   forceMute = false,
@@ -192,17 +189,16 @@ export default function RoverMediaPlayer({
     version: mode,
   });
   const resolvedSessionInfo =
-    sessionInfo ?? (effectiveRoverId ? autoVideoSources[effectiveRoverId] || null : null);
+    effectiveRoverId ? autoVideoSources[effectiveRoverId] || null : null;
   const resolvedAudioSessionInfo =
-    audioSessionInfo ??
-    (effectiveRoverId && hasAudio ? autoAudioSources[`${effectiveRoverId}-audio`] || null : null);
+    effectiveRoverId && hasAudio ? autoAudioSources[`${effectiveRoverId}-audio`] || null : null;
   const autoSnapshots = useRoverSnapshots(effectiveRoverId ? [effectiveRoverId] : [], {
     /* Snapshot delivery is video traffic too, so it follows the same visibility gate as WHEP. */
     enabled: Boolean(effectiveRoverId && isVideoVisible && !resolvedSessionInfo?.url),
     version: mode,
   });
   const resolvedSnapshotFeed =
-    snapshotFeed ?? (effectiveRoverId ? autoSnapshots[effectiveRoverId] || null : null);
+    effectiveRoverId ? autoSnapshots[effectiveRoverId] || null : null;
   const resolvedLabel =
     label || rosterEntry?.name || (effectiveRoverId ? `Rover ${effectiveRoverId}` : 'Rover');
   const mainBrushTelemetry = useTelemetrySelector(

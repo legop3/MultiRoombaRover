@@ -8,15 +8,14 @@ const { renderIndexHtml, renderOgImage, renderWebManifest } = require('../embedS
   Every client-side BrowserRouter entry point must also be an explicit HTTP
   entry point. Keeping this list aligned with webui/src/main.jsx lets direct
   loads and browser refreshes receive the same rendered index document as
-  in-app navigation. The retired desktop composition is intentionally exposed
-  at /old; the removed /newdrive route is intentionally absent.
+  in-app navigation.
 */
 /*
   Every top-level React application needs the same generated index document on
   a direct browser load. Keeping the setup and admin routes in this explicit
   allowlist prevents them from working only after client-side navigation.
 */
-app.get(['/', '/old', '/spectate', '/network', '/mini', '/display', '/scanner', '/database', '/ptz', '/reports', '/setup', '/admin', '/mic'], async (req, res) => {
+app.get(['/', '/spectate', '/network', '/mini', '/display', '/scanner', '/database', '/ptz', '/reports', '/setup', '/admin', '/mic'], async (req, res) => {
   try {
     const html = await renderIndexHtml(req);
     res.type('html').send(html);

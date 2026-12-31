@@ -2,7 +2,7 @@ const { allowsSpectatorMedia } = require('../authService/spectatorMedia');
 // Socket transport delegates policy and lifecycle decisions to the PTZ service.
 
 // PTZ hardware use counts as server activity for the idle service. Read-only
-// events (status, presets list, snapshot subscribe, turn request/release) and
+// events (presets list, snapshot subscribe, turn request/release) and
 // idle `{pan:0,tilt:0,zoom:0}` stop packets/heartbeats do not count. Lazy
 // require avoids a load-order cycle; failures never break camera control.
 function notePtzActivity(socket, event) {
@@ -21,7 +21,7 @@ function isPtzIdlePayload(payload = {}) {
 
 function registerSocketGateway(deps) {
   const { io, isAdmin, participation, normalizeSocketArgs,
-    runPtzTurnAction, acceptMotionIntent, getStatus, setSpotlight, setIr,
+    runPtzTurnAction, acceptMotionIntent, setSpotlight, setIr,
     listPresets, gotoPreset, createPreset, removePreset, passesMode,
     normalizeSnapshotIds, addSnapshotSubscription, sendSnapshotFrame,
     getSnapshot, removeSnapshotSubscriptions } = deps;
@@ -56,14 +56,6 @@ function registerSocketGateway(deps) {
         */
         cb(acceptMotionIntent(socket, payload));
         if (!isPtzIdlePayload(payload)) notePtzActivity(socket, 'motion');
-      } catch (err) {
-        cb({ error: err.message });
-      }
-    });
-    socket.on('ptzCamera:status', async (firstArg, secondArg) => {
-      const { cb } = normalizeSocketArgs(firstArg, secondArg);
-      try {
-        cb({ ok: true, status: await getStatus(socket) });
       } catch (err) {
         cb({ error: err.message });
       }

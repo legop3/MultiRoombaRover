@@ -3,7 +3,7 @@ import { useSessionActions, useSessionSelector } from '../../context/SessionCont
 import CardFrame from '../../components/CardFrame/index.jsx';
 import { QueueUserChips } from '../../components/QueueTargetRow/index.jsx';
 import { PTZ_CAMERA_ID } from '../../components/PtzLiveVideo/index.jsx';
-function PtzQueueSummary({ ptz, title = 'PTZ queue' }) {
+function PtzQueueSummary({ ptz }) {
   const { ptzRequestTurn, ptzRelease, pushAlert } = useSessionActions();
   const [pending, setPending] = useState(false);
   const participating = Boolean(ptz?.turn?.ownsControl || ptz?.turn?.turnsAhead);
@@ -22,7 +22,7 @@ function PtzQueueSummary({ ptz, title = 'PTZ queue' }) {
   const selfId = useSessionSelector((state) => state.session?.socketId || null);
 
   return (
-    <CardFrame title={title} bodyClassName="space-y-0.5 p-1 text-sm">
+    <CardFrame title="PTZ queue" bodyClassName="space-y-0.5 p-1 text-sm">
       <QueueUserChips
         targetId={ptz?.id || PTZ_CAMERA_ID}
         turn={ptz?.turn}

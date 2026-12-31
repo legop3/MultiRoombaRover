@@ -37,30 +37,6 @@ export function formatDateTime(value) {
   }
 }
 
-export function userMatchesQuery(user, query) {
-  const needle = String(query || '').trim().toLowerCase();
-  if (!needle) return true;
-  const haystack = [
-    user?.id,
-    user?.nickname,
-    ...(user?.cookieUserIds || []),
-    ...(user?.fingerprintIds || []),
-    ...(user?.nicknames || []),
-    ...(user?.knownIps || []),
-    ...(user?.featureNamespaces || []),
-    ...(user?.permissions || []).map((permission) => permission.key),
-  ].join(' ').toLowerCase();
-  return haystack.includes(needle);
-}
-
-export function userMatchesFilter(user, filter) {
-  if (filter === 'verified') return Boolean(user?.verified?.enabled);
-  if (filter === 'deterred') return Boolean(user?.deterrence?.enabled);
-  if (filter === 'muted') return Boolean(user?.deterrence?.muted);
-  if (filter === 'unverified') return !user?.verified?.enabled;
-  return true;
-}
-
 export function stringifyJson(value) {
   return JSON.stringify(value ?? {}, null, 2);
 }

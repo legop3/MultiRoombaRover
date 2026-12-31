@@ -9,9 +9,8 @@ const sharp = require('sharp');
 const logger = require('../../globals/logger').child('embedService');
 const { getMode } = require('../modeManager');
 const roverManager = require('../roverManager');
-const { getActiveDrivers, getTurnQueues } = require('../turnService');
-const { getRoomCameras } = require('../roomCameraService');
-const { getRoomCameraState } = require('../roomCameraService');
+const { getActiveDrivers } = require('../turnService');
+const { getRoomCameras, getRoomCameraState } = require('../roomCameraService');
 const { resolveDataPath } = require('../../helpers/dataPaths');
 const { resolveSiteMetadata } = require('../../helpers/siteMetadata');
 
@@ -106,13 +105,6 @@ function getPrimaryRoomCamera() {
   return cameras[0];
 }
 
-function sumQueueCounts(turnQueues = {}) {
-  return Object.values(turnQueues).reduce((sum, entry) => {
-    const size = Array.isArray(entry?.queue) ? entry.queue.length : 0;
-    return sum + size;
-  }, 0);
-}
-
 function getPublicRovers() {
   return roverManager
     .getRoster()
@@ -197,15 +189,7 @@ function buildSiteMetadataTags(siteMetadata) {
 
 async function renderIndexHtml(req) {
   const baseUrl = getBaseUrl(req);
-  const state = {
-    mode: getMode(),
-    rovers: getPublicRovers(),
-    activeDrivers: getActiveDrivers(),
-    turnQueues: getTurnQueues(),
-  };
   const siteMetadata = resolveSiteMetadata();
-  const camera = getPrimaryRoomCamera();
-  const copy = buildEmbedCopy(state, camera);
   const cacheBust = Math.floor(Date.now() / (5 * 60 * 1000));
   const imageUrl = `${baseUrl}/og/preview.png?t=${cacheBust}`;
   const pagePath = getPagePath(req);
@@ -293,7 +277,6 @@ async function renderOgImage() {
     mode: getMode(),
     rovers: getPublicRovers(),
     activeDrivers: getActiveDrivers(),
-    turnQueues: getTurnQueues(),
   };
   const camera = getPrimaryRoomCamera();
   const copy = buildEmbedCopy(state, camera);

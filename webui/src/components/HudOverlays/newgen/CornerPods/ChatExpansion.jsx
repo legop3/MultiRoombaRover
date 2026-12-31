@@ -64,7 +64,7 @@ export default function ChatExpansion({ podOpen, roverId }) {
         </button>}
       </div>
 
-      {permissions?.['chat.send'] && <HudChatInput variant="newdrive" open={open} onOpenChange={setChatOpen} />}
+      {permissions?.['chat.send'] && <HudChatInput open={open} onOpenChange={setChatOpen} />}
     </>
   );
 }

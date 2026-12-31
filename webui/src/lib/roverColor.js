@@ -20,18 +20,6 @@ export function roverNameChromeStyle(color, alpha = 0.2) {
   };
 }
 
-export function roverBadgeStyle(color, alpha = 0.2) {
-  const normalized = normalizeRoverColor(color);
-  if (!normalized) return undefined;
-  const safeAlpha = Number.isFinite(alpha) ? Math.max(0, Math.min(1, alpha)) : 0.2;
-  const rgb = hexToRgb(normalized);
-  if (!rgb) return undefined;
-  return {
-    borderColor: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.55)`,
-    backgroundColor: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${safeAlpha})`,
-  };
-}
-
 export function displayDriverNameStyle(color) {
   const rgb = hexToRgb(color);
   if (!rgb) return undefined;

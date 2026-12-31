@@ -7,11 +7,10 @@ import { useSessionSelector } from '../../../context/SessionContext.jsx';
 import { useOvercurrentLimiter } from '../../../controls/index.js';
 import { OVERCURRENT_LABELS } from './constants.js';
 
-function OvercurrentOverlay({ roverId = null, overcurrentLimiter = null, compact = false }) {
+function OvercurrentOverlay({ roverId = null, compact = false }) {
   const assignedRoverId = useSessionSelector((state) => state.session?.assignment?.roverId ?? null);
   const effectiveRoverId = roverId ?? assignedRoverId;
-  const internalLimiter = useOvercurrentLimiter(effectiveRoverId);
-  const protection = overcurrentLimiter ?? internalLimiter;
+  const protection = useOvercurrentLimiter(effectiveRoverId);
   const status = protection?.status || 'idle';
   const motors = protection?.motors || {};
   const activeMotors = useMemo(

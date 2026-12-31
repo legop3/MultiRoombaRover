@@ -97,22 +97,11 @@ function noteOperatorActivity(socket, details = {}) {
   setOperatorsOnline(true);
 }
 
-function refreshIdleState() {
-  const idle = isServerIdle();
-  setOperatorsOnline(!idle);
-  if (idle) {
-    scheduleIdleTimer();
-  } else {
-    clearIdleTimer();
-  }
-}
-
 // No activity has been seen yet; first idle can fire IDLE_TIMEOUT_MS after startup.
 setOperatorsOnline(false);
 scheduleIdleTimer();
 
 module.exports = {
-  refreshIdleState,
   noteOperatorActivity,
   isServerIdle,
 };

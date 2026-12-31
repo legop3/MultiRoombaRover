@@ -1,7 +1,6 @@
 // Full Data Restore Validation
 // Purpose: Safely extracts and validates an uploaded MultiRover backup before it can become a pending restore.
 // Scope: Never changes active data; startupRestore owns the later replacement and rollback transaction.
-const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
 const Database = require('better-sqlite3');

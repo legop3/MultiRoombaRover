@@ -20,7 +20,6 @@ export default function HornControl({
   icon: Icon,
   onStart,
   onStop,
-  keyLabel,
   active,
   heat = 0,
   className = '',
@@ -211,11 +210,6 @@ export default function HornControl({
               not silently change every existing desktop horn presentation. */}
           {Icon ? <Icon className="shrink-0 text-base" aria-hidden="true" /> : null}
           <span>Horn</span>
-          {keyLabel ? (
-            <span className="rounded-sm bg-black/40 px-1 py-0.5 text-[0.6rem] font-semibold text-white">
-              {keyLabel}
-            </span>
-          ) : null}
         </span>
         {settingsToggle}
         <span

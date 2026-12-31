@@ -1,9 +1,8 @@
 // Chat Content Filters
 // Purpose: Provides profanity, spam, and text normalization helpers for incoming chat messages.
-// Scope: Contains pure filtering logic and duplicate/keymash detectors.
+// Scope: Contains pure filtering logic and a keymash detector.
 const { DataSet, RegExpMatcher, englishDataset, englishRecommendedTransformers } = require('obscenity');
-const { PROFANITY_ALLOWLIST, DUPLICATE_WINDOW_MS } = require('./constants');
-const { lastMessageBySocket } = require('./state');
+const { PROFANITY_ALLOWLIST } = require('./constants');
 
 const normalizedProfanityAllowlist = new Set(
   PROFANITY_ALLOWLIST
@@ -28,17 +27,6 @@ function hasProfanity(text) {
   return profanityMatcher.hasMatch(text);
 }
 
-function isDuplicate(socketId, text) {
-  const prev = lastMessageBySocket.get(socketId);
-  const now = Date.now();
-  if (!prev) {
-    lastMessageBySocket.set(socketId, { text, ts: now });
-    return false;
-  }
-  lastMessageBySocket.set(socketId, { text, ts: now });
-  return prev.text === text && now - prev.ts <= DUPLICATE_WINDOW_MS;
-}
-
 function isKeymash(text) {
   if (!text) return false;
   if (/(.)\1{6,}/.test(text)) return true;
@@ -54,7 +42,6 @@ function normalizeUserText(raw) {
 
 module.exports = {
   hasProfanity,
-  isDuplicate,
   isKeymash,
   normalizeUserText,
 };

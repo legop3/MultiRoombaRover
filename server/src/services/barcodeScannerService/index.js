@@ -18,7 +18,6 @@ const SCANNER_SOCKET_ROOM = 'barcode-scanner';
 let enabled = Boolean(loadConfig().barcodeScanner?.enabled);
 
 let lastKnownGoodRegistry = null;
-let lastRegistryError = null;
 let lastPrewarmKey = '';
 let state = {
   lastScan: null,
@@ -132,11 +131,9 @@ function loadRegistryForScan() {
     const parsed = JSON.parse(raw);
     const registry = validateRegistry(parsed);
     lastKnownGoodRegistry = registry;
-    lastRegistryError = null;
     prewarmRegistryAudio(registry);
     return { registry, error: null };
   } catch (err) {
-    lastRegistryError = err.message;
     logger.warn('Failed to reload barcode registry; keeping last valid registry if available', {
       path: REGISTRY_PATH,
       error: err.message,

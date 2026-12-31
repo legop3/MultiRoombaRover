@@ -106,7 +106,7 @@ export default function ModeGateOverlay() {
               You can still use the chat while the server is locked:
               {/* set max height of this box */}
               <div className='max-h-80 overflow-y-auto'>
-                <ChatPanel nicknameLayout="stacked" />
+                <ChatPanel />
               </div>
             </CardFrame>
             {interInstanceEnabled ? (

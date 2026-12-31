@@ -1,29 +1,7 @@
 // helpers
 // Purpose: Defines the helpers module and the local helpers/components used in this file.
 // Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
-import { CAPTURE_AXIS_THRESHOLD, CAPTURE_BUTTON_THRESHOLD, NUMBER_FORMAT } from './constants.js';
-
-export function formatSource(source) {
-  if (!source) return 'Unassigned';
-  if (source.kind === 'axisPair') {
-    const invert = `${source.invertX ? 'X inv ' : ''}${source.invertY ? 'Y inv' : ''}`.trim();
-    return `Axes ${source.x}/${source.y}${invert ? ` (${invert})` : ''}`;
-  }
-  if (source.kind === 'axis') {
-    return `Axis ${source.index}${source.invert ? ' (inv)' : ''}`;
-  }
-  if (source.kind === 'button') {
-    return `Button ${source.index}`;
-  }
-  if (source.kind === 'buttonAxis') {
-    return `Button ${source.index} (analog)`;
-  }
-  if (source.kind === 'axisButton') {
-    const dir = source.direction < 0 ? '<' : '>';
-    return `Axis ${source.index} ${dir} ${NUMBER_FORMAT.format(source.threshold ?? 0.6)}`;
-  }
-  return 'Unassigned';
-}
+import { CAPTURE_AXIS_THRESHOLD, CAPTURE_BUTTON_THRESHOLD } from './constants.js';
 
 export function groupActions(actions) {
   return actions.reduce((acc, action) => {

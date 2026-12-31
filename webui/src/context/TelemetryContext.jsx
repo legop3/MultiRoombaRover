@@ -43,8 +43,6 @@ export function TelemetryProvider({ children }) {
   const socket = useSocket();
   const sessionRole = useSessionSelector((state) => state.session?.role || null);
   const framesRef = useRef({});
-  const roverSubscribersRef = useRef(new Map());
-  const allSubscribersRef = useRef(new Set());
   const visualAllSubscribersRef = useRef(new Set());
   const selectorSubscribersRef = useRef(new Map());
   const pendingVisualRoversRef = useRef(new Set());
@@ -68,14 +66,6 @@ export function TelemetryProvider({ children }) {
   const throttleMsForEntry = (entry) => (
     Number.isFinite(entry.throttleMs) ? entry.throttleMs : defaultVisualThrottleMs()
   );
-
-  const notifyRover = (roverId) => {
-    const listeners = roverSubscribersRef.current.get(roverId);
-    if (listeners) {
-      listeners.forEach((listener) => listener());
-    }
-    allSubscribersRef.current.forEach((listener) => listener());
-  };
 
   const evaluateSelectorEntries = (roverId, entries) => {
     const frame = framesRef.current[roverId] ?? EMPTY_FRAME;
@@ -157,12 +147,6 @@ export function TelemetryProvider({ children }) {
         if (!roverId) return EMPTY_FRAME;
         return framesRef.current[roverId] ?? EMPTY_FRAME;
       },
-      subscribeAll: (listener) => {
-        allSubscribersRef.current.add(listener);
-        return () => {
-          allSubscribersRef.current.delete(listener);
-        };
-      },
       subscribeAllVisual: (listener) => {
         visualAllSubscribersRef.current.add(listener);
         return () => {
@@ -173,23 +157,6 @@ export function TelemetryProvider({ children }) {
         visualPolicyRef.current = {
           ...visualPolicyRef.current,
           ...policy,
-        };
-      },
-      subscribeRover: (roverId, listener) => {
-        if (!roverId) return () => {};
-        let listeners = roverSubscribersRef.current.get(roverId);
-        if (!listeners) {
-          listeners = new Set();
-          roverSubscribersRef.current.set(roverId, listeners);
-        }
-        listeners.add(listener);
-        return () => {
-          const current = roverSubscribersRef.current.get(roverId);
-          if (!current) return;
-          current.delete(listener);
-          if (!current.size) {
-            roverSubscribersRef.current.delete(roverId);
-          }
         };
       },
       subscribeSelector: (roverId, selector, listener, equalityFn = Object.is, options = {}) => {
@@ -256,7 +223,6 @@ export function TelemetryProvider({ children }) {
           receivedAt: Date.now(),
         },
       };
-      notifyRover(roverId);
       notifyRawSelectors(roverId);
       notifyVisualSelectors(roverId);
       notifyVisualAll();
@@ -278,7 +244,6 @@ export function TelemetryProvider({ children }) {
           hostStatsReceivedAt: Number.isFinite(receivedAt) ? receivedAt : now,
         },
       };
-      notifyRover(roverId);
       notifyRawSelectors(roverId);
       notifyVisualSelectors(roverId);
       notifyVisualAll();
@@ -287,11 +252,11 @@ export function TelemetryProvider({ children }) {
     function handleState({ roverId, state }) {
       if (!roverId) return;
       framesRef.current[roverId] = { ...framesRef.current[roverId], roverId, roverState: state };
-      notifyRover(roverId); notifyRawSelectors(roverId); notifyVisualSelectors(roverId); notifyVisualAll();
+      notifyRawSelectors(roverId); notifyVisualSelectors(roverId); notifyVisualAll();
     }
     function handleDocking({ roverId, docking }) {
       framesRef.current[roverId] = { ...framesRef.current[roverId], docking };
-      notifyRover(roverId); notifyRawSelectors(roverId); notifyVisualSelectors(roverId); notifyVisualAll();
+      notifyRawSelectors(roverId); notifyVisualSelectors(roverId); notifyVisualAll();
     }
     function handleRoster(rovers) {
       const present = new Set();
@@ -324,14 +289,6 @@ export function TelemetryProvider({ children }) {
   return <TelemetryContext.Provider value={store}>{children}</TelemetryContext.Provider>;
 }
 
-export function useTelemetryFrames() {
-  const store = useContext(TelemetryContext);
-  if (!store) {
-    throw new Error('useTelemetryFrames must be used within TelemetryProvider');
-  }
-  return useSyncExternalStore(store.subscribeAll, store.getFrames, () => EMPTY_FRAMES);
-}
-
 export function useVisualTelemetryFrames() {
   const store = useContext(TelemetryContext);
   if (!store) {
@@ -353,18 +310,6 @@ export function useTelemetryVisualPolicy(policy) {
       store.setVisualPolicy({ mobile: false });
     };
   }, [mobile, store]);
-}
-
-export function useTelemetryFrame(roverId) {
-  const store = useContext(TelemetryContext);
-  if (!store) {
-    throw new Error('useTelemetryFrame must be used within TelemetryProvider');
-  }
-  return useSyncExternalStore(
-    (listener) => store.subscribeRover(roverId, listener),
-    () => store.getFrame(roverId),
-    () => EMPTY_FRAME,
-  );
 }
 
 export function useTelemetrySelector(roverId, selector = selectFrameIdentity, equalityFn = Object.is, options = {}) {

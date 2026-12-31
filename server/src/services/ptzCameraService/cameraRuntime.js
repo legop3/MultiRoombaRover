@@ -993,14 +993,6 @@ function createCameraRuntime({ cameraConfig, logger, events, onChange, getSocket
     return motionCommandPromise || Promise.resolve();
   }
 
-  async function getStatus() {
-    await initialize();
-    const status = await callOnvif('getStatus', { profileToken: state.profileToken });
-    state.status = status || null;
-    emitChange('status');
-    return state.status;
-  }
-
   async function listPresets() {
     return refreshPresets('presets-list');
   }
@@ -1240,7 +1232,7 @@ function createCameraRuntime({ cameraConfig, logger, events, onChange, getSocket
 
   return {
     state, initialize, stop, queueMotionIntent, forceMotionStop,
-    getStatus, listPresets, gotoPreset, createPreset, removePreset,
+    listPresets, gotoPreset, createPreset, removePreset,
     setSpotlight, setIr, disableEmittersForIdle,
     getSnapshot: () => lastSnapshotState,
     getAudioState: () => audioPlayback.getState(),

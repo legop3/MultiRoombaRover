@@ -151,5 +151,3 @@ export function useFullscreenPrompt(layout) {
     showPrompt,
   };
 }
-
-export default useFullscreenPrompt;

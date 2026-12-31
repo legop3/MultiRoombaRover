@@ -129,7 +129,6 @@ function buildModelMessages({
   memorySummary,
   recentEvents,
   conversationMessages,
-  availableTools,
   blockedTools,
 }) {
   const messages = [];
