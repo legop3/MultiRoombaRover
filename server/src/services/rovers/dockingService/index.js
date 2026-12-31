@@ -12,7 +12,6 @@ function issueIntent(record, type, payload) {
 }
 module.exports = {
   intents, issueIntent, snapshot, processState,
-  processTelemetry: snapshot,
   disconnect: processState,
   isUndocking: record => record?.roverState?.dockingStatus?.phase === 'undocking',
 };

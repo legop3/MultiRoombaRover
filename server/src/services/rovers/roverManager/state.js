@@ -12,9 +12,6 @@ const managerEvents = new EventEmitter();
   accidental reload-time duplication still becomes visible.
 */
 managerEvents.setMaxListeners(20);
-const backoffTimers = new Map();
-const dockGuardStates = new Map();
-const dockProtectionStrikeStates = new Map();
 const privateButtonStates = new Map();
 const privateNoUsersSince = new Map();
 const privateSafetyTimers = new Map();
@@ -33,9 +30,6 @@ module.exports = {
   socketToRovers,
   spectatorSockets,
   managerEvents,
-  backoffTimers,
-  dockGuardStates,
-  dockProtectionStrikeStates,
   privateButtonStates,
   privateNoUsersSince,
   privateSafetyTimers,

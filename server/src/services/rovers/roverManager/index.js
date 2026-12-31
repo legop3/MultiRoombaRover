@@ -3,7 +3,6 @@
 const io = require('../../../globals/io');
 const logger = require('../../../globals/logger').child('roverManager');
 const { sendAlert } = require('../../notices/alertService');
-const { parseSensorFrame } = require('../../../helpers/sensorDecoder');
 
 const overcurrentProtectionService = require('../overcurrentProtectionService');
 const { MODES, getMode } = require('../../access/modeManager');
@@ -13,17 +12,8 @@ const videoSessions = require('../../media/videoSessions');
 const turnService = require('../turnService');
 const {
   ALERT_COLOR,
-  DOCK_GUARD_WINDOW_MS,
-  IDLE_UNDOCKED_MS,
-  PASSIVE_UNDOCKED_MS,
-  DOCK_GUARD_RETRY_MS,
-  BACKOFF_MS,
-  BACKOFF_SPEED,
-  PRIVATE_BUTTON_HOLD_MS,
   PRIVATE_AUTO_CLOSE_IDLE_MS,
   PRIVATE_AUTO_CLOSE_TICK_MS,
-  SAFETY_BACKOFF_MIN,
-  SAFETY_BACKOFF_MAX,
   DEFAULT_PRIVATE_SAFETY,
 } = require('./constants');
 const {
@@ -31,18 +21,16 @@ const {
   socketToRovers,
   spectatorSockets,
   managerEvents,
-  backoffTimers,
-  dockGuardStates,
-  dockProtectionStrikeStates,
   privateButtonStates,
   privateNoUsersSince,
-  privateSafetyTimers,
-  privateSafetyStates,
   clearPrivateState,
 } = require('./state');
-const { normalizePrivateSafety, clampInt } = require('./mathUtils');
+const { normalizePrivateSafety } = require('./mathUtils');
 const { createPrivateAccessPolicy } = require('./privateAccess');
-const { createSensorPipeline } = require('./sensorPipeline');
+const { createPrivateSafety } = require('./privateSafety');
+const { createSensorFrameHandler } = require('./sensorPipeline');
+const { evaluateDockGuard, stopDockGuard } = require('./dockGuard');
+const { handleIdleUndock } = require('./dockProtection');
 const { createRoverLifecycle } = require('./roverLifecycle');
 const { createRosterLifecycle } = require('./rosterLifecycle');
 const { createRoverAccess } = require('./roverAccess');
@@ -96,8 +84,6 @@ const {
   canSwitchRover,
 } = roverLifecycle;
 
-let stopDockGuard = () => {};
-
 const rosterLifecycle = createRosterLifecycle({
   io,
   logger,
@@ -115,7 +101,7 @@ const rosterLifecycle = createRosterLifecycle({
   getPrivateSafety,
   isRoverVisibleToSocket,
   normalizePrivateSafety,
-  stopDockGuard: (...args) => stopDockGuard(...args),
+  stopDockGuard,
   getControlDenialReason,
   removeRoverDrivers,
 });
@@ -162,44 +148,22 @@ const spectatorAccess = createSpectatorAccess({
 
 const { enableSpectator, disableSpectator, tickPrivateAutoClose } = spectatorAccess;
 
-const sensorPipeline = createSensorPipeline({
-  io,
-  logger,
-  rovers,
-  managerEvents,
-  dockGuardStates,
-  dockProtectionStrikeStates,
-  backoffTimers,
-  privateButtonStates,
-  privateSafetyTimers,
-  privateSafetyStates,
-  parseSensorFrame,
-  clampInt,
-  DEFAULT_PRIVATE_SAFETY,
-  SAFETY_BACKOFF_MIN,
-  SAFETY_BACKOFF_MAX,
-  PRIVATE_BUTTON_HOLD_MS,
-  IDLE_UNDOCKED_MS,
-  PASSIVE_UNDOCKED_MS,
-  DOCK_GUARD_RETRY_MS,
-  DOCK_GUARD_WINDOW_MS,
-  BACKOFF_MS,
-  BACKOFF_SPEED,
-  ALERT_COLOR,
-  sendAlert,
-  publishEvent,
-  processOvercurrentTelemetry: overcurrentProtectionService.processTelemetry,
-  isPrivateRecord,
-  isPrivateOpen,
+const { evaluatePrivateSafety, applyPrivateDriveSafety } = createPrivateSafety({
   getPrivateSafety,
-  setPrivateOpen,
   shouldApplyPrivateSafety,
   shouldApplyPrivateSensorSafety,
 });
+const handleSensorFrame = createSensorFrameHandler({
+  isPrivateRecord,
+  isPrivateOpen,
+  setPrivateOpen,
+  evaluatePrivateSafety,
+});
 
-const { handleSensorFrame, applyPrivateDriveSafety } = sensorPipeline;
-stopDockGuard = sensorPipeline.stopDockGuard;
-managerEvents.on('state', sensorPipeline.handleState);
+managerEvents.on('state', ({ record, previous }) => {
+  if (previous?.docked === true && record.roverState?.docked === false) handleIdleUndock(record);
+  evaluateDockGuard(record);
+});
 
 managerEvents.on('rover', ({ roverId, action }) => {
   /*
