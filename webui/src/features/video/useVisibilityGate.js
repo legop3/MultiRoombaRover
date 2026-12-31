@@ -1,8 +1,8 @@
-// Video Visibility Gate Hook
-// Purpose: Reports whether a player is on screen in a visible tab, so hidden video can stop using bandwidth.
+// Visibility Gate Hook
+// Purpose: Reports whether an element is on screen in a visible tab, so hidden video and camera feeds can stop using bandwidth.
 import { useEffect, useRef, useState } from 'react';
 
-export default function useVideoVisibilityGate(enabled) {
+export default function useVisibilityGate(enabled) {
   const containerRef = useRef(null);
   const [observedVisibility, setObservedVisibility] = useState(false);
 
@@ -51,7 +51,7 @@ export default function useVideoVisibilityGate(enabled) {
         publishVisibility();
       },
       {
-        // Match room-camera behavior: do not pre-connect video before it reaches the viewport.
+        // Strict on purpose: do not pre-connect a feed before it reaches the viewport.
         root: null,
         rootMargin: '0px',
         threshold: 0,

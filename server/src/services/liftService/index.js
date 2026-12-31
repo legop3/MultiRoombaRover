@@ -1,4 +1,3 @@
-const { canUse } = require('../identityService');
 // Lift Service
 // Purpose: Provides a single global lift controller with serialized interlocked motion.
 // Scope: Owns lift command sequencing, anti-spam controls, HA wiring, and shared state publication for UI sync.
@@ -6,8 +5,8 @@ const EventEmitter = require('events');
 const io = require('../../globals/io');
 const logger = require('../../globals/logger').child('liftService');
 const { loadConfig, registerConfigurationHandler } = require('../../configuration');
-const { getMode, MODES } = require('../modeManager');
-const { isAdmin, isLockdownAdmin } = require('../roleService');
+const { sleep } = require('../../helpers/sleep');
+const { onFeatureRequest } = require('../featureAccess');
 const homeAssistantService = require('../homeAssistantService');
 const { homeAssistantEvents, getRawEntitySnapshot, callHomeAssistantService } = homeAssistantService;
 
@@ -37,22 +36,12 @@ const state = {
 };
 let lastEmittedStateJson = null;
 
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function readRaw(entityId) {
-  if (!entityId) return null;
-  return getRawEntitySnapshot(entityId);
-}
-
 function readSwitchState(entityId) {
-  const raw = readRaw(entityId);
-  return String(raw?.state || '').toLowerCase();
+  return String(getRawEntitySnapshot(entityId)?.state || '').toLowerCase();
 }
 
 function hasEntity(entityId) {
-  return Boolean(readRaw(entityId));
+  return Boolean(getRawEntitySnapshot(entityId));
 }
 
 function derivePosition() {
@@ -181,37 +170,9 @@ homeAssistantEvents.on('snapshot', emitUpdate);
 homeAssistantEvents.on('status', emitUpdate);
 
 io.on('connection', (socket) => {
-    function assertFeatureAccess() {
-      if (!canUse(socket, 'lift.operate')) throw new Error('Permission required');
-      const mode = getMode(socket);
-      // Lift is a public activity feature in open and turns modes. Restricted
-      // access modes mirror the rest of the server: admin mode admits normal
-      // admins, while lockdown admits only the explicitly stronger lockdown
-      // role. Enforcing this in the owning service keeps UI buttons and text
-      // command behavior aligned instead of trusting individual callers.
-      if (mode === MODES.ADMIN && !isAdmin(socket)) throw new Error('Admin mode: admins only');
-      if (mode === MODES.LOCKDOWN && !isLockdownAdmin(socket)) throw new Error('Server in lockdown');
-    }
-
-    socket.on('lift:up', async (_, cb = () => {}) => {
-      try {
-        assertFeatureAccess();
-        const resp = await moveUp(socket.id || 'socket');
-        cb({ success: true, ...resp });
-      } catch (err) {
-        cb({ error: err.message });
-      }
-    });
-
-    socket.on('lift:down', async (_, cb = () => {}) => {
-      try {
-        assertFeatureAccess();
-        const resp = await moveDown(socket.id || 'socket');
-        cb({ success: true, ...resp });
-      } catch (err) {
-        cb({ error: err.message });
-      }
-    });
+  const actor = socket.id || 'socket';
+  onFeatureRequest(socket, 'lift:up', 'lift.operate', () => moveUp(actor));
+  onFeatureRequest(socket, 'lift:down', 'lift.operate', () => moveDown(actor));
 });
 
 if (!featureEnabled) {

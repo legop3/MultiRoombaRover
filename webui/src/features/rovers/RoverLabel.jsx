@@ -1,10 +1,7 @@
 import { useMemo } from 'react';
 import { useSessionSelector } from '../../core/session/SessionContext.jsx';
 import { roverNameChromeStyle } from './roverColor.js';
-
-function classNames(...values) {
-  return values.filter(Boolean).join(' ');
-}
+import { classNames } from '../../lib/classNames.js';
 
 function resolveText({ rover, name, fallback, roverId, rosterEntry }) {
   const candidates = [

@@ -1,11 +1,6 @@
 // Discord Integrations Helpers
 // Purpose: Shared helper functions for Discord event integrations.
 // Scope: Formatting and identity helpers used across integration handlers.
-function sanitizeMentions(text) {
-  if (!text) return '';
-  return String(text).replace(/<(@[!&]?\d+|#\d+)>/g, '[ping removed]').replace(/@everyone/gi, '[everyone]').replace(/@here/gi, '[here]');
-}
-
 function formatDuration(ms) {
   if (ms == null) return 'n/a';
   const seconds = Math.max(0, Math.round(ms / 1000));
@@ -37,7 +32,6 @@ function getTypingId(payload = {}) {
 }
 
 module.exports = {
-  sanitizeMentions,
   formatDuration,
   formatWebhookUsername,
   getTypingId,

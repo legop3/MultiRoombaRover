@@ -2,6 +2,7 @@
 // Purpose: Lets normal site chat submit the same `rs`/`ts` server commands used by Discord.
 // Scope: Adapts a socket chat message into the shared command router without adding any client-side command logic.
 const io = require('../../globals/io');
+const { sanitizeMentions } = require('../../helpers/text');
 const roverManager = require('../roverManager');
 const { MODES, getMode, setMode } = require('../modeManager');
 const { isAdmin, isLockdownAdmin } = require('../roleService');
@@ -37,13 +38,6 @@ const {
 
 function isTextCommand(text) {
   return parseCommandText(text).matched;
-}
-
-function sanitizeMentions(text) {
-  return String(text || '')
-    .replace(/<(@[!&]?\d+|#\d+)>/g, '[ping removed]')
-    .replace(/@everyone/gi, '[everyone]')
-    .replace(/@here/gi, '[here]');
 }
 
 function buildRequesterLabel(socket) {

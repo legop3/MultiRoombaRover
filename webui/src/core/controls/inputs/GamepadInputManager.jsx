@@ -152,10 +152,12 @@ export default function GamepadInputManager() {
     });
   }, []);
 
-  const handleButtonEdge = useCallback((key, pressed) => {
-    const prev = buttonStateRef.current.get(key) || false;
-    buttonStateRef.current.set(key, pressed);
-    return pressed && !prev;
+  // Returns true on press, false on release, and null while nothing changed.
+  const takeButtonChange = useCallback((actionId, value) => {
+    const pressed = Boolean(value);
+    const wasPressed = buttonStateRef.current.get(actionId) || false;
+    buttonStateRef.current.set(actionId, pressed);
+    return pressed === wasPressed ? null : pressed;
   }, []);
 
   const handleCameraAxis = useCallback((axisValue, calibration) => {
@@ -408,89 +410,29 @@ export default function GamepadInputManager() {
         }
       }
 
-      if (outputs.buttons.mainReverse && handleButtonEdge('mainReverse', true)) {
-        reverseStateRef.current.main = !reverseStateRef.current.main;
-      } else if (!outputs.buttons.mainReverse) {
-        handleButtonEdge('mainReverse', false);
+      const pressActions = {
+        mainReverse: () => { reverseStateRef.current.main = !reverseStateRef.current.main; },
+        sideReverse: () => { reverseStateRef.current.side = !reverseStateRef.current.side; },
+        driveMacro: latest.undock,
+        dockMacro: () => toggleDocking(latest),
+        headlightToggle: latest.toggleHeadlight,
+        laserToggle: latest.toggleLaser,
+        videoFilterCycle: () => cycleVideoFilter(latest),
+        chatFocus: () => { if (!latest.isChatFocused) latest.focusChat(); },
+        songNoteUp: () => stepSongNote(latest, 1),
+        songNoteDown: () => stepSongNote(latest, -1),
+        homeAssistantOn: () => cycleRoomLights(latest, 'on'),
+        homeAssistantOff: () => cycleRoomLights(latest, 'off'),
+      };
+      for (const [actionId, onPress] of Object.entries(pressActions)) {
+        if (takeButtonChange(actionId, outputs.buttons[actionId]) === true) onPress();
       }
 
-      if (outputs.buttons.sideReverse && handleButtonEdge('sideReverse', true)) {
-        reverseStateRef.current.side = !reverseStateRef.current.side;
-      } else if (!outputs.buttons.sideReverse) {
-        handleButtonEdge('sideReverse', false);
-      }
-
-      if (outputs.buttons.driveMacro && handleButtonEdge('driveMacro', true)) {
-        latest.undock();
-      } else if (!outputs.buttons.driveMacro) {
-        handleButtonEdge('driveMacro', false);
-      }
-
-      if (outputs.buttons.dockMacro && handleButtonEdge('dockMacro', true)) {
-        toggleDocking(latest);
-      } else if (!outputs.buttons.dockMacro) {
-        handleButtonEdge('dockMacro', false);
-      }
-
-      if (outputs.buttons.headlightToggle && handleButtonEdge('headlightToggle', true)) {
-        latest.toggleHeadlight();
-      } else if (!outputs.buttons.headlightToggle) {
-        handleButtonEdge('headlightToggle', false);
-      }
-
-      if (outputs.buttons.laserToggle && handleButtonEdge('laserToggle', true)) {
-        latest.toggleLaser();
-      } else if (!outputs.buttons.laserToggle) {
-        handleButtonEdge('laserToggle', false);
-      }
-
-      const hornWasPressed = buttonStateRef.current.get('hornHonk') || false;
-      if (outputs.buttons.hornHonk && handleButtonEdge('hornHonk', true)) {
-        latest.startHorn();
-      } else if (!outputs.buttons.hornHonk) {
-        handleButtonEdge('hornHonk', false);
-        if (hornWasPressed) latest.stopHorn();
-      }
-
-      const micWasPressed = buttonStateRef.current.get('micPtt') || false;
-      if (outputs.buttons.micPtt && handleButtonEdge('micPtt', true)) {
-        latest.setMicPttActive(true);
-      } else if (!outputs.buttons.micPtt) {
-        handleButtonEdge('micPtt', false);
-        if (micWasPressed) latest.setMicPttActive(false);
-      }
-
-      if (outputs.buttons.videoFilterCycle && handleButtonEdge('videoFilterCycle', true)) {
-        cycleVideoFilter(latest);
-      } else if (!outputs.buttons.videoFilterCycle) {
-        handleButtonEdge('videoFilterCycle', false);
-      }
-
-      if (outputs.buttons.chatFocus && handleButtonEdge('chatFocus', true)) {
-        if (!latest.isChatFocused) latest.focusChat();
-      } else if (!outputs.buttons.chatFocus) {
-        handleButtonEdge('chatFocus', false);
-      }
-
-      /* Song directions share identical edge and wrap behavior; the table keeps the two actions
-         symmetric and prevents one direction from silently diverging during later changes. */
-      for (const [actionId, direction] of [['songNoteUp', 1], ['songNoteDown', -1]]) {
-        if (outputs.buttons[actionId] && handleButtonEdge(actionId, true)) {
-          stepSongNote(latest, direction);
-        } else if (!outputs.buttons[actionId]) {
-          handleButtonEdge(actionId, false);
-        }
-      }
-
-      /* Room-control cycling differs only by target state, so both bindings use the same policy
-         checks and ordered entity selection. */
-      for (const [actionId, targetState] of [['homeAssistantOn', 'on'], ['homeAssistantOff', 'off']]) {
-        if (outputs.buttons[actionId] && handleButtonEdge(actionId, true)) {
-          cycleRoomLights(latest, targetState);
-        } else if (!outputs.buttons[actionId]) {
-          handleButtonEdge(actionId, false);
-        }
-      }
+      // Horn and microphone run for as long as they are held.
+      const hornChange = takeButtonChange('hornHonk', outputs.buttons.hornHonk);
+      if (hornChange !== null) (hornChange ? latest.startHorn : latest.stopHorn)();
+      const micChange = takeButtonChange('micPtt', outputs.buttons.micPtt);
+      if (micChange !== null) latest.setMicPttActive(micChange);
 
       /*
         PTZ zoom consumes the live signed gamepad axis, including its zero
@@ -532,7 +474,7 @@ export default function GamepadInputManager() {
       if (latest) neutralizeController(latest);
       markControllerDisconnected(lastConnectedSignatureRef.current);
     };
-  }, [ensureProfile, handleButtonEdge, handleCameraAxis, neutralizeController]);
+  }, [ensureProfile, takeButtonChange, handleCameraAxis, neutralizeController]);
 
   return null;
 }

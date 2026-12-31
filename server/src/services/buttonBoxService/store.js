@@ -2,13 +2,14 @@
 // Purpose: Owns persisted button-box state shape, normalization, and atomic file read/write operations.
 // Scope: Keeps runtime behavior unchanged by isolating state persistence mechanics from reward/HTTP orchestration.
 const fs = require('fs');
+const { writeJsonFile } = require('../../helpers/jsonFile');
+const { getDailyLimit } = require('./dailyLimit');
 
 function createButtonBoxStore(deps) {
   const {
     logger,
     getRewardById,
     listRewards,
-    dataDir,
     storePath,
     buttonCount,
     storeVersion,
@@ -146,14 +147,11 @@ function createButtonBoxStore(deps) {
   }
 
   function writeState() {
-    fs.mkdirSync(dataDir, { recursive: true });
     const next = {
       ...state,
       updatedAt: Date.now(),
     };
-    const tempPath = `${storePath}.${process.pid}.${Date.now()}.tmp`;
-    fs.writeFileSync(tempPath, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
-    fs.renameSync(tempPath, storePath);
+    writeJsonFile(storePath, next);
     state = next;
   }
 
@@ -176,19 +174,6 @@ function createButtonBoxStore(deps) {
   function getState() {
     loadState();
     return state;
-  }
-
-  function getDailyLimit(button) {
-    /*
-      The persisted file stores only the source values. The public snapshot adds
-      this derived limit so clients can render daily status without duplicating
-      button-box reward math in React components.
-    */
-    if (button?.dailyLimited !== true) {
-      return null;
-    }
-    const goal = Number.isFinite(button?.goal) ? Math.max(1, Math.floor(button.goal)) : 1;
-    return Math.max(1, Math.ceil(goal / 5));
   }
 
   function getStateClone() {

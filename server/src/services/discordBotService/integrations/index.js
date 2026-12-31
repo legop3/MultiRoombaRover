@@ -5,7 +5,8 @@ const { createDmModerationHandlers } = require('./dmModeration');
 const { createChatBridgeHandlers } = require('./chatBridge');
 const { createBusEventHandler } = require('./busEvents');
 const { createUserAnnouncements } = require('../userAnnouncements');
-const { sanitizeMentions, formatDuration, formatWebhookUsername, getTypingId } = require('./helpers');
+const { sanitizeMentions } = require('../../../helpers/text');
+const { formatDuration, formatWebhookUsername, getTypingId } = require('./helpers');
 
 function createIntegrations(deps) {
   const {

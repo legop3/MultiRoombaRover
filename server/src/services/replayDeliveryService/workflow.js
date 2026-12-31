@@ -3,6 +3,7 @@ const { allowsSpectatorMedia } = require('../authService/spectatorMedia');
 // Purpose: Provides transport-neutral replay jobs, source lookup, status events, and user-facing progress text.
 // Scope: Keeps Discord-command and web-triggered replay delivery on the same core status pipeline.
 const Fuse = require('fuse.js');
+const { normalizeText, normalizeSearchText, compactJoin } = require('../../helpers/text');
 const { updateReplayStatus } = require('../replayEngineV2/cooldown');
 
 const DEFAULT_ALLOWED_MENTIONS = { parse: [], repliedUser: false };
@@ -11,18 +12,6 @@ const MAX_SUGGESTIONS = 4;
 
 function nowTs() {
   return Date.now();
-}
-
-function normalizeText(value) {
-  return String(value || '').trim();
-}
-
-function normalizeSearchText(value) {
-  return normalizeText(value).toLowerCase();
-}
-
-function compactJoin(parts, separator = ', ') {
-  return (Array.isArray(parts) ? parts : []).map(normalizeText).filter(Boolean).join(separator);
 }
 
 function buildReplayJobId(prefix = 'replay') {

@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const Database = require('better-sqlite3');
 const { resolveDataPath } = require('../helpers/dataPaths');
+const { getAtPath, setAtPath } = require('../helpers/objectPath');
 const { applySchemaMigrations } = require('./migrations');
 const {
   defaultConfig,
@@ -27,24 +28,6 @@ function normalizeUsername(value) {
 function normalizeRole(value) {
   if (value === 'admin' || value === 'lockdown') return value;
   throw new Error('Administrator role must be admin or lockdown.');
-}
-
-function splitPath(value) {
-  return String(value || '').split('.').filter(Boolean);
-}
-
-function getAtPath(object, dottedPath) {
-  return splitPath(dottedPath).reduce((value, key) => value?.[key], object);
-}
-
-function setAtPath(object, dottedPath, value) {
-  const parts = splitPath(dottedPath);
-  let cursor = object;
-  parts.slice(0, -1).forEach((key) => {
-    if (!cursor[key] || typeof cursor[key] !== 'object') cursor[key] = {};
-    cursor = cursor[key];
-  });
-  cursor[parts.at(-1)] = value;
 }
 
 function redactConfiguration(config) {

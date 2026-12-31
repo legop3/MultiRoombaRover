@@ -11,10 +11,6 @@ const { sourceKey, sourceDirForKey } = require('./sources');
 const ptzCameraService = require('../ptzCameraService');
 const SEGMENT_FILENAME_PATTERN = /^seg-[a-f0-9-]+-\d{6}\.mp4$/;
 
-async function ensureDir(dir) {
-  await fsp.mkdir(dir, { recursive: true });
-}
-
 function createSegmentStore({ getActiveSegmentRoot }) {
   async function refreshIndexForWorker(worker) {
     const key = worker.key;
@@ -74,7 +70,7 @@ function createSegmentStore({ getActiveSegmentRoot }) {
     }
     const root = getActiveSegmentRoot();
     try {
-      await ensureDir(root);
+      await fsp.mkdir(root, { recursive: true });
       const dirs = await fsp.readdir(root, { withFileTypes: true });
       for (const dirent of dirs) {
         if (!dirent.isDirectory()) continue;
@@ -141,7 +137,7 @@ function createSegmentStore({ getActiveSegmentRoot }) {
 
   async function bootstrapIndexFromDisk() {
     const root = getActiveSegmentRoot();
-    await ensureDir(root);
+    await fsp.mkdir(root, { recursive: true });
     const dirs = await fsp.readdir(root, { withFileTypes: true });
     for (const dirent of dirs) {
       if (!dirent.isDirectory()) continue;

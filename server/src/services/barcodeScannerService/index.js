@@ -5,11 +5,11 @@ const fs = require('fs');
 const io = require('../../globals/io');
 const logger = require('../../globals/logger').child('barcodeScannerService');
 const { loadConfig, registerConfigurationHandler } = require('../../configuration');
-const { resolveDataDir, resolveDataPath } = require('../../helpers/dataPaths');
+const { resolveDataPath } = require('../../helpers/dataPaths');
+const { writeJsonFile } = require('../../helpers/jsonFile');
 const { getMode, MODES, modeEvents } = require('../modeManager');
 const { synthesizeSpeech, disposeSpeech } = require('./speech');
 
-const DATA_DIR = resolveDataDir();
 const REGISTRY_PATH = resolveDataPath('barcode-registry.json');
 const RECENT_SCAN_LIMIT = 8;
 const VALID_CODE_PATTERN = /^[a-z][0-9]{3}$/;
@@ -63,8 +63,7 @@ function ensureRegistryFile() {
   // The registry file is created only when missing so future local edits remain
   // fully operator-owned. This gives the scanner system a working first-run
   // setup without silently overwriting live barcode assignments.
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(REGISTRY_PATH, `${JSON.stringify(createDefaultRegistry(), null, 2)}\n`, 'utf8');
+  writeJsonFile(REGISTRY_PATH, createDefaultRegistry());
 }
 
 function validateRegistry(rawRegistry) {

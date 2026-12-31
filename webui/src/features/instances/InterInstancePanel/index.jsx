@@ -10,10 +10,7 @@ import RoverQueueCard from '../../rovers/RoverQueueCard.jsx';
 import { openExternalRover } from '../interInstanceTransfer.js';
 import { isFeatureEnabled } from '../../../lib/features.js';
 import { useSettingsNamespace } from '../../../core/settings/index.js';
-
-function classNames(...values) {
-  return values.filter(Boolean).join(' ');
-}
+import { classNames } from '../../../lib/classNames.js';
 
 function useRemoteInstances() {
   return useSessionSelector((state) => state.session?.interInstances?.instances ?? []);

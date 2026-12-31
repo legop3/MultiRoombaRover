@@ -4,8 +4,7 @@
 const { formatHelp } = require('./help');
 const { createLockCommand } = require('./commands/lock');
 const { createModeCommand } = require('./commands/mode');
-const { createReasonCommand } = require('./commands/reason');
-const { createGoalCommand } = require('./commands/goal');
+const { createSavedNoticeCommand } = require('./commands/savedNotice');
 const { createPermissionsCommand } = require('./commands/permissions');
 const { createHaCommand } = require('./commands/ha');
 const { createLightsCommand } = require('./commands/lights');
@@ -52,8 +51,22 @@ function createCommandHandlers(deps) {
     : transportHandlers.replay;
   const handleLockCommand = createLockCommand(deps);
   const handleModeCommand = createModeCommand(deps);
-  const handleReasonCommand = createReasonCommand(deps);
-  const handleGoalCommand = createGoalCommand(deps);
+  const handleReasonCommand = createSavedNoticeCommand({
+    label: 'Admin mode reason',
+    noun: 'reason',
+    get: deps.getAdminReason,
+    set: deps.setAdminReason,
+    clear: deps.clearAdminReason,
+    sanitizeMentions: deps.sanitizeMentions,
+  });
+  const handleGoalCommand = createSavedNoticeCommand({
+    label: 'Global objective',
+    noun: 'goal',
+    get: deps.getGlobalObjective,
+    set: deps.setGlobalObjective,
+    clear: deps.clearGlobalObjective,
+    sanitizeMentions: deps.sanitizeMentions,
+  });
   const handlePermissionsCommand = createPermissionsCommand(deps);
   const handleBridgeCommand = transportHandlers.bridge;
   const handleTimeStatusCommand = transportHandlers.timeStatus;

@@ -3,9 +3,9 @@
 // Scope: Keeps runtime behavior unchanged while isolating responsibilities into a clear module boundary.
 const fs = require('fs');
 const logger = require('../../globals/logger').child('discordGuildStore');
-const { resolveDataDir, resolveDataPath } = require('../../helpers/dataPaths');
+const { resolveDataPath } = require('../../helpers/dataPaths');
+const { writeJsonFile } = require('../../helpers/jsonFile');
 
-const DATA_DIR = resolveDataDir();
 const STORE_PATH = resolveDataPath('discord-guilds.json');
 const VALID_MODES = new Set(['global', 'private']);
 
@@ -26,8 +26,7 @@ function loadStore() {
 }
 
 function saveStore(next) {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  fs.writeFileSync(STORE_PATH, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+  writeJsonFile(STORE_PATH, next);
   cache = next;
 }
 

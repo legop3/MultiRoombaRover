@@ -51,7 +51,7 @@ function buildChatEventsForWindow(startMs, endMs, limit = 22, preWindowCount = 1
   return [...beforeWindow, ...inWindow].sort((a, b) => a.ts - b.ts);
 }
 
-function createReplayBuilder({ execFileAsync, fsp, ensureDir, renderSidebarVideo, getVideoEntriesForSource, getAudioEntriesForSource, getRoomAudioEntries, overlapping }) {
+function createReplayBuilder({ execFileAsync, fsp, renderSidebarVideo, getVideoEntriesForSource, getAudioEntriesForSource, getRoomAudioEntries, overlapping }) {
   function resolveReplayWindow({ sources = [], nowMs, guardMs, durationMs }) {
     const tentativeEnd = nowMs - guardMs;
     const sourceEnds = [];
@@ -131,7 +131,7 @@ function createReplayBuilder({ execFileAsync, fsp, ensureDir, renderSidebarVideo
       those writes into the host-wide temporary directory.
     */
     const buildRoot = resolveRuntimePath('replay-builds');
-    await ensureDir(buildRoot);
+    await fsp.mkdir(buildRoot, { recursive: true });
     const tmpDir = await fsp.mkdtemp(path.join(buildRoot, 'build-'));
 
     try {

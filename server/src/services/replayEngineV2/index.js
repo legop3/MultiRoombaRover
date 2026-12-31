@@ -31,21 +31,16 @@ const { registerReplaySocketHooks } = require('./socketHooks');
 const execFileAsync = promisify(execFile);
 runtime.activeSegmentRoot = SEGMENT_ROOT;
 
-async function ensureDir(dir) {
-  await fsp.mkdir(dir, { recursive: true });
-}
-
 function getActiveSegmentRoot() {
   return runtime.activeSegmentRoot;
 }
 
 const segmentStore = createSegmentStore({ getActiveSegmentRoot });
 const workerManager = createWorkerManager({ getActiveSegmentRoot, onWorkerClosed: segmentStore.refreshIndexForWorker });
-const sidebarRenderer = createSidebarRenderer({ execFileAsync, ensureDir });
+const sidebarRenderer = createSidebarRenderer({ execFileAsync });
 const replayBuilder = createReplayBuilder({
   execFileAsync,
   fsp,
-  ensureDir,
   renderSidebarVideo: sidebarRenderer.renderSidebarVideo,
   getVideoEntriesForSource: segmentStore.getVideoEntriesForSource,
   getAudioEntriesForSource: segmentStore.getAudioEntriesForSource,
@@ -76,7 +71,7 @@ async function tick() {
 }
 
 async function start() {
-  await ensureDir(SEGMENT_ROOT);
+  await fsp.mkdir(SEGMENT_ROOT, { recursive: true });
   runtime.activeSegmentRoot = SEGMENT_ROOT;
   logger.info('Replay engine using segment root', { segmentRoot: runtime.activeSegmentRoot });
   await segmentStore.bootstrapIndexFromDisk();

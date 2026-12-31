@@ -9,7 +9,7 @@ export function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
-function clampUnit(value) {
+export function clampUnit(value) {
   if (typeof value !== 'number' || Number.isNaN(value)) return 0;
   return Math.max(-1, Math.min(1, value));
 }

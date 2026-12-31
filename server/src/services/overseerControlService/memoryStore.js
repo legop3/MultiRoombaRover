@@ -1,5 +1,6 @@
 const fs = require('fs');
 const { resolveDataPath } = require('../../helpers/dataPaths');
+const { writeJsonFile } = require('../../helpers/jsonFile');
 
 const STORE_PATH = resolveDataPath('overseer-control-memory.json');
 const MAX_SLOT_LEN = 180;
@@ -83,7 +84,7 @@ function loadMemory() {
 function saveMemory(memory) {
   const next = sanitizeMemory(memory);
   const payload = { ...next, updatedAt: Date.now() };
-  fs.writeFileSync(STORE_PATH, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+  writeJsonFile(STORE_PATH, payload);
   return payload;
 }
 

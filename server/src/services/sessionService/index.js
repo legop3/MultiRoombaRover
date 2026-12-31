@@ -17,7 +17,7 @@ const { getRoomCameras, roomCameraEvents } = require('../roomCameraService');
 const {
   getPublicState: getPtzCameraState,
   getOperatingModeDisplay,
-  getParticipantSocketIds,
+  countControllableUsers,
   ptzCameraEvents,
 } = require('../ptzCameraService');
 const { getState: getHomeAssistantState, homeAssistantEvents } = require('../homeAssistantService');
@@ -96,19 +96,6 @@ function buildBandwidthSavingsSessionState(socket, controllableUserCount = 0) {
   };
 }
 
-function countControllableUsers(userEntries = []) {
-  const ids = new Set();
-  const ptzParticipants = new Set(getParticipantSocketIds());
-  userEntries.forEach((entry) => {
-    const role = String(entry?.role || '');
-    if (role === 'spectator') return;
-    const socketId = String(entry?.socketId || '').trim();
-    const roverId = String(entry?.roverId || '').trim();
-    if (socketId && (roverId || ptzParticipants.has(socketId))) ids.add(socketId);
-  });
-  return ids.size;
-}
-
 function buildUserEntry(socket) {
   if (!socket) return null;
   const role = getRole(socket);
@@ -145,7 +132,7 @@ function buildSession(socket) {
   const userEntries = Array.from(io.sockets.sockets.values())
     .map((sock) => buildUserEntry(sock))
     .filter(Boolean);
-  const controllableUserCount = countControllableUsers(userEntries);
+  const controllableUserCount = countControllableUsers();
   const users = userEntries.map((entry) => ({
     ...entry,
     roverId: filterVisibleRoverId(socket, entry.roverId),

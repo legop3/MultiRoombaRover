@@ -1,10 +1,7 @@
 // Chat Command Result Formatter
 // Purpose: Converts command reply payloads into readable web-chat text.
 // Scope: Keeps web chat rendering local instead of routing command output through Discord bridge messages.
-
-function normalizeText(value) {
-  return String(value || '').trim();
-}
+const { normalizeText } = require('../../helpers/text');
 
 function embedToText(embed) {
   const data = embed?.data || embed || {};

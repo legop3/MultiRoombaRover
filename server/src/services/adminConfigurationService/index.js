@@ -18,6 +18,7 @@ const {
 } = require('../../configuration/configurationFileImporter');
 const { refreshAdministratorSockets } = require('../authService');
 const { getRole } = require('../roleService');
+const { actorFor } = require('../../helpers/socketActor');
 
 const PASSWORD_CONFIRMATION_WINDOW_MS = 5 * 60 * 1000;
 const database = getConfigurationDatabase();
@@ -34,10 +35,6 @@ function requireRecentPassword(socket) {
     error.code = 'PASSWORD_CONFIRMATION_REQUIRED';
     throw error;
   }
-}
-
-function actorFor(socket) {
-  return socket?.data?.user?.username || socket.id;
 }
 
 function safeUploadedFileName(value) {

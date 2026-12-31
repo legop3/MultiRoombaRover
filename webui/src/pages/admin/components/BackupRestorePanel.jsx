@@ -4,25 +4,13 @@
 import { useEffect, useState } from 'react';
 import CardFrame from '../../../ui/CardFrame.jsx';
 import { useConfirm } from '../../../ui/Popup/useConfirm.js';
+import { formatBytes } from '../../../lib/formatBytes.js';
 import {
   confirmFullRestore,
   createFullBackup,
   createRestoreUpload,
   getBackupRestoreStatus,
 } from '../api.js';
-
-function formatBytes(value) {
-  const bytes = Number(value) || 0;
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ['KiB', 'MiB', 'GiB', 'TiB'];
-  let amount = bytes / 1024;
-  let unitIndex = 0;
-  while (amount >= 1024 && unitIndex < units.length - 1) {
-    amount /= 1024;
-    unitIndex += 1;
-  }
-  return `${amount.toFixed(amount >= 10 ? 1 : 2)} ${units[unitIndex]}`;
-}
 
 export default function BackupRestorePanel({ socket, runSensitive }) {
   const confirm = useConfirm();

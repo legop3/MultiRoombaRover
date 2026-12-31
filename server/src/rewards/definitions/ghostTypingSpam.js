@@ -1,5 +1,7 @@
 // Reward Definition: Ghost Typing Spam
 // Purpose: Defines the ghost-typing spam reward used for chat-based deterrence events. Scope: Exposes reward metadata and handler inputs for moderation/reward pipelines.
+const { sleep } = require('../../helpers/sleep');
+
 const NAMES = ['ross', 'david', 'chirpet', 'caydu', 'meow', 'wawa'];
 const BURSTS = 120;
 const MIN_BURST_DELAY_MS = 70;
@@ -7,10 +9,6 @@ const MAX_BURST_DELAY_MS = 350;
 
 function randInt(min, max) {
   return min + Math.floor(Math.random() * (max - min + 1));
-}
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 module.exports = {

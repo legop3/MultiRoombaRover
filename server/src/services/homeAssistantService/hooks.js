@@ -1,10 +1,10 @@
-const { canUse } = require('../identityService');
 // Home Assistant Hooks
 // Purpose: Registers turn/mode/socket event handlers that invoke Home Assistant runtime operations.
 // Scope: Owns permission-gated socket routes and service-triggered automation reevaluation wiring.
 const io = require('../../globals/io');
-const { getMode, MODES, modeEvents } = require('../modeManager');
-const { isAdmin, isLockdownAdmin } = require('../roleService');
+const { MODES, modeEvents } = require('../modeManager');
+const { isAdmin } = require('../roleService');
+const { onFeatureRequest } = require('../featureAccess');
 
 function registerHomeAssistantHooks(deps) {
   const {
@@ -29,14 +29,6 @@ function registerHomeAssistantHooks(deps) {
   });
 
   io.on('connection', (socket) => {
-    function hasPermission() {
-      if (!canUse(socket, 'activities.control')) return false;
-      const mode = getMode(socket);
-      if (mode === 'admin' && isAdmin(socket) !== true) return false;
-      if (mode === 'lockdown' && isLockdownAdmin(socket) !== true) return false;
-      return true;
-    }
-
     function isBlockedByRoomControlLock() {
       /*
         The lock is meant to keep normal users and automated room-control
@@ -52,74 +44,20 @@ function registerHomeAssistantHooks(deps) {
       return isLightControlLocked() && !isAdmin(socket);
     }
 
-    socket.on('homeAssistant:toggle', async ({ entityId } = {}, cb = () => {}) => {
-      if (!hasPermission()) {
-        return cb({ error: 'Insufficient permissions to control Home Assistant' });
-      }
-      if (isBlockedByRoomControlLock()) {
-        return cb({ error: 'Room lights are locked' });
-      }
-      try {
-        if (!entityId) throw new Error('entityId required');
-        await toggleEntity(entityId, { source: `socket:${socket.id}:homeAssistant:toggle` });
-        cb({ success: true });
-      } catch (err) {
-        cb({ error: err.message });
-      }
-    });
+    function onLightRequest(eventName, action) {
+      onFeatureRequest(socket, eventName, 'activities.control', async (payload) => {
+        if (isBlockedByRoomControlLock()) throw new Error('Room lights are locked');
+        if (!payload.entityId) throw new Error('entityId required');
+        await action(payload, { source: `socket:${socket.id}:${eventName}` });
+      });
+    }
 
-    socket.on('homeAssistant:setState', async ({ entityId, state } = {}, cb = () => {}) => {
-      if (!hasPermission()) {
-        return cb({ error: 'Insufficient permissions to control Home Assistant' });
-      }
-      if (isBlockedByRoomControlLock()) {
-        return cb({ error: 'Room lights are locked' });
-      }
-      try {
-        if (!entityId) throw new Error('entityId required');
-        await setEntityState(entityId, state, { source: `socket:${socket.id}:homeAssistant:setState` });
-        cb({ success: true });
-      } catch (err) {
-        cb({ error: err.message });
-      }
-    });
-
-    socket.on('homeAssistant:lightColor', async ({ entityId, colorHex, rgbColor } = {}, cb = () => {}) => {
-      if (!hasPermission()) {
-        return cb({ error: 'Insufficient permissions to control Home Assistant' });
-      }
-      if (isBlockedByRoomControlLock()) {
-        return cb({ error: 'Room lights are locked' });
-      }
-      try {
-        if (!entityId) throw new Error('entityId required');
-        // New browser clients send colorHex because it is directly usable by
-        // React/CSS. rgbColor remains accepted for compatibility with any older
-        // client that still sends Home Assistant-style RGB arrays.
-        await setLightColor(entityId, colorHex ?? rgbColor);
-        cb({ success: true });
-      } catch (err) {
-        cb({ error: err.message });
-      }
-    });
-
-    socket.on('homeAssistant:lightWhite', async ({ entityId } = {}, cb = () => {}) => {
-      if (!hasPermission()) {
-        return cb({ error: 'Insufficient permissions to control Home Assistant' });
-      }
-      if (isBlockedByRoomControlLock()) {
-        return cb({ error: 'Room lights are locked' });
-      }
-      try {
-        if (!entityId) throw new Error('entityId required');
-        // Resolve configuration at interaction time because the socket handler
-        // is intentionally registered once and survives service reloads.
-        await setLightWhite(entityId, getHaConfig()?.whiteKelvin);
-        cb({ success: true });
-      } catch (err) {
-        cb({ error: err.message });
-      }
-    });
+    onLightRequest('homeAssistant:toggle', ({ entityId }, options) => toggleEntity(entityId, options));
+    onLightRequest('homeAssistant:setState', ({ entityId, state }, options) => setEntityState(entityId, state, options));
+    onLightRequest('homeAssistant:lightColor', ({ entityId, colorHex }) => setLightColor(entityId, colorHex));
+    // The white temperature is read per request because this handler is
+    // registered once and survives service reloads.
+    onLightRequest('homeAssistant:lightWhite', ({ entityId }) => setLightWhite(entityId, getHaConfig()?.whiteKelvin));
   });
 }
 

@@ -1,5 +1,7 @@
 // Gamepad Bindings
 // Purpose: Defines default gamepad axis/button-to-action mappings and lookup helpers. Scope: Supplies binding metadata for gamepad input manager and settings UI.
+import { clampUnit } from '../controlMath.js';
+
 const CURVE_EXPO = 1.6;
 const ABSOLUTE_CAMERA_DEADZONE = 0.01;
 
@@ -111,11 +113,6 @@ export function advanceCameraAngle(currentAngle, axisValue, sensitivity, elapsed
   const degreesPerSecond = Math.max(1, Math.min(180, Number(sensitivity) || 60));
   const candidate = baseline + axisValue * degreesPerSecond * (safeElapsedMs / 1000);
   return Math.max(min, Math.min(max, candidate));
-}
-
-function clampUnit(value) {
-  if (!Number.isFinite(value)) return 0;
-  return Math.max(-1, Math.min(1, value));
 }
 
 function applyCurve(value, curve) {

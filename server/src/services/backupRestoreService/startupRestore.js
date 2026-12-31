@@ -4,19 +4,13 @@
 const fs = require('fs');
 const path = require('path');
 const { resolveDataDir, resolveDataPath } = require('../../helpers/dataPaths');
+const { writeJsonFile } = require('../../helpers/jsonFile');
 const { CONTROL_DIR_NAME } = require('./backup');
 
 const controlDir = resolveDataPath(CONTROL_DIR_NAME);
 const pendingPath = path.join(controlDir, 'pending.json');
 const rollbackDir = path.join(controlDir, 'rollback');
 const lastResultPath = path.join(controlDir, 'last-result.json');
-
-function writeJson(filePath, value) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true });
-  const temporaryPath = `${filePath}.tmp`;
-  fs.writeFileSync(temporaryPath, `${JSON.stringify(value, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
-  fs.renameSync(temporaryPath, filePath);
-}
 
 function readPending() {
   try {
@@ -54,12 +48,12 @@ function moveChildren(sourceDir, destinationDir) {
 function restoreRollback(pending, errorMessage) {
   removeActiveData();
   moveChildren(rollbackDir, resolveDataDir());
-  writeJson(lastResultPath, {
+  writeJsonFile(lastResultPath, {
     status: 'rolled-back',
     restoreId: pending.restoreId,
     completedAt: Date.now(),
     error: errorMessage,
-  });
+  }, { mode: 0o600 });
   fs.rmSync(pendingPath, { force: true });
 }
 
@@ -83,12 +77,12 @@ function applyPendingRestore() {
     || !fs.existsSync(replacementDir)
     || !fs.statSync(replacementDir).isDirectory()) {
     fs.rmSync(pendingPath, { force: true });
-    writeJson(lastResultPath, {
+    writeJsonFile(lastResultPath, {
       status: 'failed',
       restoreId: pending.restoreId,
       completedAt: Date.now(),
       error: 'Validated restore staging is missing.',
-    });
+    }, { mode: 0o600 });
     return { status: 'failed', restoreId: pending.restoreId };
   }
 
@@ -101,10 +95,10 @@ function applyPendingRestore() {
     for (const name of listActiveDataEntries({ includeRuntime: false })) {
       fs.cpSync(path.join(resolveDataDir(), name), path.join(rollbackDir, name), { recursive: true });
     }
-    writeJson(pendingPath, { ...pending, state: 'applying', applyingAt: Date.now() });
+    writeJsonFile(pendingPath, { ...pending, state: 'applying', applyingAt: Date.now() }, { mode: 0o600 });
     removeActiveData();
     moveChildren(replacementDir, resolveDataDir());
-    writeJson(pendingPath, { ...pending, state: 'awaiting-health', appliedAt: Date.now() });
+    writeJsonFile(pendingPath, { ...pending, state: 'awaiting-health', appliedAt: Date.now() }, { mode: 0o600 });
     return { status: 'awaiting-health', restoreId: pending.restoreId };
   } catch (error) {
     if (fs.existsSync(rollbackDir)) restoreRollback(pending, error.message);
@@ -125,7 +119,7 @@ function markStartupSuccessful() {
     restoreId: pending.restoreId,
     completedAt: Date.now(),
   };
-  writeJson(lastResultPath, result);
+  writeJsonFile(lastResultPath, result, { mode: 0o600 });
   return result;
 }
 
@@ -143,5 +137,4 @@ module.exports = {
   getLastRestoreResult,
   markStartupSuccessful,
   pendingPath,
-  writeJson,
 };

@@ -1,5 +1,7 @@
 // Reward Definition: Chat Spam
 // Purpose: Defines the chat-spam reward for automated disruptive message bursts. Scope: Exposes metadata and effect settings consumed by reward execution.
+const { sleep } = require('../../helpers/sleep');
+
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
 const BURST_COUNT = 18;
 const MIN_BURST_SIZE = 2;
@@ -13,10 +15,6 @@ function randLetter() {
 
 function randInt(min, max) {
   return min + Math.floor(Math.random() * (max - min + 1));
-}
-
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 module.exports = {

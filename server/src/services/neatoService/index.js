@@ -1,4 +1,3 @@
-const { canUse } = require('../identityService');
 // neato Service
 // Purpose: Defines the neato Service module and the helpers/state used by this service unit.
 // Scope: Keeps runtime behavior unchanged while isolating responsibilities into a clear module boundary.
@@ -6,8 +5,8 @@ const EventEmitter = require('events');
 const io = require('../../globals/io');
 const logger = require('../../globals/logger').child('neatoService');
 const { loadConfig, registerConfigurationHandler } = require('../../configuration');
-const { getMode, MODES } = require('../modeManager');
-const { isAdmin, isLockdownAdmin } = require('../roleService');
+const { sleep } = require('../../helpers/sleep');
+const { onFeatureRequest } = require('../featureAccess');
 const { sendAlert } = require('../alertService');
 const homeAssistantService = require('../homeAssistantService');
 const { homeAssistantEvents, getRawEntitySnapshot, callHomeAssistantService } = homeAssistantService;
@@ -291,7 +290,7 @@ async function pressButton(entityIdValue, actionLabel) {
 
 async function startCleaning() {
   await pressButton(ENTITY_IDS.buttons.start, 'start');
-  await new Promise((resolve) => setTimeout(resolve, RESUME_DELAY_MS));
+  await sleep(RESUME_DELAY_MS);
   await pressButton(ENTITY_IDS.buttons.resume, 'resume_cleaning');
 }
 
@@ -340,75 +339,16 @@ function getState() {
 }
 
 io.on('connection', (socket) => {
-  function assertFeatureAccess() {
-      if (!canUse(socket, 'neato.operate')) throw new Error('Permission required');
-    const mode = getMode(socket);
-    // Neato shares the same public-activity policy as lift: everyone may use
-    // it in open/turns modes, admin mode requires an admin, and lockdown
-    // requires a lockdown admin. This service-level gate protects every socket
-    // action even if a future client bypasses the current UI presentation.
-    if (mode === MODES.ADMIN && !isAdmin(socket)) throw new Error('Admin mode: admins only');
-    if (mode === MODES.LOCKDOWN && !isLockdownAdmin(socket)) throw new Error('Server in lockdown');
-  }
-
-  socket.on('neato:start', async (_, cb = () => {}) => {
-    try {
-      assertFeatureAccess();
-      await startCleaning();
-      cb({ success: true });
-    } catch (err) {
-      cb({ error: err.message });
-    }
-  });
-
-  socket.on('neato:sendHome', async (_, cb = () => {}) => {
-    try {
-      assertFeatureAccess();
-      await sendHome();
-      cb({ success: true });
-    } catch (err) {
-      cb({ error: err.message });
-    }
-  });
-
-  socket.on('neato:locate', async (_, cb = () => {}) => {
-    try {
-      assertFeatureAccess();
-      await locateRobot();
-      cb({ success: true });
-    } catch (err) {
-      cb({ error: err.message });
-    }
-  });
-
-  socket.on('neato:clearErrors', async (_, cb = () => {}) => {
-    try {
-      assertFeatureAccess();
-      await clearErrors();
-      cb({ success: true });
-    } catch (err) {
-      cb({ error: err.message });
-    }
-  });
-
-  socket.on('neato:powerCycle', async (_, cb = () => {}) => {
-    try {
-      assertFeatureAccess();
-      await powerCycle();
-      cb({ success: true });
-    } catch (err) {
-      cb({ error: err.message });
-    }
-  });
-
-  socket.on('neato:setNavigationMode', async ({ mode } = {}, cb = () => {}) => {
-    try {
-      assertFeatureAccess();
-      await setNavigationMode(mode);
-      cb({ success: true });
-    } catch (err) {
-      cb({ error: err.message });
-    }
+  const actions = {
+    'neato:start': startCleaning,
+    'neato:sendHome': sendHome,
+    'neato:locate': locateRobot,
+    'neato:clearErrors': clearErrors,
+    'neato:powerCycle': powerCycle,
+    'neato:setNavigationMode': ({ mode }) => setNavigationMode(mode),
+  };
+  Object.entries(actions).forEach(([eventName, action]) => {
+    onFeatureRequest(socket, eventName, 'neato.operate', action);
   });
 });
 

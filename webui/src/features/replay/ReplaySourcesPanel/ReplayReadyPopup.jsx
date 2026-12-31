@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import CardFrame from '../../../ui/CardFrame.jsx';
 import Popup from '../../../ui/Popup/index.jsx';
+import { formatBytes } from '../../../lib/formatBytes.js';
 
 const CLOSE_AFTER_VIDEO_END_MS = 5000;
 const CLOSE_IF_VIDEO_NEVER_PLAYS_MS = 10000;
@@ -11,13 +12,6 @@ const CLOSE_IF_VIDEO_NEVER_PLAYS_MS = 10000;
 function normalizeUrl(value) {
   const text = String(value || '').trim();
   return text || null;
-}
-
-function formatBytes(value) {
-  const size = Number(value);
-  if (!Number.isFinite(size) || size <= 0) return '';
-  if (size < 1024 * 1024) return `${Math.round(size / 1024)} KB`;
-  return `${(size / 1024 / 1024).toFixed(1)} MB`;
 }
 
 export default function ReplayReadyPopup({ replay, onClose, variant = 'modal' }) {
@@ -85,7 +79,7 @@ export default function ReplayReadyPopup({ replay, onClose, variant = 'modal' })
 
   const title = String(replay?.title || 'Replay').trim() || 'Replay';
   const messageUrl = normalizeUrl(replay?.messageUrl);
-  const meta = formatBytes(replay?.size) || null;
+  const meta = replay?.size > 0 ? formatBytes(replay.size) : null;
   const links = (
     <>
       <a href={videoUrl} target="_blank" rel="noreferrer" className="button-dark px-1 py-0.25 text-[0.72rem]">

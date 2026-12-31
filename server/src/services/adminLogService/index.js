@@ -3,20 +3,12 @@
 // Scope: Keeps runtime behavior unchanged while isolating responsibilities into a clear module boundary.
 const { v4: uuidv4 } = require('uuid');
 const io = require('../../globals/io');
-const { getRole, roleEvents } = require('../roleService');
+const { getRole, isAdmin, roleEvents } = require('../roleService');
 const { getSocketIp } = require('../../helpers/ipResolver');
 
 const ADMIN_ROLES = new Set(['admin', 'lockdown']);
 const MAX_HISTORY = 200;
 const history = [];
-
-function isAdminRole(role) {
-  return ADMIN_ROLES.has(role);
-}
-
-function isAdminSocket(socket) {
-  return isAdminRole(getRole(socket));
-}
 
 function pushEntry(entry) {
   history.push(entry);
@@ -27,7 +19,7 @@ function pushEntry(entry) {
 
 function emitToAdmins(event, payload) {
   io.sockets.sockets.forEach((socket) => {
-    if (!isAdminSocket(socket)) return;
+    if (!isAdmin(socket)) return;
     socket.emit(event, payload);
   });
 }
@@ -47,7 +39,7 @@ function logAdminEvent({ label, message, ip, meta = null, socketId = null }) {
 }
 
 function hydrateSocket(socket) {
-  if (!socket || !isAdminSocket(socket)) return;
+  if (!socket || !isAdmin(socket)) return;
   socket.emit('adminlog:init', history);
 }
 
@@ -78,7 +70,7 @@ io.on('connection', (socket) => {
 
 roleEvents.on('change', ({ socket, role }) => {
   if (!socket) return;
-  if (!isAdminRole(role)) return;
+  if (!isAdmin(socket)) return;
   hydrateSocket(socket);
 });
 

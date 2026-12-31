@@ -8,7 +8,8 @@ const EventEmitter = require('events');
 const io = require('../../globals/io');
 const logger = require('../../globals/logger').child('balanceBoardService');
 const { loadConfig, registerConfigurationHandler } = require('../../configuration');
-const { resolveDataDir, resolveDataPath } = require('../../helpers/dataPaths');
+const { resolveDataPath } = require('../../helpers/dataPaths');
+const { writeJsonFile } = require('../../helpers/jsonFile');
 const { isAdmin } = require('../roleService');
 const { sendAlert } = require('../alertService');
 const { createBalanceBoardHardware } = require('./hardware');
@@ -16,7 +17,6 @@ const { createBalanceBoardHardware } = require('./hardware');
 const events = new EventEmitter();
 let rawConfig = loadConfig().balanceBoard || {};
 let enabled = Boolean(rawConfig.enabled);
-const DATA_DIR = resolveDataDir();
 const STORE_PATH = resolveDataPath('balance-board.json');
 const FRAME_ROOM = 'balance-board-viewers';
 const CORNER_KEYS = ['topRight', 'bottomRight', 'topLeft', 'bottomLeft'];
@@ -75,10 +75,7 @@ function loadStore() {
 }
 
 function persistStore() {
-  fs.mkdirSync(DATA_DIR, { recursive: true });
-  const temporary = `${STORE_PATH}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(temporary, `${JSON.stringify(store, null, 2)}\n`, 'utf8');
-  fs.renameSync(temporary, STORE_PATH);
+  writeJsonFile(STORE_PATH, store);
 }
 
 function roundedWeight(value) {

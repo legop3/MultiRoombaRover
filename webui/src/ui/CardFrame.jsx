@@ -3,12 +3,9 @@ import { useSessionSelector } from '../core/session/SessionContext.jsx';
 import { useSettingsNamespace } from '../core/settings/index.js';
 import { selectOwnRoverColor } from '../core/session/sessionViews.js';
 import { hexToRgb, rgba } from '../lib/colors.js';
+import { classNames } from '../lib/classNames.js';
 
 // Utilities
-function cx(...values) {
-  return values.filter(Boolean).join(' ');
-}
-
 // re-resizable exposes eight independent handles; `resizable` selects any
 // combination. Keys match re-resizable's `enable` object.
 const RESIZE_HANDLE_KEYS = [
@@ -117,7 +114,7 @@ export default function CardFrame({
   // sidebars. Making the card itself a query container lets its contents
   // respond to the space they actually receive instead of the viewport,
   // which may be wide while a sidebar card is only a few hundred pixels.
-  const cardClassName = cx(
+  const cardClassName = classNames(
     'panel-section @container border border-neutral-500/60 bg-neutral-900',
     clipOverflow ? 'overflow-hidden' : 'overflow-visible',
     // `fillHeight` needs a flex column + `min-height:0` to let inner
@@ -132,7 +129,7 @@ export default function CardFrame({
   const header = showHeader ? (
     // Header row
     <header
-      className={cx(
+      className={classNames(
         'flex items-center justify-between gap-0.5 border-b border-neutral-500/50 bg-slate-800 px-0.5 py-0.5',
         // Sticky headings are opt-in because many CardFrames are short or
         // live inside independently scrolling panes. Keeping the behavior
@@ -146,7 +143,7 @@ export default function CardFrame({
     >
       <div className="flex min-w-0 items-center gap-0.5">
         {title ? (
-          <p className={cx('m-0  font-semibold leading-none', greenMode ? 'text-lime-400' : 'text-neutral-50')}>
+          <p className={classNames('m-0  font-semibold leading-none', greenMode ? 'text-lime-400' : 'text-neutral-50')}>
             {title}
           </p>
         ) : null}
@@ -158,7 +155,7 @@ export default function CardFrame({
 
   const body = (
     <div
-      className={cx(fillHeight && 'flex flex-1 min-h-0 flex-col', bodyClassName)}
+      className={classNames(fillHeight && 'flex flex-1 min-h-0 flex-col', bodyClassName)}
     >
       {children}
     </div>
@@ -215,7 +212,7 @@ export default function CardFrame({
       // is constant per card, so `settingsStatus` is the only thing worth keying on.
       key={settingsStatus}
       as="section"
-      className={cx(cardClassName, 'cardframe-resizable')}
+      className={classNames(cardClassName, 'cardframe-resizable')}
       style={cardStyle}
       enable={enable}
       defaultSize={defaultSize}

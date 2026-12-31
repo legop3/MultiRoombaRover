@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const EventEmitter = require('events');
 const { resolveDataPath } = require('../../helpers/dataPaths');
+const { writeJsonFile } = require('../../helpers/jsonFile');
 const logger = require('../../globals/logger').child('speakerMixer');
 
 const store = resolveDataPath('speaker-source-gains.json');
@@ -81,14 +82,7 @@ function setSourceGains(changes) {
   }
   if (!changed) return;
 
-  fs.mkdirSync(path.dirname(store), { recursive: true });
-  const temporary = `${store}.${process.pid}.tmp`;
-  try {
-    fs.writeFileSync(temporary, JSON.stringify(Object.fromEntries(next)) + '\n', { mode: 0o600 });
-    fs.renameSync(temporary, store);
-  } finally {
-    fs.rmSync(temporary, { force: true });
-  }
+  writeJsonFile(store, Object.fromEntries(next), { mode: 0o600 });
   overrides = next;
   sourceGainEvents.emit('change');
 }

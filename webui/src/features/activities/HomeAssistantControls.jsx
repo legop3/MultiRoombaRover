@@ -6,6 +6,7 @@ import { useSessionActions, useSessionSelector } from '../../core/session/Sessio
 import ControlHint from '../../ui/ControlHint/index.jsx';
 import CardFrame from '../../ui/CardFrame.jsx';
 import { isFeatureEnabled } from '../../lib/features.js';
+import { classNames } from '../../lib/classNames.js';
 
 const COLOR_SWATCHES = Object.freeze([
   { id: 'white', label: 'White', hex: '#ffffff', action: 'white' },
@@ -28,10 +29,6 @@ function StatusBadge({ label, tone = 'muted' }) {
       {label}
     </span>
   );
-}
-
-function cx(...values) {
-  return values.filter(Boolean).join(' ');
 }
 
 function buildTileStyle(entity, { unavailable, isOn, supportsColor }) {
@@ -79,7 +76,7 @@ function LampSwatch({ entity, swatch, disabled, onSetColor, onSetWhite }) {
       disabled={disabled}
       title={`${swatch.label} ${entity.name || entity.id}`}
       aria-label={`Set ${entity.name || entity.id} to ${swatch.label}`}
-      className={cx(
+      className={classNames(
         // The tile background already shows the Home Assistant-reported color,
         // so swatches are plain presets rather than a selected-state indicator.
         'h-5 w-6 shrink-0 rounded-xs border border-white/80 transition-transform disabled:cursor-not-allowed disabled:opacity-40',
@@ -130,7 +127,7 @@ function LampTile({ entity, connected, controlsLocked, onToggle, onSetColor, onS
       onClick={handleTileToggle}
       onKeyDown={handleTileKeyDown}
       aria-disabled={disableToggle}
-      className={cx(
+      className={classNames(
         // The parent grid owns row and column sizing so the room-controls panel
         // never sprawls wider than three lamps per row. The tile only keeps a
         // zero minimum lets a pair of tiles share a narrow desktop card. The

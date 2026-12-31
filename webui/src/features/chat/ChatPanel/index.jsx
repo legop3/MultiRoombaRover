@@ -7,36 +7,12 @@ import './styles.css';
 import { useChatActions, useChatTimeline } from '../../../core/chat/ChatContext.jsx';
 import { useSessionSelector } from '../../../core/session/SessionContext.jsx';
 import useChatSpeechSettings from '../useChatSpeechSettings.js';
-import useChatMessageHistoryNavigation from '../useChatMessageHistoryNavigation.js';
-import { useSettingsNamespace } from '../../../core/settings/index.js';
-import { DEFAULT_CHAT_TEXT_COLOR } from '../../../core/settings/namespaces.js';
+import useChatComposer from '../useChatComposer.js';
+import useTtsSupported from '../useTtsSupported.js';
 import ChatColorPicker from '../ChatColorPicker.jsx';
 import ChatMessageRow from '../ChatMessageRow/index.jsx';
 import CardFrame from '../../../ui/CardFrame.jsx';
 import NicknameForm from '../../community/NicknameForm.jsx';
-
-function useChatComposerSessionState(allowSpectatorInput) {
-  const role = useSessionSelector((state) => state.session?.role || null);
-  const operatingMode = useSessionSelector((state) => state.session?.operatingMode || 'rover');
-  const currentRoverId = useSessionSelector((state) => state.session?.assignment?.roverId || null);
-  const roster = useSessionSelector((state) => state.session?.roster ?? []);
-  const ptz = useSessionSelector((state) => state.session?.ptzCamera || null);
-
-  const rover = useMemo(
-    () => roster.find((entry) => String(entry.id) === String(currentRoverId)) || null,
-    [currentRoverId, roster],
-  );
-  const ptzTtsSupported = Boolean(
-    operatingMode === 'ptz' &&
-      ptz?.audio?.enabled &&
-      (ptz?.turn?.ownsControl || ptz?.turn?.turnsAhead > 0),
-  );
-
-  return {
-    canChat: role !== 'spectator' || allowSpectatorInput,
-    ttsSupported: Boolean(rover?.media?.audioPlayback?.enabled || ptzTtsSupported),
-  };
-}
 
 // How close (px) to the bottom counts as "pinned"; small slack avoids
 // unpinning on rounding noise from sub-pixel/scaled layouts.
@@ -167,45 +143,12 @@ function ChatComposer({
   onOpenSpeechSettings,
   hideSpectatorNotice = false,
 }) {
-  const {
-    sendMessage,
-    registerInputRef,
-    onInputFocus,
-    onInputBlur,
-    blurChat,
-    setTypingActive,
-  } = useChatActions();
-  const [draft, setDraft] = useState('');
-  const [sending, setSending] = useState(false);
-  const { value: chatSettings } = useSettingsNamespace('chat');
   const [speak, setSpeak] = useState(true);
-  const { navigateHistory, resetHistoryNavigation } = useChatMessageHistoryNavigation();
-  const ttsPayload = speak ? speechPayload : null;
-
-  async function handleSend(event) {
-    event.preventDefault();
-    if (!canChat) return;
-
-    // Allow users to type "\n" to represent a newline in messages. This keeps the
-    // single-line composer compatible with users who still want line breaks in the
-    // delivered chat payload.
-    const normalizedDraft = draft.replace(/\\n/g, '\n');
-    const clean = normalizedDraft.trim();
-    if (!clean) return;
-
-    setSending(true);
-    try {
-      await sendMessage(clean, ttsPayload);
-      setDraft('');
-      resetHistoryNavigation();
-      blurChat();
-      setTypingActive(false);
-    } catch (err) {
-      alert(err.message);
-    } finally {
-      setSending(false);
-    }
-  }
+  const { inputProps, sending, handleSend } = useChatComposer({
+    target: 'panel',
+    canChat,
+    ttsPayload: speak ? speechPayload : null,
+  });
 
   // The composer class owns the responsive row behavior in CSS. A container
   // query is used instead of JavaScript so the layout responds to the actual
@@ -217,44 +160,9 @@ function ChatComposer({
         <MemoizedNicknameForm compact />
       </div>
       <input
+        {...inputProps}
         className="field-input chat-composer-input"
-        style={{ color: chatSettings.textColor ?? DEFAULT_CHAT_TEXT_COLOR }}
-        value={draft}
-        onChange={(event) => {
-          const next = event.target.value;
-          // A direct edit starts a fresh history traversal. This prevents an
-          // old ArrowDown position from overwriting text the user just typed.
-          resetHistoryNavigation();
-          setDraft(next);
-          setTypingActive(Boolean(next.trim()));
-        }}
-        onFocus={(event) => {
-          onInputFocus(event);
-          setTypingActive(Boolean(draft.trim()));
-        }}
-        onBlur={(event) => {
-          onInputBlur(event);
-          setTypingActive(false);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-            const recalledDraft = navigateHistory(event.key === 'ArrowUp' ? 'previous' : 'next', draft);
-            if (recalledDraft !== null) {
-              event.preventDefault();
-              setDraft(recalledDraft);
-              setTypingActive(Boolean(recalledDraft.trim()));
-            }
-            return;
-          }
-          if (event.key === 'Enter' && !draft.trim()) {
-            event.preventDefault();
-            blurChat();
-            setTypingActive(false);
-          }
-        }}
-        ref={(el) => registerInputRef(el, { target: 'panel' })}
         placeholder={canChat ? 'Type a message…' : hideSpectatorNotice ? '' : 'Spectators cannot chat'}
-        disabled={!canChat}
       />
       <ChatColorPicker disabled={!canChat} className="chat-composer-color" />
       <button
@@ -312,7 +220,9 @@ export default function ChatPanel({
   resizable = false,
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const { canChat, ttsSupported } = useChatComposerSessionState(allowSpectatorInput);
+  const isSpectator = useSessionSelector((state) => state.session?.role === 'spectator');
+  const canChat = !isSpectator || allowSpectatorInput;
+  const ttsSupported = useTtsSupported();
   const speech = useChatSpeechSettings();
   const showSettings = settingsOpen && !minimal && ttsSupported && Boolean(speech.payload);
   const effectiveTitle = minimal ? '' : title;

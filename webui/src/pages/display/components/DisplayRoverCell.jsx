@@ -7,16 +7,13 @@ import AutoFitText from '../../../ui/AutoFitText.jsx';
 import BatteryBar from '../../../ui/BatteryBar/index.jsx';
 import { roverNameChromeStyle, roverSwatchStyle } from '../../../features/rovers/roverColor.js';
 import RoverLabel from '../../../features/rovers/RoverLabel.jsx';
+import { classNames } from '../../../lib/classNames.js';
 import {
   formatBatteryText,
   formatCurrent,
   formatVoltage,
   getDisplayBatteryVisual,
 } from '../utils.js';
-
-function classNames(...values) {
-  return values.filter(Boolean).join(' ');
-}
 
 function selectDocked(frame) {
   return frame?.roverState?.docked ?? null;

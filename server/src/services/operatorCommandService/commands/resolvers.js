@@ -2,23 +2,12 @@
 // Purpose: Provides shared selector parsing and fuzzy matching for command handlers.
 // Scope: Keeps potentially destructive commands from each inventing their own lookup rules.
 const Fuse = require('fuse.js');
+const { normalizeText, normalizeSearchText, compactJoin } = require('../../../helpers/text');
 const { normalizeIp } = require('../../../helpers/ipResolver');
 
 const FUZZY_THRESHOLD = 0.38;
 const AMBIGUOUS_SCORE_GAP = 0.08;
 const MAX_SUGGESTIONS = 5;
-
-function normalizeText(value) {
-  return String(value || '').trim();
-}
-
-function normalizeSearchText(value) {
-  return normalizeText(value).toLowerCase().replace(/\s+/g, ' ');
-}
-
-function compactJoin(parts, separator = ', ') {
-  return (Array.isArray(parts) ? parts : []).map(normalizeText).filter(Boolean).join(separator);
-}
 
 function uniqueBy(items, getKey) {
   const seen = new Set();

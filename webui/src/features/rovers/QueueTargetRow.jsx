@@ -5,10 +5,7 @@
 import RoverLabel from './RoverLabel.jsx';
 import RoverHelpOverlay from './RoverHelpOverlay/index.jsx';
 import { roleColors } from '../../lib/colors.js';
-
-function classNames(...values) {
-  return values.filter(Boolean).join(' ');
-}
+import { classNames } from '../../lib/classNames.js';
 
 export function QueueUserChips({
   targetId,

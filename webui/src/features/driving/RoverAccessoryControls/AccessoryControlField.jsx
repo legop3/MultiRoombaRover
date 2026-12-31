@@ -232,23 +232,46 @@ function MomentaryControl({ peripheralId, control, disabled, send, value }) {
   );
 }
 
+// Typed values are sent once, when the user leaves the field or presses Enter,
+// so a rover never receives the half-typed steps in between.
+function useCommittedInput({ initialValue, normalize, disabled, send }) {
+  const [value, setValue] = useState(String(initialValue));
+  const lastSentRef = useRef(initialValue);
+
+  const commit = () => {
+    const next = normalize(value);
+    setValue(String(next));
+    if (disabled || next === lastSentRef.current) return;
+    lastSentRef.current = next;
+    send(next);
+    triggerTouchHaptic('button');
+  };
+
+  const commitProps = {
+    onBlur: commit,
+    onKeyDown: (event) => {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      commit();
+      event.currentTarget.blur();
+    },
+  };
+
+  return { value, setValue, commitProps };
+}
+
 function NumberControl({ peripheralId, control, disabled, send, value: storedValue }) {
   const minimum = integerBound(control.min, 0);
   const maximum = integerBound(control.max, minimum);
   const initialValue = Number.isInteger(storedValue)
     ? clampInteger(storedValue, minimum, maximum)
     : minimum;
-  const [value, setValue] = useState(String(initialValue));
-  const lastSentRef = useRef(initialValue);
-
-  const commit = () => {
-    const next = clampInteger(value, minimum, maximum);
-    setValue(String(next));
-    if (disabled || next === lastSentRef.current) return;
-    lastSentRef.current = next;
-    send(peripheralId, control.id, next);
-    triggerTouchHaptic('button');
-  };
+  const { value, setValue, commitProps } = useCommittedInput({
+    initialValue,
+    normalize: (next) => clampInteger(next, minimum, maximum),
+    disabled,
+    send: (next) => send(peripheralId, control.id, next),
+  });
 
   return (
     <label className={`${CARD_CLASS} flex min-h-12 items-center gap-1 border-indigo-300/70 bg-indigo-900`}>
@@ -263,14 +286,7 @@ function NumberControl({ peripheralId, control, disabled, send, value: storedVal
         disabled={disabled}
         aria-label={`${control.name}, ${minimum} to ${maximum}`}
         onChange={(event) => setValue(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            event.preventDefault();
-            commit();
-            event.currentTarget.blur();
-          }
-        }}
+        {...commitProps}
         className={`mobile-touch-control h-9 w-[45%] min-w-16 rounded-lg border border-indigo-200/70 bg-indigo-950 px-1.5 text-right text-base text-white outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-200 ${DISABLED_CLASS}`}
       />
     </label>
@@ -282,17 +298,12 @@ function TextControl({ peripheralId, control, disabled, send, value: storedValue
   const initialValue = typeof storedValue === 'string'
     ? trimUnicode(storedValue, maximumLength)
     : '';
-  const [value, setValue] = useState(initialValue);
-  const lastSentRef = useRef(initialValue);
-
-  const commit = () => {
-    const next = trimUnicode(value, maximumLength);
-    setValue(next);
-    if (disabled || next === lastSentRef.current) return;
-    lastSentRef.current = next;
-    send(peripheralId, control.id, next);
-    triggerTouchHaptic('button');
-  };
+  const { value, setValue, commitProps } = useCommittedInput({
+    initialValue,
+    normalize: (next) => trimUnicode(next, maximumLength),
+    disabled,
+    send: (next) => send(peripheralId, control.id, next),
+  });
 
   return (
     <label className={`${CARD_CLASS} flex min-h-12 items-center gap-1 border-sky-300/70 bg-sky-900`}>
@@ -303,14 +314,7 @@ function TextControl({ peripheralId, control, disabled, send, value: storedValue
         disabled={disabled}
         aria-label={`${control.name}, maximum ${maximumLength} characters`}
         onChange={(event) => setValue(trimUnicode(event.target.value, maximumLength))}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            event.preventDefault();
-            commit();
-            event.currentTarget.blur();
-          }
-        }}
+        {...commitProps}
         className={`mobile-touch-control h-9 w-[55%] min-w-20 rounded-lg border border-sky-200/70 bg-sky-950 px-1.5 text-base text-white outline-hidden focus-visible:ring-2 focus-visible:ring-sky-200 ${DISABLED_CLASS}`}
       />
     </label>

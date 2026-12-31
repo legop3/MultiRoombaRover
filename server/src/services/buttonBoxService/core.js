@@ -1,6 +1,8 @@
 // button Box Service core
 // Purpose: Handles reward execution, effect persistence/recovery, and press application workflows.
 // Scope: Keeps runtime behavior unchanged while isolating domain logic from HTTP transport wiring.
+const { getDailyLimit } = require('./dailyLimit');
+
 function createButtonBoxCore(deps) {
   const {
     io,
@@ -39,18 +41,6 @@ function createButtonBoxCore(deps) {
     const month = String(date.getMonth() + 1).padStart(2, '0');
     const day = String(date.getDate()).padStart(2, '0');
     return `${year}-${month}-${day}`;
-  }
-
-  function getDailyLimit(button) {
-    /*
-      Ceil lets a reward complete in five daily windows even when its goal is
-      not evenly divisible by five. The minimum of one keeps tiny goals usable.
-    */
-    if (button?.dailyLimited !== true) {
-      return null;
-    }
-    const goal = Number.isFinite(button?.goal) ? Math.max(1, Math.floor(button.goal)) : 1;
-    return Math.max(1, Math.ceil(goal / 5));
   }
 
   function resetDailyBucketIfNeeded(button, now = Date.now()) {

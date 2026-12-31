@@ -4,13 +4,10 @@
 import React from 'react';
 import './styles.css';
 import { WARN_DISPLAY_PERCENT } from './battery.js';
+import { classNames } from '../../lib/classNames.js';
 
 const WARN_FLASH_MS = 1600;
 const URGENT_FLASH_MS = 800;
-
-function classNames(...values) {
-  return values.filter(Boolean).join(' ');
-}
 
 // Fills its positioned parent; callers draw their own labels on top.
 function BatteryBar({ visual }) {

@@ -26,17 +26,20 @@ function registerPrivateRoverAccessHooks(deps) {
     }
   }
 
+  // Requests and grants for a rover mean nothing once it is public or gone.
+  function dropRoverAccess(roverId, reason) {
+    clearPendingForRover(roverId, reason);
+    for (const [key, grant] of grants.entries()) {
+      if (String(grant.roverId) === String(roverId)) grants.delete(key);
+    }
+    refreshAllSocketGrantCaches();
+    roverManager.broadcastRoster();
+  }
+
   roverManager.managerEvents.on('private', ({ roverId, open } = {}) => {
     if (!roverId) return;
     if (open) {
-      clearPendingForRover(roverId, 'opened');
-      for (const [key, grant] of grants.entries()) {
-        if (String(grant.roverId) === String(roverId)) {
-          grants.delete(key);
-        }
-      }
-      refreshAllSocketGrantCaches();
-      roverManager.broadcastRoster();
+      dropRoverAccess(roverId, 'opened');
     }
     requestEvents.emit('change', { reason: 'private_state', roverId: String(roverId), open: Boolean(open) });
   });
@@ -44,14 +47,7 @@ function registerPrivateRoverAccessHooks(deps) {
   roverManager.managerEvents.on('rover', ({ roverId, action } = {}) => {
     if (!roverId) return;
     if (action === 'removed') {
-      clearPendingForRover(roverId, 'rover_removed');
-      for (const [key, grant] of grants.entries()) {
-        if (String(grant.roverId) === String(roverId)) {
-          grants.delete(key);
-        }
-      }
-      refreshAllSocketGrantCaches();
-      roverManager.broadcastRoster();
+      dropRoverAccess(roverId, 'rover_removed');
     }
     requestEvents.emit('change', { reason: 'rover', roverId: String(roverId), action: action || null });
   });

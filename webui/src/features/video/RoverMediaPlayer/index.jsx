@@ -10,7 +10,7 @@ import useAudioDebugLog from './useAudioDebugLog.js';
 import useDedicatedAudio from './useDedicatedAudio.js';
 import useRoverAudioGain from './useRoverAudioGain.js';
 import useRoverVideoPlayback from './useRoverVideoPlayback.js';
-import useVideoVisibilityGate from './useVideoVisibilityGate.js';
+import useVisibilityGate from '../useVisibilityGate.js';
 
 function hasRoverAudioCapture(rover) {
   // The browser asks for the separate "<rover>-audio" WHEP source only when
@@ -61,7 +61,7 @@ export default function RoverMediaPlayer({
     typeof pauseVideoWhenHidden === 'boolean'
       ? pauseVideoWhenHidden
       : configuredPauseHiddenRoverVideo;
-  const { containerRef, isVisible: isVideoVisible } = useVideoVisibilityGate(
+  const { containerRef, isVisible: isVideoVisible } = useVisibilityGate(
     shouldPauseVideoWhenHidden,
   );
   const autoVideoEnabled = videoMode ? videoMode === 'whep' : true;

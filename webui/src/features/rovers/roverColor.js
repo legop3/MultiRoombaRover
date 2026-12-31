@@ -1,5 +1,7 @@
 // Rover Color Utility
 // Purpose: Maps rover identity/state to deterministic UI color choices. Scope: Supplies shared color resolution helpers for lists, badges, and overlays.
+import { hexToRgb } from '../../lib/colors.js';
+
 const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
 
 export function normalizeRoverColor(value) {
@@ -42,14 +44,4 @@ export function roverSwatchStyle(color) {
   const normalized = normalizeRoverColor(color);
   if (!normalized) return undefined;
   return { backgroundColor: normalized };
-}
-
-function hexToRgb(hex) {
-  const normalized = normalizeRoverColor(hex);
-  if (!normalized) return null;
-  return {
-    r: parseInt(normalized.slice(1, 3), 16),
-    g: parseInt(normalized.slice(3, 5), 16),
-    b: parseInt(normalized.slice(5, 7), 16),
-  };
 }

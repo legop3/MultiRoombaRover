@@ -8,10 +8,6 @@ const { FFMPEG_BIN } = require('./constants');
 const { workers, pendingWorkerStarts } = require('./state');
 const { sourceKey, sourceDirForKey, listDesiredSources, buildWorkerArgs } = require('./sources');
 
-async function ensureDir(dir) {
-  await fsp.mkdir(dir, { recursive: true });
-}
-
 function createWorkerManager({ getActiveSegmentRoot, onWorkerClosed }) {
   function startWorker(source) {
     const key = sourceKey(source);
@@ -19,7 +15,7 @@ function createWorkerManager({ getActiveSegmentRoot, onWorkerClosed }) {
     pendingWorkerStarts.add(key);
     const args = buildWorkerArgs(getActiveSegmentRoot(), source);
     const dir = sourceDirForKey(getActiveSegmentRoot(), key);
-    ensureDir(dir)
+    fsp.mkdir(dir, { recursive: true })
       .then(() => {
         // Directory creation can finish after a microphone has disconnected.
         if (workers.has(key) || !listDesiredSources().some((entry) => sourceKey(entry) === key)) {

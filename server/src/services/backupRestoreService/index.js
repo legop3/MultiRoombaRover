@@ -8,6 +8,8 @@ const crypto = require('crypto');
 const { Transform } = require('stream');
 const { pipeline } = require('stream/promises');
 const { resolveDataPath } = require('../../helpers/dataPaths');
+const { writeJsonFile } = require('../../helpers/jsonFile');
+const { actorFor } = require('../../helpers/socketActor');
 const { CONTROL_DIR_NAME, createFullBackup } = require('./backup');
 const { MAX_ARCHIVE_BYTES, prepareRestoreArchive } = require('./restore');
 const startupRestore = require('./startupRestore');
@@ -27,10 +29,6 @@ let requireLockdownAdministrator;
 let requireRecentPassword;
 let requestApplicationRestart;
 let isApplicationRestartPending;
-
-function actorFor(socket) {
-  return socket?.data?.user?.username || socket.id;
-}
 
 function createToken() {
   return crypto.randomBytes(32).toString('hex');
@@ -143,12 +141,12 @@ function registerSocketApi() {
         if (fs.existsSync(startupRestore.pendingPath)) throw new Error('A restore is already pending.');
         const jobDir = path.join(controlDir, `restore-${safeRestoreId}`);
         if (!fs.existsSync(path.join(jobDir, 'validated.json'))) throw new Error('Validated restore was not found.');
-        startupRestore.writeJson(startupRestore.pendingPath, {
+        writeJsonFile(startupRestore.pendingPath, {
           restoreId: safeRestoreId,
           state: 'pending',
           requestedAt: Date.now(),
           actor: actorFor(socket),
-        });
+        }, { mode: 0o600 });
         getConfigurationDatabase().recordAuditEvent(actorFor(socket), 'restore.requested', { restoreId: safeRestoreId });
         requestApplicationRestart({ actor: actorFor(socket), reason: 'restore-requested' });
         cb({ success: true });

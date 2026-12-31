@@ -4,10 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { displayDriverNameStyle } from '../../../features/rovers/roverColor.js';
 import { formatUserName } from '../utils.js';
-
-function classNames(...values) {
-  return values.filter(Boolean).join(' ');
-}
+import { classNames } from '../../../lib/classNames.js';
 
 export default function OnlinePeopleStrip({ users = [], roster = [] }) {
   const viewportRef = useRef(null);

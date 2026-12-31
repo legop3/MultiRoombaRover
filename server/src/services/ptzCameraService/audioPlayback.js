@@ -8,6 +8,7 @@ const { spawn } = require('child_process');
 const serverTts = require('../ttsService');
 
 const { resolveDataDir } = require('../../helpers/dataPaths');
+const { collapseWhitespace } = require('../../helpers/text');
 
 const DEFAULT_CAMERA_NAME = 'trackmix';
 const DEFAULT_MEDIA_PORT = 9000;
@@ -22,8 +23,8 @@ function clampNumber(value, fallback, min, max) {
   return Math.max(min, Math.min(max, number));
 }
 
-function normalizeText(text) {
-  return String(text || '').replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT_CHARS);
+function normalizeSpeech(text) {
+  return collapseWhitespace(text).slice(0, MAX_TEXT_CHARS);
 }
 
 function tomlString(value) {
@@ -125,7 +126,7 @@ function createPtzAudioPlayback(deps) {
   }
 
   async function speakText(text, ttsOptions = {}, context = {}, authorize = () => {}) {
-    const cleanText = normalizeText(text);
+    const cleanText = normalizeSpeech(text);
     if (!cleanText) throw new Error('PTZ TTS text required');
     if (disposed || !audioEnabled) throw new Error('PTZ audio unavailable');
     authorize();

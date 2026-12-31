@@ -2,20 +2,12 @@
 // Purpose: Handles event-bus announcements to Discord channels.
 // Scope: Processes supported event types and posts formatted messages/embeds.
 const { EmbedBuilder, AttachmentBuilder } = require('discord.js');
+const { buildUpdateEmbed } = require('../updateEmbed');
 const { buildBatteryStatusEmbed, buildBatteryCaption } = require('../batteryEmbeds');
 
 function createBusEventHandler(deps) {
   const { logger, config, discordConfig, roverManager, rovers, schedulePresenceRotation, formatDuration, sendToChannel } = deps;
   const ADMIN_ALERT_EVENT_TYPES = new Set(['rover.online', 'rover.offline', 'rover.dockGuard', 'rover.helpNeeded', 'rover.helpCleared', 'battery.warn', 'battery.urgent', 'battery.docked', 'battery.undocked', 'battery.charging.start', 'battery.charging.stop', 'battery.locked', 'battery.unlocked']);
-
-  function buildEmbed({ title, description, color, includeSiteUrl = true }) {
-    const embed = new EmbedBuilder().setTitle(title || 'Update').setColor(color || 0x2196f3);
-    const publicUrl = includeSiteUrl && config.publicUrl ? String(config.publicUrl) : '';
-    if (description) embed.setDescription(publicUrl ? `${description}\n\n${publicUrl}` : description);
-    else if (publicUrl) embed.setDescription(publicUrl);
-    embed.setTimestamp(new Date());
-    return embed;
-  }
 
 
   async function announce({
@@ -34,7 +26,7 @@ function createBusEventHandler(deps) {
     const prefix = prefixMentions && pingRoleId ? `<@&${pingRoleId}> ` : '';
     const payloadEmbeds = Array.isArray(embeds) && embeds.length
       ? embeds
-      : [buildEmbed({ title, description, color, includeSiteUrl })];
+      : [buildUpdateEmbed(config, { title, description, color, includeSiteUrl })];
     await sendToChannel(channelId, `${prefix}${content || ''}`.trim(), { embeds: payloadEmbeds, files: Array.isArray(files) ? files : undefined }, { parse: [], roles: pingRoleId ? [pingRoleId] : [] }, !pingRoleId);
   }
 
@@ -122,7 +114,7 @@ function createBusEventHandler(deps) {
           channelId: channels.humanAlerts,
           pingRoleId: roles.humanAlertPing || null,
           content: payload?.message || 'Human alert button pressed.',
-          embeds: [buildEmbed({ title: 'Human Alert Button Pressed', description: null, color: 0xe53935, includeSiteUrl: false })],
+          embeds: [buildUpdateEmbed(config, { title: 'Human Alert Button Pressed', description: null, color: 0xe53935, includeSiteUrl: false })],
           files: attachment ? [attachment] : [],
           includeSiteUrl: false,
         });
@@ -150,7 +142,7 @@ function createBusEventHandler(deps) {
           channels.general,
           `@everyone ${message}`.trim(),
           {
-            embeds: [buildEmbed({ title: 'Button Box', description: message, color: 0xff3b30, includeSiteUrl: false })],
+            embeds: [buildUpdateEmbed(config, { title: 'Button Box', description: message, color: 0xff3b30, includeSiteUrl: false })],
           },
           { parse: ['everyone'] },
           false,

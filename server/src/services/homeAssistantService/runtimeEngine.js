@@ -80,6 +80,17 @@ function normalizeRgbColor(color) {
   });
 }
 
+function splitResults(results, entityIds) {
+  const succeeded = [];
+  const failures = [];
+  results.forEach((result, index) => {
+    const entityId = entityIds[index];
+    if (result.status === 'fulfilled') succeeded.push(entityId);
+    else failures.push({ entityId, error: result.reason?.message || 'unknown error' });
+  });
+  return { succeeded, failures };
+}
+
 function createRuntimeEngine(deps) {
   const { logger, enabled, haConfig, callHomeAssistantService } = deps;
   // Active disco run, or null: { timer, endsAt, offAtEnd, pending }.
@@ -104,6 +115,15 @@ function createRuntimeEngine(deps) {
       ...serviceData,
       brightness_pct: 100,
     });
+  }
+
+  function assertReady() {
+    if (!enabled) throw new Error('Home Assistant not configured');
+    if (!runtime.connection) throw new Error('Home Assistant not connected');
+  }
+
+  function assertLight(entityId) {
+    if (entityConfig.get(entityId)?.type !== 'light') throw new Error('Home Assistant light required');
   }
 
   function emitUpdate(getState) {
@@ -160,10 +180,9 @@ function createRuntimeEngine(deps) {
   }
 
   async function setEntityState(entityId, desiredState, options = {}) {
-    if (!enabled) throw new Error('Home Assistant not configured');
+    assertReady();
     const meta = entityConfig.get(entityId);
     if (!meta) throw new Error('Unknown Home Assistant entity');
-    if (!runtime.connection) throw new Error('Home Assistant not connected');
 
     const nextState = desiredState === 'on' ? 'on' : 'off';
     const domain = String(meta.domain || (meta.type === 'light' ? 'light' : 'switch')).toLowerCase();
@@ -182,15 +201,16 @@ function createRuntimeEngine(deps) {
 
   async function setAllControllableEntitiesState(desiredState, options = {}) {
     const source = String(options?.source || 'unknown');
-    if (disco) disco.offAtEnd = desiredState !== 'on';
+    const nextState = desiredState === 'on' ? 'on' : 'off';
+    if (disco) disco.offAtEnd = nextState !== 'on';
     const ids = getControllableEntityIds();
     if (!ids.length) {
       logger.warn('Home Assistant bulk state update skipped; no controllable entities configured', {
-        desiredState: desiredState === 'on' ? 'on' : 'off',
+        desiredState: nextState,
         source,
       });
       return {
-        desiredState: desiredState === 'on' ? 'on' : 'off',
+        desiredState: nextState,
         source,
         total: 0,
         succeeded: [],
@@ -198,31 +218,24 @@ function createRuntimeEngine(deps) {
       };
     }
     logger.info('Issuing Home Assistant bulk state update', {
-      desiredState: desiredState === 'on' ? 'on' : 'off',
+      desiredState: nextState,
       source,
       total: ids.length,
     });
     const results = await Promise.allSettled(
-      ids.map((id) => setEntityState(id, desiredState, { source: `${source}:bulk` })),
+      ids.map((id) => setEntityState(id, nextState, { source: `${source}:bulk` })),
     );
-    const failures = results
-      .map((result, index) => ({ result, entityId: ids[index] }))
-      .filter(({ result }) => result.status === 'rejected')
-      .map(({ result, entityId }) => ({ entityId, error: result.reason?.message || 'unknown error' }));
-    const succeeded = results
-      .map((result, index) => ({ result, entityId: ids[index] }))
-      .filter(({ result }) => result.status === 'fulfilled')
-      .map(({ entityId }) => entityId);
+    const { succeeded, failures } = splitResults(results, ids);
     if (failures.length) {
       logger.warn('Some Home Assistant entity state updates failed', {
-        desiredState,
+        desiredState: nextState,
         total: ids.length,
         failed: failures.length,
         failures,
       });
     }
     return {
-      desiredState: desiredState === 'on' ? 'on' : 'off',
+      desiredState: nextState,
       source,
       total: ids.length,
       succeeded,
@@ -269,14 +282,7 @@ function createRuntimeEngine(deps) {
       return setEntityState(meta.id, 'off', { source: `${source}:non-rgb-off` });
     });
     const results = await Promise.allSettled(operations);
-    const failures = results
-      .map((result, index) => ({ result, entityId: entities[index].meta.id }))
-      .filter(({ result }) => result.status === 'rejected')
-      .map(({ result, entityId }) => ({ entityId, error: result.reason?.message || 'unknown error' }));
-    const succeeded = results
-      .map((result, index) => ({ result, entityId: entities[index].meta.id }))
-      .filter(({ result }) => result.status === 'fulfilled')
-      .map(({ entityId }) => entityId);
+    const { succeeded, failures } = splitResults(results, entities.map(({ meta }) => meta.id));
 
     if (failures.length) {
       logger.warn('Some Home Assistant random color scene updates failed', {
@@ -333,8 +339,7 @@ function createRuntimeEngine(deps) {
   }
 
   async function startDisco(options = {}) {
-    if (!enabled) throw new Error('Home Assistant not configured');
-    if (!runtime.connection) throw new Error('Home Assistant not connected');
+    assertReady();
     const colorIds = getColorLightIds();
     if (!colorIds.length) throw new Error('No RGB lights available');
 
@@ -350,10 +355,7 @@ function createRuntimeEngine(deps) {
     const results = await Promise.allSettled(
       otherIds.map((id) => setEntityState(id, 'off', { source: `${source}:non-rgb-off` })),
     );
-    const failures = results
-      .map((result, index) => ({ result, entityId: otherIds[index] }))
-      .filter(({ result }) => result.status === 'rejected')
-      .map(({ result, entityId }) => ({ entityId, error: result.reason?.message || 'unknown error' }));
+    const { failures } = splitResults(results, otherIds);
     if (failures.length) logger.warn('Some non-RGB lights failed to turn off for disco', { failures });
     return { colorLights: colorIds.length, durationMs: DISCO_DURATION_MS, failures };
   }
@@ -415,14 +417,7 @@ function createRuntimeEngine(deps) {
     const results = await Promise.allSettled(
       ids.map((id) => setEntityLockedOnWhite(id, { source: `${source}:bulk` })),
     );
-    const failures = results
-      .map((result, index) => ({ result, entityId: ids[index] }))
-      .filter(({ result }) => result.status === 'rejected')
-      .map(({ result, entityId }) => ({ entityId, error: result.reason?.message || 'unknown error' }));
-    const succeeded = results
-      .map((result, index) => ({ result, entityId: ids[index] }))
-      .filter(({ result }) => result.status === 'fulfilled')
-      .map(({ entityId }) => entityId);
+    const { succeeded, failures } = splitResults(results, ids);
 
     if (failures.length) {
       logger.warn('Some Home Assistant lock-on-white updates failed', {
@@ -549,10 +544,8 @@ function createRuntimeEngine(deps) {
   }
 
   async function setLightColor(entityId, color) {
-    if (!enabled) throw new Error('Home Assistant not configured');
-    const meta = entityConfig.get(entityId);
-    if (!meta || meta.type !== 'light') throw new Error('Home Assistant light required');
-    if (!runtime.connection) throw new Error('Home Assistant not connected');
+    assertReady();
+    assertLight(entityId);
 
     const normalized = normalizeRgbColor(color);
     await turnOnLightAtFullBrightness(entityId, { rgb_color: normalized });
@@ -560,10 +553,8 @@ function createRuntimeEngine(deps) {
   }
 
   async function setLightWhite(entityId, kelvin = DEFAULT_WHITE_KELVIN) {
-    if (!enabled) throw new Error('Home Assistant not configured');
-    const meta = entityConfig.get(entityId);
-    if (!meta || meta.type !== 'light') throw new Error('Home Assistant light required');
-    if (!runtime.connection) throw new Error('Home Assistant not connected');
+    assertReady();
+    assertLight(entityId);
 
     const nextKelvin = Number(kelvin);
     const normalizedKelvin = Number.isFinite(nextKelvin)

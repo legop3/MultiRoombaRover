@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FaArrowsAlt } from 'react-icons/fa';
 import { triggerTouchHaptic } from '../../../lib/touchHaptics.js';
+import { clamp } from '../../../core/controls/controlMath.js';
 
 const PAD_MARGIN = 12;
 const CELL_COUNT = 3;
@@ -28,11 +29,6 @@ const DRIVE_CELL_BY_POSITION = DRIVE_CELLS.reduce((lookup, cell) => {
 }, {});
 
 const STOP_CELL = DRIVE_CELLS.find((cell) => cell.id === 'stop');
-
-function clamp(value, min, max) {
-  if (!Number.isFinite(value)) return min;
-  return Math.max(min, Math.min(max, value));
-}
 
 function getViewportSize() {
   if (typeof window === 'undefined') return { width: DEFAULT_PAD_SIZE, height: DEFAULT_PAD_SIZE };

@@ -5,7 +5,7 @@ const { app } = require('../../globals/http');
 const io = require('../../globals/io');
 const logger = require('../../globals/logger').child('buttonBoxService');
 const { loadConfig, registerConfigurationHandler } = require('../../configuration');
-const { resolveDataDir, resolveDataPath } = require('../../helpers/dataPaths');
+const { resolveDataPath } = require('../../helpers/dataPaths');
 const { publishEvent } = require('../eventBus');
 const { getRewardById, listRewards } = require('../../rewards');
 const roverManager = require('../roverManager');
@@ -26,7 +26,6 @@ const { createButtonBoxCore } = require('./core');
 const { registerButtonBoxRoute } = require('./httpRoute');
 const greenModeService = require('../greenModeService');
 
-const DATA_DIR = resolveDataDir();
 const STORE_PATH = resolveDataPath('buttonbox-state.json');
 const BUTTON_COUNT = 4;
 const STORE_VERSION = 1;
@@ -36,7 +35,6 @@ const store = createButtonBoxStore({
   logger,
   getRewardById,
   listRewards,
-  dataDir: DATA_DIR,
   storePath: STORE_PATH,
   buttonCount: BUTTON_COUNT,
   storeVersion: STORE_VERSION,

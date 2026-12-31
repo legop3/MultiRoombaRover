@@ -12,6 +12,7 @@ import CardFrame from '../../ui/CardFrame.jsx';
 import { clampTiltSpeed, mapTiltIntervalToSpeed, mapTiltSpeedToInterval } from '../../core/controls/inputs/tiltSpeed.js';
 import { clampKeyboardSpeed } from '../../core/controls/inputs/driveIntent.js';
 import SettingsGroupLabel from './SettingsGroupLabel.jsx';
+import { groupBy } from '../../lib/groupBy.js';
 
 const KEY_ACTIONS = [
   { id: 'driveForward', label: 'Drive Forward', group: 'Driving' },
@@ -42,14 +43,6 @@ const KEY_ACTIONS = [
   { id: 'homeAssistantOn', label: 'Room Lights On (Cycle)', group: 'Room Lights' },
   { id: 'homeAssistantOff', label: 'Room Lights Off (Cycle)', group: 'Room Lights' },
 ];
-
-function groupActions(actions) {
-  return actions.reduce((acc, action) => {
-    const list = acc[action.group] || (acc[action.group] = []);
-    list.push(action);
-    return acc;
-  }, {});
-}
 
 function useKeyCapture(onCapture) {
   const [active, setActive] = useState(null);
@@ -171,7 +164,7 @@ export default function KeymapSettings() {
     }
     return INPUT_SETTINGS_DEFAULTS.keyboard.tiltSpeed;
   }, [keyboardSettings.tiltIntervalMs, keyboardSettings.tiltSpeed]);
-  const grouped = useMemo(() => groupActions(KEY_ACTIONS), []);
+  const grouped = useMemo(() => groupBy(KEY_ACTIONS, 'group'), []);
   const { active, startCapture, cancel, captureFromEvent } = useKeyCapture((actionId, value) => {
     updateKeyBinding(actionId, value);
   });

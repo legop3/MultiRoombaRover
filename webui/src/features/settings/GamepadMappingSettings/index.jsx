@@ -9,7 +9,7 @@ import CalibrationSection from './CalibrationSection.jsx';
 import DiagnosticsSection from './DiagnosticsSection.jsx';
 import MappingRow from './MappingRow.jsx';
 import { ACTIONS } from './constants.js';
-import { groupActions } from './helpers.js';
+import { groupBy } from '../../../lib/groupBy.js';
 import useGamepadProfileSettings from './useGamepadProfileSettings.js';
 
 export default function GamepadMappingSettings() {
@@ -40,7 +40,7 @@ export default function GamepadMappingSettings() {
     const visibleActions = query
       ? modeActions.filter((action) => `${action.label} ${action.section}`.toLowerCase().includes(query))
       : modeActions;
-    return groupActions(visibleActions);
+    return groupBy(visibleActions, 'section');
   }, [actionFilter, driveMode]);
 
   const outputs = useMemo(

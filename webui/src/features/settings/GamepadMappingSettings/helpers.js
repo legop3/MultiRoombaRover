@@ -3,14 +3,6 @@
 // Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
 import { CAPTURE_AXIS_THRESHOLD, CAPTURE_BUTTON_THRESHOLD } from './constants.js';
 
-export function groupActions(actions) {
-  return actions.reduce((acc, action) => {
-    const list = acc[action.section] || (acc[action.section] = []);
-    list.push(action);
-    return acc;
-  }, {});
-}
-
 export function snapshotBaseline(pad) {
   return {
     axes: Array.from(pad.axes ?? []),

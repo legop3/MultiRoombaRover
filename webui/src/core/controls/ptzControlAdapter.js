@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSocket } from '../socket/SocketContext.jsx';
 import { useSessionActions, useSessionSelector } from '../session/SessionContext.jsx';
 import { isSpotlightOn, normalizeIrMode } from '../../lib/ptzCamera.js';
+import { clampUnit } from './controlMath.js';
 
 const PTZ_STOP = { pan: 0, tilt: 0, zoom: 0 };
 const PTZ_SPEEDS = {
@@ -18,11 +19,6 @@ const PTZ_SPEEDS = {
 // renew a genuinely held intent while still letting its watchdog distinguish a
 // live control from a browser that disappeared without delivering a release.
 const MOTION_HEARTBEAT_MS = 250;
-
-function clampUnit(value) {
-  const number = Number(value) || 0;
-  return Math.max(-1, Math.min(1, number));
-}
 
 function axisSign(value) {
   const number = Number(value) || 0;

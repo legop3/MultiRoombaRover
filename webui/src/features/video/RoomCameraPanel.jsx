@@ -1,10 +1,11 @@
 // Room Camera Panel
 // Purpose: Defines the Room Camera Panel module and the local helpers/components used in this file.
 // Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSessionSelector } from '../../core/session/SessionContext.jsx';
 import { useSettingsNamespace } from '../../core/settings/index.js';
 import { usePtzCameraSnapshots, useRoomCameraSnapshots } from './useSnapshotFeeds.js';
+import useVisibilityGate from './useVisibilityGate.js';
 import { PTZ_CAMERA_ID } from '../../lib/ptzCamera.js';
 import RoomCameraFeed from './RoomCameraFeed.jsx';
 import CardFrame from '../../ui/CardFrame.jsx';
@@ -20,89 +21,12 @@ function EmptyState() {
 }
 
 const ORIENTATIONS = ['horizontal', 'vertical'];
-const CAMERA_VISIBILITY_ROOT_MARGIN = '0px';
 
 function normalizeOrientation(value, fallback) {
   if (ORIENTATIONS.includes(value)) {
     return value;
   }
   return fallback;
-}
-
-function useCameraPanelSubscriptionGate() {
-  const panelRef = useRef(null);
-  const [isPanelVisible, setIsPanelVisible] = useState(false);
-
-  useEffect(() => {
-    /*
-      Browser visibility can only be measured after React has mounted a real DOM
-      node. Starting closed avoids a short subscribe/unsubscribe burst for room
-      camera panels that mount below the fold.
-    */
-    const panel = panelRef.current;
-    if (!panel || typeof window === 'undefined' || typeof document === 'undefined') {
-      return undefined;
-    }
-
-    let intersectsViewport = true;
-
-    const publishVisibility = () => {
-      /*
-        Server upload bandwidth is only saved when the socket subscription is
-        actually disabled. Combining viewport intersection with page visibility
-        means a scrolled-away panel and a hidden browser tab both stop receiving
-        room-camera frame uploads from socketGateway.js.
-      */
-      setIsPanelVisible(intersectsViewport && document.visibilityState !== 'hidden');
-    };
-
-    const handlePageVisibilityChange = () => {
-      /*
-        IntersectionObserver is about layout visibility, while the Page
-        Visibility API is about whether the tab itself can be seen. The latter
-        matters here because a background tab can still keep a mounted panel and
-        socket alive unless we explicitly close the subscription gate.
-      */
-      publishVisibility();
-    };
-
-    document.addEventListener('visibilitychange', handlePageVisibilityChange);
-
-    if (typeof IntersectionObserver !== 'function') {
-      /*
-        Without IntersectionObserver we cannot cheaply know whether the panel is
-        clipped by a scroll container. Fall back to page visibility so browsers
-        without the observer still behave correctly, just without scroll-based
-        bandwidth savings.
-      */
-      publishVisibility();
-      return () => {
-        document.removeEventListener('visibilitychange', handlePageVisibilityChange);
-      };
-    }
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        /*
-          A zero root margin keeps the bandwidth gate strict: the browser only
-          subscribes once the panel intersects the viewport. If the first frame
-          feels too delayed in real use, this constant can be widened later.
-        */
-        intersectsViewport = Boolean(entry?.isIntersecting);
-        publishVisibility();
-      },
-      { root: null, rootMargin: CAMERA_VISIBILITY_ROOT_MARGIN, threshold: 0 },
-    );
-
-    observer.observe(panel);
-
-    return () => {
-      observer.disconnect();
-      document.removeEventListener('visibilitychange', handlePageVisibilityChange);
-    };
-  }, []);
-
-  return { panelRef, isPanelVisible };
 }
 
 export default function RoomCameraPanel(props) {
@@ -153,7 +77,7 @@ function RoomCameraPanelContent({
     () => cameraSources.filter((camera) => camera.type !== 'ptz').map((camera) => camera.id),
     [cameraSources],
   );
-  const { panelRef, isPanelVisible } = useCameraPanelSubscriptionGate();
+  const { containerRef: panelRef, isVisible: isPanelVisible } = useVisibilityGate(true);
   const feedMap = useRoomCameraSnapshots(cameraIds, { enabled: isPanelVisible });
   const ptzFeeds = usePtzCameraSnapshots([PTZ_CAMERA_ID], { enabled: isPanelVisible && ptzEnabled });
   const { value: orientationSettings, save: saveOrientationSettings } = useSettingsNamespace('roomCameraPanels');

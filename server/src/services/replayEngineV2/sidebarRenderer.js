@@ -2,10 +2,11 @@
 // Purpose: Renders replay sidebar visuals (title, drivers, chat) and encodes them as a video stream.
 // Scope: Owns SVG/frame synthesis and ffmpeg encoding for optional replay sidebars.
 const path = require('path');
+const fsp = require('fs/promises');
 const sharp = require('sharp');
 const { FFMPEG_BIN, TARGET_FPS, SIDEBAR_WIDTH } = require('./constants');
 
-function createSidebarRenderer({ execFileAsync, ensureDir }) {
+function createSidebarRenderer({ execFileAsync }) {
   function escapeXml(text) {
     return String(text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
@@ -138,7 +139,7 @@ function createSidebarRenderer({ execFileAsync, ensureDir }) {
   async function renderSidebarVideo({ tmpDir, title, durationSec, height, windowStartMs, driverBatteryLines = [], chatEvents = [] }) {
     const framesDir = path.join(tmpDir, 'sidebar-frames');
     const sidebarPath = path.join(tmpDir, 'sidebar.mp4');
-    await ensureDir(framesDir);
+    await fsp.mkdir(framesDir, { recursive: true });
     const secondCount = Math.max(1, Math.ceil(durationSec));
     for (let second = 0; second < secondCount; second += 1) {
       const sliceEndMs = windowStartMs + (second + 1) * 1000;

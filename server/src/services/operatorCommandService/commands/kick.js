@@ -2,17 +2,10 @@
 // Purpose: Removes a connected user from their current rover without applying any persistent moderation state.
 // Scope: Resolves an online driver, sends them a UI-visible reason, and releases their current rover assignment.
 const Fuse = require('fuse.js');
-const { getCommandConfig } = require('../../operatorCommandService/config');
+const { normalizeText, normalizeSearchText } = require('../../../helpers/text');
+const { getCommandConfig } = require('../config');
 
 const DEFAULT_KICK_REASON = 'Removed from rover by admin.';
-
-function normalizeText(value) {
-  return String(value || '').trim();
-}
-
-function normalizeSearchText(value) {
-  return normalizeText(value).toLowerCase().replace(/\s+/g, ' ');
-}
 
 function splitSelectorAndReason(rawText) {
   const text = normalizeText(rawText);

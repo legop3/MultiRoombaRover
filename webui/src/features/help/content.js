@@ -3,6 +3,44 @@
 
 // Block-based help content; each layout defines a hero plus main/aside blocks.
 // Text supports inline key pills via segments: strings or { action: 'driveMacro' }.
+const MOBILE_HELP = {
+  main: [
+    {
+      type: 'list',
+      title: 'Chat and nicknames',
+      items: [
+        'Chat and nickname controls are in the Chat tab.',
+        'Tap the chat box to send a message.',
+      ]
+    },
+    {
+      type: 'list',
+      title: 'Driving the rover',
+      items: [
+        'Tap "Your rover is docked" to undock.',
+        'Hold and drag on the drive pad.',
+        'Choose Precision, Normal, or Turbo above the drive pad.',
+        'Use the other column for rover controls.',
+        'Rover controls dim while another person has the turn.',
+      ],
+    },
+    {
+      type: 'list',
+      title: 'Docking the rover',
+      items: [
+        'Tap "Dock and charge" when finished.',
+      ],
+    },
+    {
+      type: 'list',
+      title: 'More controls',
+      items: [
+        'Chat, Activities, Access, Room Lights, Help, and Settings are below the rover controls.',
+      ],
+    },
+  ],
+};
+
 const HELP_CONTENT = {
   desktop: {
     main: [
@@ -130,80 +168,8 @@ const HELP_CONTENT = {
       },
     ],
   },
-  'mobile-portrait': {
-    main: [
-      {
-        type: 'list',
-        title: 'Chat and nicknames',
-        items: [
-          'Chat and nickname controls are in the Chat tab.',
-          'Tap the chat box to send a message.',
-        ]
-      },
-      {
-        type: 'list',
-        title: 'Driving the rover',
-        items: [
-          'Tap "Your rover is docked" to undock.',
-          'Hold and drag on the drive pad.',
-          'Choose Precision, Normal, or Turbo above the drive pad.',
-          'Use the other column for rover controls.',
-          'Rover controls dim while another person has the turn.',
-        ],
-      },
-      {
-        type: 'list',
-        title: 'Docking the rover',
-        items: [
-          'Tap "Dock and charge" when finished.',
-        ],
-      },
-      {
-        type: 'list',
-        title: 'More controls',
-        items: [
-          'Chat, Activities, Access, Room Lights, Help, and Settings are below the rover controls.',
-        ],
-      },
-    ],
-  },
-  'mobile-landscape': {
-    main: [
-      {
-        type: 'list',
-        title: 'Chat and nicknames',
-        items: [
-          'Chat and nickname controls are in the Chat tab.',
-          'Tap the chat box to send a message.',
-        ]
-      },
-      {
-        type: 'list',
-        title: 'Driving the rover',
-        items: [
-          'Tap "Your rover is docked" to undock.',
-          'Hold and drag on the drive pad.',
-          'Choose Precision, Normal, or Turbo above the drive pad.',
-          'Use the other column for rover controls.',
-          'Rover controls dim while another person has the turn.',
-        ],
-      },
-      {
-        type: 'list',
-        title: 'Docking the rover',
-        items: [
-          'Tap "Dock and charge" when finished.',
-        ],
-      },
-      {
-        type: 'list',
-        title: 'More controls',
-        items: [
-          'Chat, Activities, Access, Room Lights, Help, and Settings are below the rover controls.',
-        ],
-      },
-    ],
-  },
+  'mobile-portrait': MOBILE_HELP,
+  'mobile-landscape': MOBILE_HELP,
 };
 
 export function getHelpContent(layout) {

@@ -16,8 +16,8 @@ function rowBackground(rover) {
 export default function FleetRoverList({ roster, fleet, records, managementError, selectedId, onSelect, isLockdownAdmin }) {
   const confirm = useConfirm();
   const { lockRover, requestControl, rebootRover, updateRover, updateAllRovers, setSpeaker } = useSession();
-  const [rebootStates, setRebootStates] = useState({});
-  const [updateStates, setUpdateStates] = useState({});
+  // Which action is waiting for each rover to answer, by rover id.
+  const [pending, setPending] = useState({});
 
   const handleLockToggle = async (roverId, locked) => {
     try {
@@ -35,41 +35,30 @@ export default function FleetRoverList({ roster, fleet, records, managementError
     }
   };
 
-  const handleReboot = async (rover) => {
-    if (!rover?.id) return;
-    const ok = await confirm(`Reboot rover "${rover.name || rover.id}" now?`, 'Reboot');
-    if (!ok) return;
-    setRebootStates((prev) => ({ ...prev, [rover.id]: true }));
+  const runConfirmed = async (rover, actionName, message, action) => {
+    if (!rover?.id || !await confirm(message, actionName)) return;
+    setPending((prev) => ({ ...prev, [rover.id]: actionName }));
     try {
-      await rebootRover(rover.id);
+      await action(rover.id);
     } catch (err) {
       alert(err.message);
     } finally {
-      setRebootStates((prev) => ({ ...prev, [rover.id]: false }));
+      setPending((prev) => ({ ...prev, [rover.id]: null }));
     }
   };
 
-  const handleUpdate = async (rover) => {
-    if (!rover?.id) return;
-    const ok = await confirm(
-      `Update rover "${rover.name || rover.id}" now? The rover will git pull the repo, run the roverd installer, and may disconnect while services restart.`,
-      'Update',
-    );
-    if (!ok) return;
-    setUpdateStates((prev) => ({ ...prev, [rover.id]: true }));
-    try {
-      // The rover acknowledges once the privileged self-update helper has been
-      // launched, not when the full install finishes. That is deliberate: a
-      // successful installer run restarts roverd, so waiting for completion over
-      // the same websocket would make the button look failed even when the
-      // update is doing exactly what it should.
-      await updateRover(rover.id);
-    } catch (err) {
-      alert(err.message);
-    } finally {
-      setUpdateStates((prev) => ({ ...prev, [rover.id]: false }));
-    }
-  };
+  const handleReboot = (rover) => runConfirmed(rover, 'Reboot', `Reboot rover "${rover.name || rover.id}" now?`, rebootRover);
+
+  // The rover acknowledges once the privileged self-update helper has been
+  // launched, not when the full install finishes. That is deliberate: a
+  // successful installer run restarts roverd, so waiting for completion over the
+  // same websocket would look failed even when the update works.
+  const handleUpdate = (rover) => runConfirmed(
+    rover,
+    'Update',
+    `Update rover "${rover.name || rover.id}" now? The rover will git pull the repo, run the roverd installer, and may disconnect while services restart.`,
+    updateRover,
+  );
 
   const handleUpdateAll = async () => {
     const roverCount = roster.filter((rover) => rover?.id).length;
@@ -111,8 +100,8 @@ export default function FleetRoverList({ roster, fleet, records, managementError
               {rover && <div className="flex flex-wrap gap-0.5">
                 {!rover.private?.enabled && <button className="button-dark" onClick={() => handleLockToggle(id, !rover.locked)}>{rover.locked ? 'Unlock' : 'Lock'}</button>}
                 <button className="button-dark" onClick={() => handleForceControl(id)}>Force control</button>
-                <button className="button-dark" disabled={updateStates[id]} onClick={() => handleUpdate(rover)}>{updateStates[id] ? 'Updating…' : 'Update'}</button>
-                <button className="button-danger" disabled={rebootStates[id]} onClick={() => handleReboot(rover)}>{rebootStates[id] ? 'Rebooting…' : 'Reboot'}</button>
+                <button className="button-dark" disabled={Boolean(pending[id])} onClick={() => handleUpdate(rover)}>{pending[id] === 'Update' ? 'Updating…' : 'Update'}</button>
+                <button className="button-danger" disabled={Boolean(pending[id])} onClick={() => handleReboot(rover)}>{pending[id] === 'Reboot' ? 'Rebooting…' : 'Reboot'}</button>
               </div>}
             </div>
             {rover ? <dl className="flex flex-wrap gap-x-2 gap-y-0.5">

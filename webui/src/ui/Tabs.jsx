@@ -3,6 +3,7 @@
 // Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
 import { createContext, useCallback, useContext, useMemo, useState, useEffect } from 'react';
 import { themeGapClass, themeStackClass } from './themes/index.js';
+import { classNames } from '../lib/classNames.js';
 
 const TabsContext = createContext(null);
 
@@ -19,10 +20,6 @@ const TAB_STYLES = {
   active: 'bg-sky-600 text-white border-white',
   inactive: 'bg-zinc-900 text-slate-300 hover:bg-sky-500 hover:text-white',
 };
-
-function classNames(...parts) {
-  return parts.filter(Boolean).join(' ');
-}
 
 export default function Tabs({ children, defaultTab, currentTab, onTabChange }) {
   const [internalTab, setInternalTab] = useState(defaultTab ?? null);

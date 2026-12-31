@@ -4,6 +4,7 @@
 const io = require('../../globals/io');
 const logger = require('../../globals/logger').child('serverControlService');
 const { getConfigurationDatabase } = require('../../configuration');
+const { actorFor } = require('../../helpers/socketActor');
 const { requireLockdownAdministrator, requireRecentPassword } = require('../adminConfigurationService');
 const lifecycleClient = require('./lifecycleClient');
 const { setAdminReason } = require('../adminReasonService');
@@ -12,10 +13,6 @@ const assignmentService = require('../assignmentService');
 
 const database = getConfigurationDatabase();
 let restartPending = false;
-
-function actorFor(socket) {
-  return socket?.data?.user?.username || socket.id;
-}
 
 function notifyDriversOfRestart(actor) {
   // All requested restart paths share this persistent explanation. Updating

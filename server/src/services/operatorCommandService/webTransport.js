@@ -2,14 +2,7 @@
 // Purpose: Renders status-oriented operator commands as the same plain text web chat expects.
 // Scope: Avoids importing Discord.js merely to flatten an embed back into text.
 const { resolveRoverSelector } = require('./commands/resolvers');
-
-function formatTimeInZone(date, timeZone) {
-  try {
-    return new Intl.DateTimeFormat('en-US', { timeZone, hour: '2-digit', minute: '2-digit', hour12: false }).format(date);
-  } catch (_err) {
-    return 'n/a';
-  }
-}
+const { buildWorldClock } = require('../../helpers/worldClock');
 
 function createWebTransportHandlers({ rovers, roverManager, config, publicUrl = '' }) {
   return {
@@ -47,18 +40,7 @@ function createWebTransportHandlers({ rovers, roverManager, config, publicUrl = 
       return message.reply(['Rover Battery Status', ...fields].join('\n\n'));
     },
     async timeStatus(message) {
-      const serverTimezone = config.timezone || config.server?.timezone || process.env.TZ || 'America/New_York';
-      const zones = [
-        ['UTC', 'UTC'], ['US Pacific', 'America/Los_Angeles'], ['US Mountain', 'America/Denver'],
-        ['US Central', 'America/Chicago'], ['US Eastern', 'America/New_York'], ['Europe London', 'Europe/London'],
-        ['Europe Berlin', 'Europe/Berlin'], ['Asia Kolkata', 'Asia/Kolkata'], ['Asia Shanghai', 'Asia/Shanghai'],
-        ['Asia Tokyo', 'Asia/Tokyo'], ['Australia Sydney', 'Australia/Sydney'], ['New Zealand Auckland', 'Pacific/Auckland'],
-      ];
-      const now = new Date();
-      const lines = zones.map(([label, zone]) => `${label} - ${formatTimeInZone(now, zone)}${zone.toLowerCase() === String(serverTimezone).toLowerCase() ? ' **(server local timezone)**' : ''}`);
-      if (!zones.some(([, zone]) => zone.toLowerCase() === String(serverTimezone).toLowerCase())) {
-        lines.push(`Server Local - ${formatTimeInZone(now, serverTimezone)} **(server local timezone)**`);
-      }
+      const { serverTimezone, lines } = buildWorldClock(config);
       const siteLink = publicUrl ? `\n\n${publicUrl}` : '';
       return message.reply(`Time Status\n${lines.join('\n')}${siteLink}\n\nServer local timezone: ${serverTimezone}`);
     },

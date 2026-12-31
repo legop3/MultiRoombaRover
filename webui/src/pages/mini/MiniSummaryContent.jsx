@@ -15,80 +15,11 @@ import PtzLiveVideo from '../../features/ptz/PtzLiveVideo.jsx';
 import RoverMediaPlayer from '../../features/video/RoverMediaPlayer/index.jsx';
 import RoverHelpOverlay from '../../features/rovers/RoverHelpOverlay/index.jsx';
 import BatteryBar from '../../ui/BatteryBar/index.jsx';
+import AutoFitText from '../../ui/AutoFitText.jsx';
 import { displayDriverNameStyle, normalizeRoverColor } from '../../features/rovers/roverColor.js';
 import InfoColumn from './components/InfoColumn.jsx';
 import { ROTATE_MS } from './constants.js';
 import { formatDriverLabel, getBatteryVisual } from './utils.js';
-
-function AutoFitBoxText({ children, className = '', maxSize = 1000, minSize = 14 }) {
-  const containerRef = useRef(null);
-  const textRef = useRef(null);
-  const [fontSize, setFontSize] = useState(maxSize);
-
-  useLayoutEffect(() => {
-    const container = containerRef.current;
-    const textEl = textRef.current;
-    if (!container || !textEl) return undefined;
-
-    let raf = null;
-    const fit = () => {
-      const width = container.clientWidth;
-      const height = container.clientHeight;
-      if (!width || !height) {
-        scheduleFit();
-        return;
-      }
-
-      /*
-        Unlike the shared AutoFitText helper, the PTZ operator label has a real
-        second constraint: before rotation, text length must fit the screen
-        height and text thickness must fit the blue column width. Binary search
-        lets the name use as much of both dimensions as possible without
-        clipping either after the 90-degree transform.
-      */
-      let low = minSize;
-      let high = maxSize;
-      let best = minSize;
-      while (low <= high) {
-        const mid = Math.floor((low + high) / 2);
-        textEl.style.fontSize = `${mid}px`;
-        const fits = textEl.scrollWidth <= width && textEl.scrollHeight <= height;
-        if (fits) {
-          best = mid;
-          low = mid + 1;
-        } else {
-          high = mid - 1;
-        }
-      }
-      setFontSize(best);
-    };
-
-    const scheduleFit = () => {
-      if (raf) cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(fit);
-    };
-
-    scheduleFit();
-    const ro = new ResizeObserver(scheduleFit);
-    ro.observe(container);
-    return () => {
-      if (raf) cancelAnimationFrame(raf);
-      ro.disconnect();
-    };
-  }, [children, maxSize, minSize]);
-
-  return (
-    <div ref={containerRef} className="flex h-full w-full min-w-0 items-center justify-center overflow-hidden">
-      <div
-        ref={textRef}
-        className={`whitespace-nowrap ${className}`}
-        style={{ fontSize: `${fontSize}px`, lineHeight: 1 }}
-      >
-        {children}
-      </div>
-    </div>
-  );
-}
 
 function MiniPtzUserColumn({ label }) {
   const columnRef = useRef(null);
@@ -138,9 +69,9 @@ function MiniPtzUserColumn({ label }) {
             After rotation, that means the username fits both the vertical
             reading length and the visible thickness of the blue column.
           */}
-          <AutoFitBoxText className="font-black leading-none text-white" maxSize={1000} minSize={16}>
+          <AutoFitText fitHeight className="font-black text-white" minSize={16}>
             {label}
-          </AutoFitBoxText>
+          </AutoFitText>
         </div>
       ) : null}
     </div>

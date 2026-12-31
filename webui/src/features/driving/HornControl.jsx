@@ -1,19 +1,11 @@
 // Horn Control
 // Purpose: Defines the Horn Control module and the local helpers/components used in this file.
 // Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import './MobileControls/mobileControls.css';
-import { useSettingsNamespace } from '../../core/settings/index.js';
-import { HORN_SETTINGS_DEFAULTS } from '../../core/settings/namespaces.js';
+import useHornSettings from '../../core/settings/useHornSettings.js';
 import { HORN_MAX_FREQUENCY } from '../../core/controls/constants.js';
 import { triggerTouchHaptic } from '../../lib/touchHaptics.js';
-
-function clampFreq(value) {
-  const num = Number(value);
-  if (!Number.isFinite(num)) return 0;
-  if (num <= 0) return 0;
-  return Math.min(HORN_MAX_FREQUENCY, Math.round(num));
-}
 
 export default function HornControl({
   disabled,
@@ -25,21 +17,9 @@ export default function HornControl({
   className = '',
 }) {
   const [showSettings, setShowSettings] = useState(false);
-  const { value: hornSettings, save: saveHornSettings } = useSettingsNamespace('horn');
-  const [waveform, setWaveform] = useState(hornSettings?.waveform || HORN_SETTINGS_DEFAULTS.waveform);
+  const { waveform, frequencies, setWaveform, setFrequency } = useHornSettings();
   const settingsRootRef = useRef(null);
   const activePointerIdRef = useRef(null);
-  const [freqs, setFreqs] = useState(() => {
-    const base = Array.isArray(hornSettings?.freqs) ? hornSettings.freqs : HORN_SETTINGS_DEFAULTS.freqs;
-    return [...base, 0, 0, 0, 0].slice(0, 4).map((f) => clampFreq(f));
-  });
-
-  useEffect(() => {
-    setWaveform(hornSettings?.waveform || HORN_SETTINGS_DEFAULTS.waveform);
-    if (Array.isArray(hornSettings?.freqs)) {
-      setFreqs([...hornSettings.freqs, 0, 0, 0, 0].slice(0, 4).map((f) => clampFreq(f)));
-    }
-  }, [hornSettings?.freqs, hornSettings?.waveform]);
 
   const isActive = Boolean(active);
   const clampedHeat = Math.max(0, Math.min(1, Number(heat) || 0));
@@ -59,29 +39,6 @@ export default function HornControl({
       .join(' ');
   }, [className, disabled, isActive]);
 
-  const formattedWaveform = waveform === 'sine' ? 'sine' : 'saw';
-
-  const updateWaveform = useCallback(
-    (event) => {
-      const next = event.target.value === 'sine' ? 'sine' : 'saw';
-      setWaveform(next);
-      saveHornSettings((current) => ({ ...(current ?? {}), waveform: next }));
-    },
-    [saveHornSettings],
-  );
-
-  const updateFreq = useCallback(
-    (index, value) => {
-      setFreqs((prev) => {
-        const next = [...prev];
-        next[index] = clampFreq(value);
-        saveHornSettings((current) => ({ ...(current ?? {}), freqs: next }));
-        return next;
-      });
-    },
-    [saveHornSettings],
-  );
-
   useEffect(() => {
     const root = settingsRootRef.current;
     if (!root) return undefined;
@@ -92,19 +49,18 @@ export default function HornControl({
       const input = target.closest('input[data-horn-freq-index]');
       if (!input) return;
       const index = Number(input.dataset.hornFreqIndex);
-      if (!Number.isInteger(index) || index < 0 || index >= freqs.length) return;
+      if (!Number.isInteger(index) || index < 0 || index >= frequencies.length) return;
       event.preventDefault();
       event.stopPropagation();
       const direction = event.deltaY < 0 ? 1 : -1;
-      const current = Number(freqs[index]) || 0;
-      updateFreq(index, current + direction * 25);
+      setFrequency(index, frequencies[index] + direction * 25);
     };
 
     root.addEventListener('wheel', handleWheel, { passive: false, capture: true });
     return () => {
       root.removeEventListener('wheel', handleWheel, { capture: true });
     };
-  }, [freqs, updateFreq]);
+  }, [frequencies, setFrequency]);
 
   const handlePointerDown = (event) => {
     if (disabled) return;
@@ -219,8 +175,8 @@ export default function HornControl({
           <label className="flex items-center justify-between gap-0.5 text-slate-200">
             <span className="text-slate-300">Wave</span>
             <select
-              value={formattedWaveform}
-              onChange={updateWaveform}
+              value={waveform}
+              onChange={(event) => setWaveform(event.target.value)}
               className="rounded-sm border border-slate-700 bg-slate-900 px-1 py-[2px] text-[0.65rem] text-slate-100"
             >
               <option value="saw">Saw</option>
@@ -228,7 +184,7 @@ export default function HornControl({
             </select>
           </label>
           <div className="grid grid-cols-2 gap-0.5">
-            {freqs.map((freq, idx) => (
+            {frequencies.map((freq, idx) => (
               <label key={`horn-freq-${idx}`} className="flex items-center gap-0.5 text-slate-200">
                 <span className="text-[0.6rem] text-slate-400">{idx + 1}</span>
                 <input
@@ -238,7 +194,7 @@ export default function HornControl({
                   step={1}
                   value={freq}
                   data-horn-freq-index={idx}
-                  onChange={(event) => updateFreq(idx, event.target.value)}
+                  onChange={(event) => setFrequency(idx, event.target.value)}
                   className="w-full rounded-sm border border-slate-700 bg-slate-900 px-1 py-[2px] text-right text-[0.65rem] font-mono text-slate-100"
                 />
               </label>

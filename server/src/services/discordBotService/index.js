@@ -9,6 +9,7 @@ const {
 } = require('discord.js');
 const logger = require('../../globals/logger').child('discordBot');
 const io = require('../../globals/io');
+const { sanitizeMentions } = require('../../helpers/text');
 const {
   loadConfig,
   getConfigurationDatabase,
@@ -89,14 +90,6 @@ const intents = [
   GatewayIntentBits.DirectMessageReactions,
   GatewayIntentBits.MessageContent,
 ];
-
-function sanitizeMentions(text) {
-  if (!text) return '';
-  return String(text)
-    .replace(/<(@[!&]?\d+|#\d+)>/g, '[ping removed]')
-    .replace(/@everyone/gi, '[everyone]')
-    .replace(/@here/gi, '[here]');
-}
 
 function findDiscordAdministrator(discordId) {
   const normalizedDiscordId = String(discordId || '').trim();
