@@ -1,6 +1,4 @@
-// Spectator Content
-// Purpose: Defines the Spectator Content module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Spectator page layout and its view selector.
 import { useSession } from '../../core/session/SessionContext.jsx';
 import { useSpectatorMode } from '../../features/session/useSpectatorMode.js';
 import { useSettingsNamespace } from '../../core/settings/index.js';

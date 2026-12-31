@@ -1,6 +1,4 @@
-// Social Buttons Grid
-// Purpose: Defines the Social Buttons Grid module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Grid of the configured social links.
 import { useSessionSelector } from '../../core/session/SessionContext.jsx';
 import { isFeatureEnabled } from '../../lib/features.js';
 import SocialButton from './SocialButton.jsx';

@@ -1,6 +1,4 @@
-// Help Content View
-// Purpose: Defines the Help Content View module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Renders the help pages.
 import { useMemo } from 'react';
 import ControlHint from '../../ui/ControlHint/index.jsx';
 import { useControllerRuntime } from '../../core/controls/inputs/controllerRuntime.js';

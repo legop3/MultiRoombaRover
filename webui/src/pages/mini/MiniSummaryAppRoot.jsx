@@ -1,6 +1,4 @@
-// Mini Summary App Root
-// Purpose: Defines the Mini Summary App Root module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Entry component of the mini page, which cycles through the rovers.
 import RoomAudioPlayer from '../../features/audio/RoomAudioPlayer.jsx';
 import { useEffect } from 'react';
 import AlertFeed from '../../features/alerts/AlertFeed/index.jsx';

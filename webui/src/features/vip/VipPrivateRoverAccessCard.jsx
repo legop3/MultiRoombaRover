@@ -1,6 +1,4 @@
-// Vip Private Rover Access Card
-// Purpose: Defines the Vip Private Rover Access Card module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Asks for access to a private rover.
 import { useMemo, useState } from 'react';
 import CardFrame from '../../ui/CardFrame.jsx';
 import { flowWrapClass, innerFlowClass } from './constants.js';

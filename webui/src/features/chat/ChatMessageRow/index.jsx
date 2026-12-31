@@ -1,6 +1,4 @@
-// Chat Message Row
-// Purpose: Defines the Chat Message Row module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// One chat message: sender, badges, links, images and overseer tool calls.
 import { useLayoutEffect, useRef, useState } from 'react';
 import { FaDiscord } from 'react-icons/fa';
 import Linkify from 'linkify-react';

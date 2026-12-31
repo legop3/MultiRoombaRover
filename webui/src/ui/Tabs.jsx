@@ -1,6 +1,4 @@
-// Tabs
-// Purpose: Defines the Tabs module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Tab list and panels.
 import { createContext, useCallback, useContext, useMemo, useState, useEffect } from 'react';
 import { themeGapClass, themeStackClass } from './themes/index.js';
 import { classNames } from '../lib/classNames.js';

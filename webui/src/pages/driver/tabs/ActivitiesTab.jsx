@@ -1,6 +1,6 @@
-import { useSessionSelector } from '../../../core/session/SessionContext.jsx';
 // Driver Activities Tab
 // Purpose: Owns the shared desktop/mobile ordering of activity cards.
+import { useSessionSelector } from '../../../core/session/SessionContext.jsx';
 import { TabPanel } from '../../../ui/Tabs.jsx';
 import HomeAssistantActivitiesPanel from '../../../features/activities/HomeAssistantActivitiesPanel/index.jsx';
 import NeatoCard from '../../../features/activities/NeatoCard.jsx';

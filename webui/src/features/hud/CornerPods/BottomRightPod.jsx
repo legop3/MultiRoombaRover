@@ -1,7 +1,7 @@
-import { useTelemetrySelector } from '../../../core/telemetry/TelemetryContext.jsx';
-import { selectDockTelemetry, dockTelemetryEqual } from '../../../core/telemetry/telemetryViews.js';
 // Bottom-right Corner Pod
 // Purpose: Provides a compact circular camera-tilt control using the existing servo command path.
+import { useTelemetrySelector } from '../../../core/telemetry/TelemetryContext.jsx';
+import { selectDockTelemetry, dockTelemetryEqual } from '../../../core/telemetry/telemetryViews.js';
 import { useCallback } from 'react';
 import { FaVideo } from 'react-icons/fa';
 import { useControlActions, useControlSelector } from '../../../core/controls/index.js';

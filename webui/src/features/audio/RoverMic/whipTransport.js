@@ -1,6 +1,4 @@
-// whip Transport
-// Purpose: Defines the whip Transport module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Checks that microphone audio really is leaving the browser over WebRTC.
 export function waitForOutboundAudioFlow(pc, timeoutMs = 6000) {
   return new Promise((resolve, reject) => {
     if (!pc) {

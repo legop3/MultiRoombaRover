@@ -1,6 +1,4 @@
-// Secondary Row
-// Purpose: Defines the Secondary Row module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Row of room cameras, chat and users under the rover videos.
 import RoomCameraPanel from '../../../features/video/RoomCameraPanel.jsx';
 
 export default function SecondaryRow() {

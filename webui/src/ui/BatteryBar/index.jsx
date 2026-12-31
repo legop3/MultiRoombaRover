@@ -1,6 +1,4 @@
-// Battery Bar
-// Purpose: Defines the Battery Bar module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Battery bar with warning flashes.
 import React from 'react';
 import './styles.css';
 import { WARN_DISPLAY_PERCENT } from './battery.js';

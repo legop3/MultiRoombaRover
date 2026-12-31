@@ -1,6 +1,4 @@
-// Raw User Pile Panel
-// Purpose: Defines the Raw User Pile Panel module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Compact list of everyone online.
 import { useMemo } from 'react';
 import { useSessionSelector } from '../../core/session/SessionContext.jsx';
 import NicknameForm from './NicknameForm.jsx';

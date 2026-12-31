@@ -1,6 +1,4 @@
-// Mode Gate Overlay
-// Purpose: Defines the Mode Gate Overlay module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Covers the page when the server mode does not let this user in.
 import { useMemo } from 'react';
 import '../instances/InterInstancePanel/styles.css';
 import AuthPanel from '../admin/AuthPanel.jsx';

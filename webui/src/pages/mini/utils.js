@@ -1,6 +1,4 @@
-// utils
-// Purpose: Defines the utils module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Text and battery formatting for the mini page.
 import { buildBatteryVisual } from '../../ui/BatteryBar/battery.js';
 
 export function formatDriverLabel({ roverId, session }) {

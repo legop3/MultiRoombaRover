@@ -35,7 +35,7 @@ services:
   lifecycle:
     image: *multirover-image
     container_name: multirover-lifecycle
-    command: ["node", "src/services/serverControlService/controller.js"]
+    command: ["node", "src/services/admin/serverControlService/controller.js"]
     user: root
     network_mode: none
     restart: unless-stopped

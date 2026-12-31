@@ -1,6 +1,4 @@
-// Social Button
-// Purpose: Defines the Social Button module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// One social link button with its icon and colour.
 import * as FaIcons from 'react-icons/fa';
 import { FaLink } from 'react-icons/fa';
 import { useSessionSelector } from '../../core/session/SessionContext.jsx';

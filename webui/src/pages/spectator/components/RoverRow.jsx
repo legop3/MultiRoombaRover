@@ -1,6 +1,4 @@
-// Rover Row
-// Purpose: Defines the Rover Row module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Row of rover videos, plus the PTZ camera when shown.
 import RoverSpectatorCard from './RoverSpectatorCard.jsx';
 import PtzSpectatorCard from './PtzSpectatorCard.jsx';
 

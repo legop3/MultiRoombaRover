@@ -1,6 +1,4 @@
-// Socket Log Panel
-// Purpose: Defines the Socket Log Panel module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Recent socket traffic, for debugging.
 import { useEffect, useMemo, useState } from 'react';
 import { useSocket } from '../../core/socket/SocketContext.jsx';
 import CardFrame from '../../ui/CardFrame.jsx';

@@ -1,6 +1,4 @@
-// Turn Alert Listener
-// Purpose: Defines the Turn Alert Listener module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Plays a sound and shows an alert when the user's turn starts.
 import { useEffect, useRef } from 'react';
 import turnSound from '../../assets/turn_alert.mp3';
 import { useSessionActions, useSessionSelector } from '../../core/session/SessionContext.jsx';

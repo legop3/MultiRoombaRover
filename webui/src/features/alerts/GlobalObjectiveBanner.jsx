@@ -1,6 +1,4 @@
-// Global Objective Banner
-// Purpose: Defines the Global Objective Banner module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Banner with the current objective, sized to fit its text.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSessionSelector } from '../../core/session/SessionContext.jsx';
 import { selectOwnRoverColor } from '../../core/session/sessionViews.js';

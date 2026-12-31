@@ -1,6 +1,4 @@
-// constants
-// Purpose: Defines the constants module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Drive pad timing, speed modes and motor values for touch controls.
 export const SOURCE = 'mobile-drive-pad';
 
 // The mobile pad repeats the current fixed keyboard-style command while the thumb is

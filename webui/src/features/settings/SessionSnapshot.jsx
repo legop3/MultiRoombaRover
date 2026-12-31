@@ -1,6 +1,4 @@
-// Session Snapshot
-// Purpose: Defines the Session Snapshot module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Raw session data, for debugging.
 import { useMemo } from 'react';
 import { useSession } from '../../core/session/SessionContext.jsx';
 import CardFrame from '../../ui/CardFrame.jsx';

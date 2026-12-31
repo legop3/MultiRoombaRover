@@ -1,6 +1,4 @@
-// Room Camera Panel
-// Purpose: Defines the Room Camera Panel module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Room camera card: picks the layout and shows each camera.
 import { useMemo, useState } from 'react';
 import { useSessionSelector } from '../../core/session/SessionContext.jsx';
 import { useSettingsNamespace } from '../../core/settings/index.js';

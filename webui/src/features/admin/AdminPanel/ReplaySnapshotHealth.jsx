@@ -1,7 +1,5 @@
+// Replay buffer and snapshot health for each source.
 import CardFrame from '../../../ui/CardFrame.jsx';
-// Replay Snapshot Health
-// Purpose: Defines the Replay Snapshot Health module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
 import RoverLabel from '../../rovers/RoverLabel.jsx';
 
 export default function ReplaySnapshotHealth({ health, roster = [] }) {

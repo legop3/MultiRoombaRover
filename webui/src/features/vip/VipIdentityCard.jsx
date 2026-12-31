@@ -1,6 +1,4 @@
-// Vip Identity Card
-// Purpose: Defines the Vip Identity Card module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Shows this browser's identity key and lets a user move it to another browser.
 import { useState } from 'react';
 import CardFrame from '../../ui/CardFrame.jsx';
 import { fieldClass, flowWrapClass, innerFlowClass, maskKey } from './constants.js';

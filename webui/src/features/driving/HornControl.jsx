@@ -1,6 +1,4 @@
-// Horn Control
-// Purpose: Defines the Horn Control module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Horn button and its sound choice.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import './MobileControls/mobileControls.css';
 import useHornSettings from '../../core/settings/useHornSettings.js';

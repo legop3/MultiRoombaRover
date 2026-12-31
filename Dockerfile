@@ -65,7 +65,7 @@ RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-native-workers,target=/var/cache
       pkgconf-pkg-config \
       wiiuse-devel
 WORKDIR /build
-COPY server/src/services/balanceBoardService/native ./balance-board
+COPY server/src/services/home/balanceBoardService/native ./balance-board
 # Build the hardware worker from source for the image's Fedora ABI instead of
 # copying a workstation binary whose linked libraries may not match.
 RUN make -C balance-board
@@ -136,11 +136,11 @@ RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-runtime,target=/var/cache/libdnf
 WORKDIR /opt/multirover/server
 
 # docker-bake.hcl supplies `tts`: runtime-base above plus every speech engine
-# from server/src/services/ttsService/providers/Dockerfile.
+# from server/src/services/chat/ttsService/providers/Dockerfile.
 FROM tts AS runtime
 WORKDIR /opt/multirover/server
 COPY --from=server-dependencies /build/server/node_modules ./node_modules
-COPY --from=native-workers /build/balance-board/balance_board_worker ./src/services/balanceBoardService/native/balance_board_worker
+COPY --from=native-workers /build/balance-board/balance_board_worker ./src/services/home/balanceBoardService/native/balance_board_worker
 COPY --from=packaged-tools /output/ /
 COPY --chmod=0755 server/mediamtx/rover-snapshot-writer.sh /usr/local/bin/rover-snapshot-writer.sh
 
@@ -149,7 +149,7 @@ COPY --chmod=0755 server/mediamtx/rover-snapshot-writer.sh /usr/local/bin/rover-
 # ambient capabilities; Compose must also allow these capabilities when the
 # optional Balance Board feature is used.
 RUN setcap cap_net_admin,cap_net_bind_service+ep \
-      ./src/services/balanceBoardService/native/balance_board_worker
+      ./src/services/home/balanceBoardService/native/balance_board_worker
 
 # Frequently edited application files come after dependencies and tool checks,
 # so server changes do not invalidate the large runtime dependency layers.

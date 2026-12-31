@@ -1,6 +1,4 @@
-// Help Panel
-// Purpose: Defines the Help Panel module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Help tab: a summary with a button for the full help.
 import { useControlSelector } from '../../core/controls/index.js';
 import CardFrame from '../../ui/CardFrame.jsx';
 import HelpContentView from './HelpContentView.jsx';

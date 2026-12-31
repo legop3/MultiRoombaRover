@@ -2,9 +2,9 @@
 // Purpose: Streams snapshot frames and status changes to the sockets that asked for them.
 // Scope: Owns access checks, subscribe rate limits, per-socket throttling and fan-out for rover and room camera snapshots.
 const io = require('../globals/io');
-const { allowsSpectatorMedia } = require('../services/authService/spectatorMedia');
-const { passesMode } = require('../services/modeManager');
-const { verificationEvents } = require('../services/verificationService');
+const { allowsSpectatorMedia } = require('../services/access/authService/spectatorMedia');
+const { passesMode } = require('../services/access/modeManager');
+const { verificationEvents } = require('../services/access/verificationService');
 
 const SUBSCRIBE_LIMIT = 50;
 const SUBSCRIBE_WINDOW_MS = 10000;

@@ -1,6 +1,4 @@
-// Auth Panel
-// Purpose: Defines the Auth Panel module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Admin sign-in form and sign-out button.
 import { useState } from 'react';
 import { useSessionActions, useSessionSelector } from '../../core/session/SessionContext.jsx';
 import CardFrame from '../../ui/CardFrame.jsx';

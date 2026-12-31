@@ -1,6 +1,4 @@
-// use Portrait Layout
-// Purpose: Defines the use Portrait Layout module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// True while the window is taller than it is wide.
 import { useEffect, useState } from 'react';
 
 export default function usePortraitLayout() {

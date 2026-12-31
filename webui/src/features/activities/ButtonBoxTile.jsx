@@ -1,6 +1,4 @@
-// Button Box Tile
-// Purpose: Defines the Button Box Tile module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// One button of the button box, with its reward and progress.
 export default function ButtonBoxTile({
   buttonId,
   count,

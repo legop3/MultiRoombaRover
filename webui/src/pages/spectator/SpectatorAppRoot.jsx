@@ -1,6 +1,4 @@
-// Spectator App Root
-// Purpose: Defines the Spectator App Root module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Entry component of the spectator page.
 import RoomAudioPlayer from '../../features/audio/RoomAudioPlayer.jsx';
 import SpectatorContent from './SpectatorContent.jsx';
 

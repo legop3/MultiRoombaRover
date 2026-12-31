@@ -1,6 +1,4 @@
-// Reward Run Overlay
-// Purpose: Defines the Reward Run Overlay module and the local helpers/components used in this file.
-// Scope: Keeps behavior unchanged while isolating this concern into a clear, single-responsibility unit.
+// Full-screen notice shown when a button box reward runs.
 import { useEffect, useRef, useState } from 'react';
 import { useSocket } from '../../core/socket/SocketContext.jsx';
 import Popup from '../../ui/Popup/index.jsx';
