@@ -27,7 +27,6 @@ struct RoverCameraServoConfig {
   float maxDegreesPerSecond = 60;
   uint16_t minimumPulseMicroseconds = 900;
   uint16_t maximumPulseMicroseconds = 2100;
-  bool allowRawPulse = false;
   bool inverted = false;
 };
 
@@ -145,7 +144,6 @@ class RoverPeripheral {
   RoverPeripheralFirmata* implementation_;
 
   void begin(FirmataExt& extension);
-  void update();
 
   friend void setup();
   friend void loop();

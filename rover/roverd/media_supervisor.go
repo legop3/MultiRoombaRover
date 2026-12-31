@@ -40,20 +40,18 @@ func NewMediaSupervisor(cfg *Config, repo string, events chan RoverEvent, logger
 	}
 	return &MediaSupervisor{cfg: cfg, audio: audio, repo: repo, profiles: profiles, events: events, logger: logger, statuses: make(map[string]string)}, nil
 }
-func (m *MediaSupervisor) Audio() AudioConfig                  { return m.audio }
-func (m *MediaSupervisor) Profiles() map[string][]MediaProfile { return m.profiles }
+
+func (m *MediaSupervisor) Audio() AudioConfig { return m.audio }
+
 func (m *MediaSupervisor) emit(kind, category, message string) {
 	if kind == "media.status" {
 		m.statusMu.Lock()
 		m.statuses[category] = message
 		m.statusMu.Unlock()
 	}
-	event := RoverEvent{Type: "event", Event: kind, Ts: time.Now().UnixMilli(), Data: map[string]any{"category": category, "message": message}}
-	select {
-	case m.events <- event:
-	default:
-	} // Never block a child on a slow/disconnected server.
+	offerEvent(m.events, kind, map[string]any{"category": category, "message": message})
 }
+
 func (m *MediaSupervisor) Start(ctx context.Context) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -77,6 +75,7 @@ func (m *MediaSupervisor) Start(ctx context.Context) {
 		workers.Wait()
 	}()
 }
+
 func (m *MediaSupervisor) Stop() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -87,6 +86,7 @@ func (m *MediaSupervisor) Stop() {
 	<-m.done
 	m.cancel = nil
 }
+
 func (m *MediaSupervisor) selection(category string) (bool, string) {
 	switch category {
 	case "video":
@@ -97,6 +97,7 @@ func (m *MediaSupervisor) selection(category string) (bool, string) {
 		return m.cfg.Media.AudioPlayback.Enabled, m.cfg.Media.AudioPlayback.Profile
 	}
 }
+
 func (m *MediaSupervisor) supervise(ctx context.Context, category, id string) {
 	var profile *MediaProfile
 	for _, p := range m.profiles[category] {
@@ -174,6 +175,7 @@ func (w mediaOutput) Write(data []byte) (int, error) {
 	}
 	return count, nil
 }
+
 func (m *MediaSupervisor) command(ctx context.Context, category, dir string, env []string, command string) error {
 	cmd := exec.CommandContext(ctx, "/bin/bash", "-e", "-o", "pipefail", "-c", command)
 	cmd.Dir = dir
@@ -192,6 +194,7 @@ func (m *MediaSupervisor) command(ctx context.Context, category, dir string, env
 	_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 	return err
 }
+
 func (m *MediaSupervisor) environment(dir string) []string {
 	cfg := m.cfg
 	host, _ := url.Parse(cfg.ServerURL)

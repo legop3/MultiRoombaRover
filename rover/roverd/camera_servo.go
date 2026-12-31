@@ -2,18 +2,28 @@ package roverd
 
 import (
 	"fmt"
-	"log"
 	"math"
 	"sync"
 	"time"
-
-	rpio "github.com/stianeikeland/go-rpio/v4"
 )
 
-type CameraServo struct {
-	cfg          CameraServoConfig
-	logger       *log.Logger
-	pin          rpio.Pin
+// The tilt speed comes from CameraServoConfig.MaxDegreesPerSecond; the first
+// value here is only its fallback.
+const (
+	defaultServoDegPerSec = 60.0
+	servoStepInterval     = 20 * time.Millisecond
+	servoAngleEpsilon     = 0.01
+)
+
+// cameraServo moves the camera at a limited speed, whichever hardware holds the
+// servo. That hardware is only a function that puts the servo at a position.
+type cameraServo struct {
+	cfg     CameraServoConfig
+	backend string
+	// setPosition moves the servo to 0..1 of its pulse range, inversion included.
+	setPosition func(position float64) error
+	release     func() // closes hardware this servo owns; may be nil
+
 	mu           sync.Mutex
 	currentAngle float64
 	desiredAngle float64
@@ -23,126 +33,79 @@ type CameraServo struct {
 	closed       bool
 }
 
-func NewCameraServo(cfg CameraServoConfig, logger *log.Logger) (*CameraServo, error) {
-	if !cfg.Enabled {
-		return nil, fmt.Errorf("camera servo disabled")
-	}
-	if err := rpio.Open(); err != nil {
-		return nil, fmt.Errorf("open gpio: %w", err)
-	}
-
-	pin := rpio.Pin(cfg.Pin)
-	pin.Mode(rpio.Pwm)
-	targetClock := cfg.FreqHz * cfg.CycleLen
-	pin.Freq(targetClock)
-
-	servo := &CameraServo{
-		cfg:    cfg,
-		logger: logger,
-		pin:    pin,
-		stopCh: make(chan struct{}),
-	}
-	if err := servo.setAngleLocked(cfg.HomeAngle); err != nil {
-		rpio.Close()
+// startCameraServo takes over an initialized servo and sends it home.
+func startCameraServo(cfg CameraServoConfig, backend string, setPosition func(float64) error, release func()) (*cameraServo, error) {
+	servo := &cameraServo{cfg: cfg, backend: backend, setPosition: setPosition, release: release, stopCh: make(chan struct{})}
+	if err := servo.SetAngle(cfg.HomeAngle); err != nil {
 		return nil, err
 	}
-	logger.Printf("camera servo initialized on GPIO %d (%.1f..%.1f deg, %d..%d us, invert=%v)", cfg.Pin, cfg.MinAngle, cfg.MaxAngle, cfg.MinPulseUs, cfg.MaxPulseUs, cfg.Invert)
 	return servo, nil
 }
 
-func (s *CameraServo) Close() {
+func (s *cameraServo) Configuration() CameraServoConfig { return s.cfg }
+
+func (s *cameraServo) BackendDescription() string { return s.backend }
+
+func (s *cameraServo) Close() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.closed {
 		return
 	}
-	s.applyPulseLocked(s.angleToPulse(s.cfg.HomeAngle))
-	rpio.Close()
-	if s.stopCh != nil {
-		close(s.stopCh)
-		s.stopCh = nil
+	// A failure is ignored because the hardware may already be gone.
+	_ = s.writeAngleLocked(s.cfg.HomeAngle)
+	if s.release != nil {
+		s.release()
 	}
+	close(s.stopCh)
 	s.closed = true
 }
 
-func (s *CameraServo) SetAngle(angle float64) error {
+func (s *cameraServo) SetAngle(angle float64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.setAngleLocked(angle)
 }
 
-func (s *CameraServo) setAngleLocked(angle float64) error {
-	if s.closed {
-		return fmt.Errorf("servo closed")
-	}
-	clamped := clampFloat(angle, s.cfg.MinAngle, s.cfg.MaxAngle)
-	s.desiredAngle = clamped
-	limited := s.rateLimitAngleLocked(clamped)
-	s.applyPulseLocked(s.angleToPulse(limited))
-	s.currentAngle = limited
-	if math.Abs(limited-s.desiredAngle) > servoAngleEpsilon {
-		s.startMoveLoopLocked()
-	}
-	return nil
-}
-
-func (s *CameraServo) Nudge(delta float64) error {
+func (s *cameraServo) Nudge(delta float64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if delta == 0 {
 		delta = s.cfg.NudgeDegrees
 	}
-	target := s.currentAngle + delta
-	return s.setAngleLocked(target)
+	return s.setAngleLocked(s.currentAngle + delta)
 }
 
-func (s *CameraServo) SetPulseWidth(micros int) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (s *cameraServo) setAngleLocked(angle float64) error {
 	if s.closed {
-		return fmt.Errorf("servo closed")
+		return fmt.Errorf("camera servo controller closed")
 	}
-	if !s.cfg.AllowRawPulse {
-		return fmt.Errorf("raw pulse commands disabled")
+	s.desiredAngle = clamp(angle, s.cfg.MinAngle, s.cfg.MaxAngle)
+	if err := s.stepLocked(); err != nil {
+		return err
 	}
-	if micros <= 0 {
-		return fmt.Errorf("pulse width must be > 0")
-	}
-	clampedPulse := clampInt(micros, s.cfg.MinPulseUs, s.cfg.MaxPulseUs)
-	targetAngle := s.pulseToAngle(clampedPulse)
-	s.desiredAngle = targetAngle
-	limited := s.rateLimitAngleLocked(targetAngle)
-	s.applyPulseLocked(s.angleToPulse(limited))
-	s.currentAngle = limited
-	if math.Abs(limited-s.desiredAngle) > servoAngleEpsilon {
+	if !s.arrivedLocked() {
 		s.startMoveLoopLocked()
 	}
 	return nil
 }
 
-func (s *CameraServo) CurrentAngle() float64 {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.currentAngle
+func (s *cameraServo) arrivedLocked() bool {
+	return math.Abs(s.currentAngle-s.desiredAngle) <= servoAngleEpsilon
 }
 
-// Configuration reports the effective public behavior advertised to the
-// server. The native implementation simply returns its validated YAML config.
-func (s *CameraServo) Configuration() CameraServoConfig {
-	return s.cfg
+// stepLocked moves as far toward the desired angle as the speed limit allows now.
+func (s *cameraServo) stepLocked() error {
+	limited := s.rateLimitAngleLocked(s.desiredAngle)
+	if err := s.writeAngleLocked(limited); err != nil {
+		return err
+	}
+	s.currentAngle = limited
+	return nil
 }
 
-func (s *CameraServo) BackendDescription() string {
-	return "native GPIO"
-}
-
-func (s *CameraServo) applyPulseLocked(micros int) {
-	micros = clampInt(micros, s.cfg.MinPulseUs, s.cfg.MaxPulseUs)
-	s.pin.DutyCycle(uint32(micros), uint32(s.cfg.CycleLen))
-}
-
-func (s *CameraServo) startMoveLoopLocked() {
-	if s.moving || s.stopCh == nil {
+func (s *cameraServo) startMoveLoopLocked() {
+	if s.moving {
 		return
 	}
 	s.moving = true
@@ -153,19 +116,13 @@ func (s *CameraServo) startMoveLoopLocked() {
 			select {
 			case <-ticker.C:
 				s.mu.Lock()
-				if s.closed {
+				// A failed write makes further automatic steps pointless. The
+				// next user command returns the hardware error normally.
+				if s.closed || s.arrivedLocked() || s.stepLocked() != nil {
 					s.moving = false
 					s.mu.Unlock()
 					return
 				}
-				if math.Abs(s.currentAngle-s.desiredAngle) <= servoAngleEpsilon {
-					s.moving = false
-					s.mu.Unlock()
-					return
-				}
-				limited := s.rateLimitAngleLocked(s.desiredAngle)
-				s.applyPulseLocked(s.angleToPulse(limited))
-				s.currentAngle = limited
 				s.mu.Unlock()
 			case <-s.stopCh:
 				return
@@ -174,58 +131,22 @@ func (s *CameraServo) startMoveLoopLocked() {
 	}()
 }
 
-func (s *CameraServo) rateLimitAngleLocked(target float64) float64 {
+func (s *cameraServo) rateLimitAngleLocked(target float64) float64 {
 	now := time.Now()
 	if s.lastMove.IsZero() {
 		s.lastMove = now
 	}
-	elapsed := now.Sub(s.lastMove).Seconds()
-	if elapsed <= 0 {
-		s.lastMove = now
-		return s.currentAngle
-	}
-	maxElapsed := servoStepInterval.Seconds()
-	if elapsed > maxElapsed {
-		elapsed = maxElapsed
-	}
-	maxDelta := s.cfg.MaxDegreesPerSecond * elapsed
-	delta := target - s.currentAngle
-	if math.Abs(delta) <= maxDelta {
-		s.lastMove = now
-		return target
-	}
-	if delta > 0 {
-		target = s.currentAngle + maxDelta
-	} else {
-		target = s.currentAngle - maxDelta
-	}
+	// After a pause only one step's worth of movement is allowed, not a jump.
+	elapsed := min(now.Sub(s.lastMove), servoStepInterval).Seconds()
 	s.lastMove = now
-	return target
+	maxDelta := s.cfg.MaxDegreesPerSecond * elapsed
+	return s.currentAngle + clamp(target-s.currentAngle, -maxDelta, maxDelta)
 }
 
-func (s *CameraServo) angleToPulse(angle float64) int {
-	totalRange := s.cfg.MaxAngle - s.cfg.MinAngle
-	if totalRange == 0 {
-		return s.cfg.MinPulseUs
-	}
-	norm := (angle - s.cfg.MinAngle) / totalRange
-	norm = math.Max(0, math.Min(1, norm))
+func (s *cameraServo) writeAngleLocked(angle float64) error {
+	position := clamp((angle-s.cfg.MinAngle)/(s.cfg.MaxAngle-s.cfg.MinAngle), 0, 1)
 	if s.cfg.Invert {
-		norm = 1 - norm
+		position = 1 - position
 	}
-	pulseRange := s.cfg.MaxPulseUs - s.cfg.MinPulseUs
-	return s.cfg.MinPulseUs + int(math.Round(norm*float64(pulseRange)))
-}
-
-func (s *CameraServo) pulseToAngle(pulse int) float64 {
-	pulseRange := s.cfg.MaxPulseUs - s.cfg.MinPulseUs
-	if pulseRange == 0 {
-		return s.cfg.MinAngle
-	}
-	norm := float64(pulse-s.cfg.MinPulseUs) / float64(pulseRange)
-	norm = math.Max(0, math.Min(1, norm))
-	if s.cfg.Invert {
-		norm = 1 - norm
-	}
-	return s.cfg.MinAngle + norm*(s.cfg.MaxAngle-s.cfg.MinAngle)
+	return s.setPosition(position)
 }

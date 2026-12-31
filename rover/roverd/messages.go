@@ -1,6 +1,8 @@
 package roverd
 
-import "encoding/json"
+import (
+	"encoding/json"
+)
 
 type helloMessage struct {
 	Type          string                    `json:"type"`
@@ -67,9 +69,8 @@ type sensorStreamPayload struct {
 }
 
 type servoPayload struct {
-	Angle   *float64 `json:"angle,omitempty"`
-	Nudge   *float64 `json:"nudge,omitempty"`
-	PulseUs *int     `json:"pulseUs,omitempty"`
+	Angle *float64 `json:"angle,omitempty"`
+	Nudge *float64 `json:"nudge,omitempty"`
 }
 
 type ttsPayload struct {
@@ -99,7 +100,6 @@ type peripheralPayload struct {
 type songPayload struct {
 	Slot  *int       `json:"slot,omitempty"`
 	Notes []songNote `json:"notes"`
-	Loop  bool       `json:"loop,omitempty"`
 }
 
 type songNote struct {

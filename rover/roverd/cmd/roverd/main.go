@@ -106,17 +106,8 @@ func runHardware(ctx context.Context, cfg *roverd.Config, eventStream chan rover
 		return fmt.Errorf("open serial: %w", err)
 	}
 	defer serialPort.Close()
-	brc := cfg.PiGPIO.BRC
-	if brc.Enabled && brc.Output != "gpio" {
-		pulser, err := roverd.NewSerialBRCPulser(brc, serialPort, logger)
-		if err != nil {
-			console.Notify(fmt.Sprintf("BRC keepalive unavailable on %s: %v", brc.Output, err))
-		} else {
-			pulseCtx, stopPulse := context.WithCancel(ctx)
-			pulser.Start(pulseCtx)
-			defer func() { stopPulse(); pulser.Close() }()
-		}
-	}
+	stopBRC := startSerialBRC(ctx, cfg.PiGPIO.BRC, serialPort, logger, console)
+	defer stopBRC()
 
 	// Peripheral discovery is intentionally a boot-time operation. The manager
 	// keeps successful USB ports open across server WebSocket reconnects and is
@@ -137,11 +128,7 @@ func runHardware(ctx context.Context, cfg *roverd.Config, eventStream chan rover
 	adapter := roverd.NewSerialAdapter(serialPort, logger)
 
 	// Resolve roles across external and internal peripherals without transport priority.
-	hardwareControllers, err := roverd.ResolveRoverHardwareControllers(cfg, peripherals, logger)
-	if err != nil {
-		console.Notify(fmt.Sprintf("Rover peripheral startup failed while selecting hardware: %v", err))
-		return fmt.Errorf("resolve rover hardware controllers: %w", err)
-	}
+	hardwareControllers := roverd.ResolveRoverHardwareControllers(cfg, peripherals, logger)
 	defer hardwareControllers.Close()
 	if err := peripherals.StartInternal(ctx); err != nil {
 		logger.Printf("internal peripheral: %v", err)
@@ -155,29 +142,9 @@ func runHardware(ctx context.Context, cfg *roverd.Config, eventStream chan rover
 		console.Notify(message)
 	}
 
-	// A peripheral is never hot-reconnected. Report the first terminal serial
-	// failure for each discovered board and tell the local operator exactly what
-	// recovery action the fixed boot-time lifecycle requires.
-	go func() {
-		for {
-			select {
-			case failure := <-peripherals.Failures():
-				console.Notify(fmt.Sprintf(
-					"Rover peripheral %q (%s) disconnected: %v. Reconnect it and restart roverd.",
-					failure.Name,
-					failure.ID,
-					failure.Err,
-				))
-			case <-ctx.Done():
-				return
-			}
-		}
-	}()
-
-	autoCharge := roverd.NewAutoChargeController(adapter, eventStream, logger)
+	go reportPeripheralFailures(ctx, peripherals, console)
 
 	client := roverd.NewWSClient(cfg, adapter, sensorFrames, eventStream, mediaSupervisor, hardwareControllers.CameraServo, hardwareControllers.Headlight, hardwareControllers.Laser, peripherals, logger, console)
-	client.SetAutoCharge(autoCharge)
 	go client.ObserveHardware(ctx, sensorSamples)
 
 	if !management.SetRuntime(client, mediaSupervisor) {
@@ -190,22 +157,60 @@ func runHardware(ctx context.Context, cfg *roverd.Config, eventStream chan rover
 	console.Notify("roverd started and hardware initialization completed.")
 	defer console.Notify("roverd stopped.")
 
+	stayConnected(ctx, client, logger)
+	return nil
+}
+
+// startSerialBRC keeps the Roomba awake through a serial control line, when that
+// is how it is wired. It returns what stops it again.
+func startSerialBRC(ctx context.Context, cfg roverd.BRCConfig, port roverd.ModemLines, logger *log.Logger, console *roverd.ConsoleNotifier) (stop func()) {
+	if !cfg.Enabled || cfg.Output == "gpio" {
+		return func() {}
+	}
+	pulser, err := roverd.NewSerialBRCPulser(cfg, port, logger)
+	if err != nil {
+		console.Notify(fmt.Sprintf("BRC keepalive unavailable on %s: %v", cfg.Output, err))
+		return func() {}
+	}
+	pulseCtx, stopPulse := context.WithCancel(ctx)
+	pulser.Start(pulseCtx)
+	return func() { stopPulse(); pulser.Close() }
+}
+
+// A peripheral is never hot-reconnected. Report the first terminal serial
+// failure for each discovered board and tell the local operator exactly what
+// recovery action the fixed boot-time lifecycle requires.
+func reportPeripheralFailures(ctx context.Context, peripherals *roverd.PeripheralManager, console *roverd.ConsoleNotifier) {
+	for {
+		select {
+		case failure := <-peripherals.Failures():
+			console.Notify(fmt.Sprintf(
+				"Rover peripheral %q (%s) disconnected: %v. Reconnect it and restart roverd.",
+				failure.Name,
+				failure.ID,
+				failure.Err,
+			))
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
+// stayConnected reconnects to the server until roverd stops, waiting longer
+// after each lost connection.
+func stayConnected(ctx context.Context, client *roverd.WSClient, logger *log.Logger) {
 	retryDelay := time.Second
 	for ctx.Err() == nil {
 		if err := client.Run(ctx); err != nil {
 			logger.Printf("websocket loop ended: %v", err)
 		}
-
 		select {
 		case <-ctx.Done():
-			return nil
+			return
 		case <-time.After(retryDelay):
 		}
-
 		if retryDelay < 30*time.Second {
 			retryDelay *= 2
 		}
 	}
-
-	return nil
 }

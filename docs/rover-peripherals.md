@@ -323,7 +323,7 @@ The initial standardized roles are:
 
 | Role | Existing behavior retained | Firmata output |
 | --- | --- | --- |
-| `cameraServo` | Camera tilt slider, nudging, logical angle range, home angle, inversion, pulse limits, raw-pulse policy, and movement rate limiting. | Servo configuration and servo writes. |
+| `cameraServo` | Camera tilt slider, nudging, logical angle range, home angle, inversion, pulse limits, and movement rate limiting. | Servo configuration and servo writes. |
 | `headlight` | Existing toggle commands, displayed state, keybinding, gamepad mapping, and `headlight.state` events. | Digital writes. |
 | `laser` | Existing toggle commands, displayed state, keybinding, gamepad mapping, room-light policy, and `laser.state` events. | Digital writes. |
 
@@ -341,7 +341,6 @@ An ESP32 that supplies all three roles describes:
       "nudgeDegrees": 2,
       "minimumPulseMicroseconds": 900,
       "maximumPulseMicroseconds": 2100,
-      "allowRawPulse": false,
       "inverted": false
     },
     "headlight": {
@@ -395,8 +394,6 @@ The intended interfaces are:
 type CameraServoController interface {
 	SetAngle(angle float64) error
 	Nudge(delta float64) error
-	SetPulseWidth(micros int) error
-	CurrentAngle() float64
 	Configuration() CameraServoConfig
 	Close()
 }
@@ -437,7 +434,6 @@ After startup resolution, the selected controller supplies the effective public 
     "maxAngle": 30,
     "homeAngle": 0,
     "nudgeDegrees": 2,
-    "allowRawPulse": false,
     "invert": false
   },
   "headlight": {
@@ -466,14 +462,13 @@ Shared camera-servo controller
 ├── nudge behavior
 ├── inversion
 ├── pulse calibration
-├── raw-pulse policy
 ├── movement rate limiting
 └── physical output
     ├── Pi PWM writer
     └── Firmata servo writer
 ```
 
-For Firmata, `roverd` configures the servo pin with the ESP32-declared pulse limits and maps the logical rover angle into the servo output range. A raw pulse command, when enabled, is clamped to the declared pulse range and converted to the corresponding Firmata servo position. The existing server command shape does not change.
+For Firmata, `roverd` configures the servo pin with the ESP32-declared pulse limits and maps the logical rover angle into the servo output range. The existing server command shape does not change.
 
 ### Headlight and laser behavior
 
@@ -530,7 +525,6 @@ void configureRoverPeripheral(RoverPeripheral& peripheral) {
   cameraServo.maxDegreesPerSecond = 60;
   cameraServo.minimumPulseMicroseconds = 900;
   cameraServo.maximumPulseMicroseconds = 2100;
-  cameraServo.allowRawPulse = false;
   cameraServo.inverted = false;
   peripheral.addCameraServo(cameraServo);
 
@@ -602,7 +596,7 @@ peripheral.addLaser(laser);
 ```
 
 Camera servo programs set the pin, logical angle range, home angle, nudge size,
-pulse range, raw-pulse policy, and inversion in
+pulse range, and inversion in
 `RoverCameraServoConfig`. Headlight and laser programs set the pin, polarity,
 and initial state in `RoverDigitalOutputConfig`.
 
@@ -1157,7 +1151,7 @@ Only renderable control metadata leaves `roverd`. Firmata pin numbers, output ma
 
 The manager should remain independent of the existing Roomba Open Interface serial adapter. A peripheral serial connection is not the Roomba base serial connection and must not be routed through `SerialAdapter`.
 
-The transport foundation is a focused Firmata parser/client in `rover/roverd/firmata.go`. It operates on `io.ReadWriteCloser`, which keeps byte-stream behavior testable without hardware and lets discovery pass either `/dev/ttyUSB*` or `/dev/ttyACM*` ports into the same client. `rover/roverd/cmd/peripheral-probe` remains the direct hardware diagnostic entry point, while `PeripheralManager` now connects the same client to automatic daemon startup discovery.
+The transport foundation is a focused Firmata parser/client in `rover/roverd/firmata_client.go` and `firmata_protocol.go`. It operates on `io.ReadWriteCloser`, which keeps byte-stream behavior testable without hardware and lets discovery pass either `/dev/ttyUSB*` or `/dev/ttyACM*` ports into the same client. `rover/roverd/cmd/peripheral-probe` remains the direct hardware diagnostic entry point, while `PeripheralManager` now connects the same client to automatic daemon startup discovery.
 
 `WSClient` now depends on shared camera-servo and toggle controller interfaces rather than platform-selected concrete types. The startup resolver uses the same unique-provider rule in every architecture binary. Firmata camera movement retains the established limits, home position, nudging, inversion, pulse calibration, raw-pulse policy, and movement-rate behavior; Firmata toggles retain logical state and polarity conversion.
 

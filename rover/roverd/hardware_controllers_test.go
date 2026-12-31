@@ -37,12 +37,9 @@ func TestDisabledNativeRolesResolveToFirmataOnEveryHostBuild(t *testing.T) {
 	// The parent switch suppresses every native role even with saved child
 	// settings enabled. No GPIO provider may displace the external peripheral.
 	baseline := len(connection.Bytes())
-	controllers, err := ResolveRoverHardwareControllers(&Config{PiGPIO: PiGPIOConfig{
+	controllers := ResolveRoverHardwareControllers(&Config{PiGPIO: PiGPIOConfig{
 		CameraServo: CameraServoConfig{Enabled: true}, Headlight: GPIOToggleConfig{Enabled: true}, Laser: GPIOToggleConfig{Enabled: true},
 	}}, manager, discardLogger())
-	if err != nil {
-		t.Fatalf("resolve: %v", err)
-	}
 	defer controllers.Close()
 	if controllers.CameraServo == nil || controllers.Headlight == nil || controllers.Laser == nil {
 		t.Fatalf("missing Firmata controller: %#v", controllers)
@@ -87,10 +84,7 @@ func TestDisabledNativeRolesResolveToFirmataOnEveryHostBuild(t *testing.T) {
 
 func TestMissingNativeAndFirmataRolesRemainDisabled(t *testing.T) {
 	manager := &PeripheralManager{byID: make(map[string]*managedPeripheral)}
-	controllers, err := ResolveRoverHardwareControllers(&Config{}, manager, discardLogger())
-	if err != nil {
-		t.Fatalf("resolve: %v", err)
-	}
+	controllers := ResolveRoverHardwareControllers(&Config{}, manager, discardLogger())
 	if controllers.CameraServo != nil || controllers.Headlight != nil || controllers.Laser != nil {
 		t.Fatalf("unexpected controllers without providers: %#v", controllers)
 	}
@@ -117,10 +111,7 @@ func TestConflictingRolesRemainUnavailableWithoutInitializingGPIO(t *testing.T) 
 			return nil, nil
 		},
 	}
-	controllers, err := resolveRoverHardwareControllers(cfg, manager, discardLogger(), factories)
-	if err != nil {
-		t.Fatal(err)
-	}
+	controllers := resolveRoverHardwareControllers(cfg, manager, discardLogger(), factories)
 	if controllers.CameraServo != nil || controllers.Headlight != nil || controllers.Laser != nil {
 		t.Fatal("conflicting roles must remain unavailable")
 	}
@@ -133,26 +124,3 @@ func TestConflictingRolesRemainUnavailableWithoutInitializingGPIO(t *testing.T) 
 		}
 	}
 }
-
-type testCameraServoController struct {
-	cfg CameraServoConfig
-}
-
-func (controller *testCameraServoController) SetAngle(float64) error           { return nil }
-func (controller *testCameraServoController) Nudge(float64) error              { return nil }
-func (controller *testCameraServoController) SetPulseWidth(int) error          { return nil }
-func (controller *testCameraServoController) CurrentAngle() float64            { return 0 }
-func (controller *testCameraServoController) Configuration() CameraServoConfig { return controller.cfg }
-func (controller *testCameraServoController) BackendDescription() string       { return "native GPIO" }
-func (controller *testCameraServoController) Close()                           {}
-
-type testToggleController struct {
-	cfg GPIOToggleConfig
-	on  bool
-}
-
-func (controller *testToggleController) HandleAction(string) error       { return nil }
-func (controller *testToggleController) On() bool                        { return controller.on }
-func (controller *testToggleController) Configuration() GPIOToggleConfig { return controller.cfg }
-func (controller *testToggleController) BackendDescription() string      { return "native GPIO" }
-func (controller *testToggleController) Close()                          {}

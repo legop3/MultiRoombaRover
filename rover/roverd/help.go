@@ -24,7 +24,7 @@ func (h *helpMonitor) observe(s SensorSample, valid, seeking bool, now time.Time
 		}
 		return h.lastState
 	}
-	if s.ChargeSources&sourceHomeBase != 0 {
+	if s.docked() {
 		*h = helpMonitor{}
 		return HelpState{}
 	}

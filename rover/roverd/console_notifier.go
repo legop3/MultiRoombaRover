@@ -45,12 +45,7 @@ func (n *ConsoleNotifier) Notify(message string) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 
-	if n.events != nil {
-		select {
-		case n.events <- RoverEvent{Type: "event", Event: "daemon.notice", Ts: time.Now().UnixMilli(), Data: map[string]any{"message": message}}:
-		default:
-		}
-	}
+	offerEvent(n.events, "daemon.notice", map[string]any{"message": message})
 	console, err := os.OpenFile(n.path, os.O_WRONLY|os.O_APPEND, 0)
 	if err != nil {
 		n.logFailure("open", err)

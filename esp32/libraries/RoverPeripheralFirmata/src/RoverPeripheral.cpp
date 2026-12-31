@@ -72,7 +72,3 @@ void RoverPeripheral::addText(const TextControlConfig& config, TextCallback call
 void RoverPeripheral::begin(FirmataExt& extension) {
   implementation_->begin(extension);
 }
-
-void RoverPeripheral::update() {
-  implementation_->update();
-}

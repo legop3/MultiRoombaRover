@@ -34,7 +34,6 @@ class RoverPeripheralFirmata : public FirmataFeature {
   void addRoverLaser(const RoverDigitalOutputConfig& config);
 
   void begin(FirmataExt& extension);
-  void update();
 
   // FirmataFeature methods let FirmataExt route standard and custom SysEx
   // operations through the same parser that owns the serial connection.
@@ -85,8 +84,10 @@ class RoverPeripheralFirmata : public FirmataFeature {
   RoverDigitalOutputConfig laser_;
   Servo* servos_[TOTAL_PINS] = {};
 
-  void validateControlName(const String& name) const;
-  void validateRange(const String& name, int minimum, int maximum) const;
+  // The returned registration is valid only until the next control is added.
+  ControlRegistration& addControl(const String& name, ControlType type, OutputType output);
+  ControlRegistration& addRangeControl(const String& name, ControlType type, OutputType output, int minimum, int maximum);
+  void applyInitialState(const RoverDigitalOutputConfig& config);
   void buildAndSendDescription();
   void dispatchCustomControl(byte argc, byte* argv);
   void writeDigitalPin(byte pin, bool enabled);

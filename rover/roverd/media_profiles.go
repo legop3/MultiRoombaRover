@@ -3,10 +3,12 @@ package roverd
 import (
 	"bytes"
 	"fmt"
-	"gopkg.in/yaml.v3"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
+
+	"gopkg.in/yaml.v3"
 )
 
 var mediaCategories = []string{"video", "audioCapture", "audioPlayback"}
@@ -103,13 +105,7 @@ func LoadMediaProfiles(repo string) (map[string][]MediaProfile, error) {
 }
 
 func SaveCustomProfile(repo, category string, profile MediaProfile) error {
-	valid := false
-	for _, name := range mediaCategories {
-		if category == name {
-			valid = true
-		}
-	}
-	if !valid {
+	if !slices.Contains(mediaCategories, category) {
 		return fmt.Errorf("unknown media category")
 	}
 	profile.ID = "custom"
@@ -124,20 +120,5 @@ func SaveCustomProfile(repo, category string, profile MediaProfile) error {
 	if err = os.MkdirAll(dir, 0755); err != nil {
 		return err
 	}
-	file, err := os.CreateTemp(dir, ".profile-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(file.Name())
-	defer file.Close()
-	if _, err = file.Write(data); err != nil {
-		return err
-	}
-	if err = file.Sync(); err != nil {
-		return err
-	}
-	if err = file.Close(); err != nil {
-		return err
-	}
-	return os.Rename(file.Name(), filepath.Join(dir, "profile.yaml"))
+	return replaceFile(filepath.Join(dir, "profile.yaml"), data)
 }

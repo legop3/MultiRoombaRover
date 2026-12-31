@@ -2,9 +2,6 @@ package roverd
 
 import (
 	"encoding/json"
-	"fmt"
-	"os"
-	"path/filepath"
 	"sync"
 
 	"github.com/invopop/jsonschema"
@@ -54,32 +51,4 @@ func ValidateConfigurationSchema(data []byte) error {
 	}
 	_, schema := configurationSchema()
 	return schema.Validate(value)
-}
-
-// SaveConfig replaces one complete object, never merging or keeping revisions.
-// A temporary file on the same filesystem prevents partial JSON after a crash.
-func SaveConfig(path string, cfg *Config) error {
-	data, err := json.MarshalIndent(cfg, "", "  ")
-	if err != nil {
-		return err
-	}
-	file, err := os.CreateTemp(filepath.Dir(path), ".roverd-config-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(file.Name())
-	defer file.Close()
-	if _, err = file.Write(append(data, '\n')); err != nil {
-		return err
-	}
-	if err = file.Sync(); err != nil {
-		return err
-	}
-	if err = file.Close(); err != nil {
-		return err
-	}
-	if err = os.Rename(file.Name(), path); err != nil {
-		return fmt.Errorf("replace configuration: %w", err)
-	}
-	return nil
 }

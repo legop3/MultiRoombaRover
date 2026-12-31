@@ -65,11 +65,6 @@ func (c *WSClient) handleSpeaker(payload *speakerPayload) error {
 	if err != nil {
 		return err
 	}
-	temp := speakerSettingsPath + ".tmp"
-	defer os.Remove(temp)
-	if err := os.WriteFile(temp, data, 0600); err != nil {
-		return err
-	}
 	card := c.cfg.Audio.MixerCard
 	if c.media != nil {
 		card = c.media.Audio().MixerCard
@@ -79,7 +74,7 @@ func (c *WSClient) handleSpeaker(payload *speakerPayload) error {
 			return err
 		}
 	}
-	if err := os.Rename(temp, speakerSettingsPath); err != nil {
+	if err := replaceFile(speakerSettingsPath, data); err != nil {
 		if next.Volume != previous.Volume {
 			if restoreErr := applySpeakerVolume(card, previous.Volume); restoreErr != nil {
 				c.log.Printf("restore speaker volume: %v", restoreErr)
@@ -87,12 +82,6 @@ func (c *WSClient) handleSpeaker(payload *speakerPayload) error {
 		}
 		return err
 	}
-	c.stateMu.Lock()
-	c.roverState.Speaker = next
-	c.stateMu.Unlock()
-	select {
-	case c.stateChanged <- struct{}{}:
-	default:
-	}
+	c.updateState(func(s *RoverState) { s.Speaker = next })
 	return nil
 }

@@ -1,28 +1,22 @@
 package roverd
 
 import (
-	"context"
 	"log"
 	"sync"
 	"time"
 )
 
-const (
-	autoChargeTimeout  = 10 * time.Second
-	autoChargeCooldown = 0 * time.Minute
-	sourceHomeBase     = 1 << 1
-)
+// The Roomba sometimes sits on its dock without charging. Asking it to dock
+// again after this long makes it notice.
+const autoChargeTimeout = 10 * time.Second
 
 type AutoChargeController struct {
-	mu            sync.Mutex
-	paused        bool
-	adapter       *SerialAdapter
-	events        chan<- RoverEvent
-	logger        *log.Logger
-	timerStart    time.Time
-	cooldownUntil time.Time
-	lastState     byte
-	lastSources   byte
+	mu         sync.Mutex
+	paused     bool
+	adapter    *SerialAdapter
+	events     chan<- RoverEvent
+	logger     *log.Logger
+	timerStart time.Time
 }
 
 func NewAutoChargeController(adapter *SerialAdapter, events chan<- RoverEvent, logger *log.Logger) *AutoChargeController {
@@ -33,17 +27,6 @@ func NewAutoChargeController(adapter *SerialAdapter, events chan<- RoverEvent, l
 	}
 }
 
-func (a *AutoChargeController) Run(ctx context.Context, samples <-chan SensorSample) {
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case sample := <-samples:
-			a.processSample(sample)
-		}
-	}
-}
-
 func (a *AutoChargeController) processSample(sample SensorSample) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -51,29 +34,21 @@ func (a *AutoChargeController) processSample(sample SensorSample) {
 		return
 	}
 	now := time.Now()
-	docked := sample.ChargeSources&sourceHomeBase != 0
-	charging := isCharging(sample.ChargingState)
 
-	if !docked || charging {
+	if !sample.docked() || isCharging(sample.ChargingState) {
 		if !a.timerStart.IsZero() {
-			a.emitEvent("autoCharge.timerCleared", map[string]any{
+			offerEvent(a.events, "autoCharge.timerCleared", map[string]any{
 				"durationMs": time.Since(a.timerStart).Milliseconds(),
 			})
 		}
 		a.timerStart = time.Time{}
-		a.lastState = sample.ChargingState
-		a.lastSources = sample.ChargeSources
 		return
 	}
 
 	// docked but not charging
-	if a.cooldownUntil.After(now) {
-		return
-	}
-
 	if a.timerStart.IsZero() {
 		a.timerStart = now
-		a.emitEvent("autoCharge.timerStarted", map[string]any{
+		offerEvent(a.events, "autoCharge.timerStarted", map[string]any{
 			"chargingState": sample.ChargingState,
 		})
 		return
@@ -81,38 +56,13 @@ func (a *AutoChargeController) processSample(sample SensorSample) {
 
 	if now.Sub(a.timerStart) >= autoChargeTimeout {
 		if err := a.adapter.SeekDock(); err != nil {
-			a.emitEvent("autoCharge.seekDockError", map[string]any{"error": err.Error()})
+			offerEvent(a.events, "autoCharge.seekDockError", map[string]any{"error": err.Error()})
 		} else {
-			a.emitEvent("autoCharge.seekDockIssued", map[string]any{
+			offerEvent(a.events, "autoCharge.seekDockIssued", map[string]any{
 				"waitingMs": autoChargeTimeout.Milliseconds(),
 			})
 		}
 		a.timerStart = time.Time{}
-		a.cooldownUntil = now.Add(autoChargeCooldown)
-	}
-}
-
-func isCharging(state byte) bool {
-	switch state {
-	case 1, 2, 3, 4:
-		return true
-	default:
-		return false
-	}
-}
-
-func (a *AutoChargeController) emitEvent(event string, data map[string]any) {
-	if a.events == nil {
-		return
-	}
-	select {
-	case a.events <- RoverEvent{
-		Type:  "event",
-		Event: event,
-		Ts:    time.Now().UnixMilli(),
-		Data:  data,
-	}:
-	default:
 	}
 }
 
