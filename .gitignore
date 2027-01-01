@@ -35,7 +35,7 @@ server/data/identity.sqlite
 server/data/barcode-games.json
 server/data/identity.sqlite-shm
 server/data/identity.sqlite-wal
-server/src/services/balanceBoardService/native/balance_board_worker
+server/src/services/home/balanceBoardService/native/balance_board_worker
 server/data/fleet-reports.sqlite
 server/data/fleet-reports.sqlite-shm
 server/data/fleet-reports.sqlite-wal
@@ -43,3 +43,7 @@ server/data/configuration.sqlite
 server/data/configuration.sqlite-shm
 server/data/configuration.sqlite-wal
 AGENTS.md
+
+# The production image builds its own web UI, so local output stays local.
+server/public/
+webui/dist/

@@ -9,7 +9,3 @@ export function isFeatureEnabled(state, featureName) {
   */
   return Boolean(state?.session?.features?.[featureName]);
 }
-
-export function anyFeatureEnabled(state, featureNames = []) {
-  return featureNames.some((featureName) => isFeatureEnabled(state, featureName));
-}

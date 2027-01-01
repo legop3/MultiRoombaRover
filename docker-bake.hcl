@@ -14,7 +14,7 @@ target "runtime-base" {
 }
 
 target "tts" {
-  context   = "server/src/services/ttsService/providers"
+  context   = "server/src/services/chat/ttsService/providers"
   contexts  = { runtime-base = "target:runtime-base" }
   platforms = ["linux/amd64"]
 }

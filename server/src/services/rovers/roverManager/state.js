@@ -1,0 +1,38 @@
+// rover Manager state
+// Purpose: Defines shared mutable in-memory state containers used by rover-manager workflows.
+const EventEmitter = require('events');
+
+const rovers = new Map();
+const socketToRovers = new Map();
+const spectatorSockets = new Set();
+const managerEvents = new EventEmitter();
+/*
+  Service reload support requires optional consumers to keep
+  one stable rover listener even while disabled. Preserve a finite ceiling so
+  accidental reload-time duplication still becomes visible.
+*/
+managerEvents.setMaxListeners(20);
+const privateButtonStates = new Map();
+const privateNoUsersSince = new Map();
+const privateSafetyTimers = new Map();
+const privateSafetyStates = new Map();
+
+// A closed or removed private rover must not keep idle or backoff state for its next opening.
+function clearPrivateState(roverId) {
+  privateNoUsersSince.delete(roverId);
+  privateSafetyStates.delete(roverId);
+  clearTimeout(privateSafetyTimers.get(roverId));
+  privateSafetyTimers.delete(roverId);
+}
+
+module.exports = {
+  rovers,
+  socketToRovers,
+  spectatorSockets,
+  managerEvents,
+  privateButtonStates,
+  privateNoUsersSince,
+  privateSafetyTimers,
+  privateSafetyStates,
+  clearPrivateState,
+};

@@ -41,7 +41,6 @@ void configureRoverPeripheral(RoverPeripheral& io) {
   cameraServo.nudgeDegrees = 2;
   cameraServo.minimumPulseMicroseconds = 900;
   cameraServo.maximumPulseMicroseconds = 2100;
-  cameraServo.allowRawPulse = false;
   cameraServo.inverted = false;
   io.addCameraServo(cameraServo);
 

@@ -52,9 +52,8 @@ WORKDIR /build/server
 COPY server/package.json server/package-lock.json ./
 # Native Node modules compile here when a matching prebuild is unavailable;
 # neither the compiler nor npm's download cache is copied into the final image.
-# Kokoro runs on CPU, so its ONNX installer can skip the optional CUDA download.
 RUN --mount=type=cache,target=/root/.npm \
-    ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci --omit=dev
+    npm ci --omit=dev
 
 FROM architecture-check AS native-workers
 RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-native-workers,target=/var/cache/libdnf5,sharing=locked \
@@ -62,18 +61,14 @@ RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-native-workers,target=/var/cache
       bluez-libs-devel \
       gcc-c++ \
       libcap \
-      libfreenect-devel \
-      libusb1-devel \
       make \
       pkgconf-pkg-config \
       wiiuse-devel
 WORKDIR /build
-COPY server/src/services/kinectService/native ./kinect
-COPY server/src/services/balanceBoardService/native ./balance-board
-# Build both hardware workers from source for the image's Fedora ABI instead of
-# copying workstation binaries whose linked libraries may not match.
-RUN make -C kinect \
-    && make -C balance-board
+COPY server/src/services/home/balanceBoardService/native ./balance-board
+# Build the hardware worker from source for the image's Fedora ABI instead of
+# copying a workstation binary whose linked libraries may not match.
+RUN make -C balance-board
 
 FROM architecture-check AS packaged-tools
 ARG MEDIAMTX_VERSION=1.15.3
@@ -114,7 +109,7 @@ RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-runtime,target=/var/cache/libdnf
       "https://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-${FEDORA_VERSION}.noarch.rpm"
 # This is the runtime package set for everything except the TTS engines, which
 # list theirs in their own Dockerfile. Build headers and compilers live in
-# earlier stages, while media, USB, and Bluetooth libraries remain here because
+# earlier stages, while media and Bluetooth libraries remain here because
 # enabled services invoke them after startup. Weak dependencies are
 # deliberately disabled: Fedora otherwise installs desktop portals, graphical
 # themes, and GPU drivers that a headless server neither starts nor uses.
@@ -129,8 +124,6 @@ RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-runtime,target=/var/cache/libdnf
       gstreamer1-plugins-good \
       gstreamer1-rtsp-server \
       libcap \
-      libfreenect \
-      libusb1 \
       nodejs \
       python3 \
       shadow-utils \
@@ -143,12 +136,11 @@ RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-runtime,target=/var/cache/libdnf
 WORKDIR /opt/multirover/server
 
 # docker-bake.hcl supplies `tts`: runtime-base above plus every speech engine
-# from server/src/services/ttsService/providers/Dockerfile.
+# from server/src/services/chat/ttsService/providers/Dockerfile.
 FROM tts AS runtime
 WORKDIR /opt/multirover/server
 COPY --from=server-dependencies /build/server/node_modules ./node_modules
-COPY --from=native-workers /build/kinect/kinect_worker ./src/services/kinectService/native/kinect_worker
-COPY --from=native-workers /build/balance-board/balance_board_worker ./src/services/balanceBoardService/native/balance_board_worker
+COPY --from=native-workers /build/balance-board/balance_board_worker ./src/services/home/balanceBoardService/native/balance_board_worker
 COPY --from=packaged-tools /output/ /
 COPY --chmod=0755 server/mediamtx/rover-snapshot-writer.sh /usr/local/bin/rover-snapshot-writer.sh
 
@@ -157,7 +149,7 @@ COPY --chmod=0755 server/mediamtx/rover-snapshot-writer.sh /usr/local/bin/rover-
 # ambient capabilities; Compose must also allow these capabilities when the
 # optional Balance Board feature is used.
 RUN setcap cap_net_admin,cap_net_bind_service+ep \
-      ./src/services/balanceBoardService/native/balance_board_worker
+      ./src/services/home/balanceBoardService/native/balance_board_worker
 
 # Frequently edited application files come after dependencies and tool checks,
 # so server changes do not invalidate the large runtime dependency layers.
@@ -166,6 +158,8 @@ COPY server/index.js server/package.json server/package-lock.json ./
 COPY server/src ./src
 COPY server/assets ./assets
 COPY server/prompts ./prompts
+# Administrator recovery and media diagnostics are run inside the container.
+COPY server/scripts ./scripts
 
 ENV NODE_ENV=production \
     SERVER_DATA_DIR=/data \

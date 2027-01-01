@@ -3,17 +3,6 @@ package roverd
 import (
 	"fmt"
 	"log"
-	"time"
-)
-
-// Both physical servo backends consume these exact motion constants. Keeping
-// them in shared code prevents Pi PWM and ESP32 Firmata movement from drifting
-// apart as either implementation evolves. The tilt speed itself comes from
-// CameraServoConfig.MaxDegreesPerSecond; this is only its fallback.
-const (
-	defaultServoDegPerSec = 60.0
-	servoStepInterval     = 20 * time.Millisecond
-	servoAngleEpsilon     = 0.01
 )
 
 // CameraServoController is the hardware-neutral camera-tilt contract used by
@@ -22,8 +11,6 @@ const (
 type CameraServoController interface {
 	SetAngle(angle float64) error
 	Nudge(delta float64) error
-	SetPulseWidth(micros int) error
-	CurrentAngle() float64
 	Configuration() CameraServoConfig
 	BackendDescription() string
 	Close()
@@ -77,49 +64,48 @@ type nativeHardwareControllerFactories struct {
 
 // ResolveRoverHardwareControllers selects one provider per role, independent of
 // transport. Conflicts disable only the affected role and are reported locally.
-func ResolveRoverHardwareControllers(cfg *Config, peripherals *PeripheralManager, logger *log.Logger) (RoverHardwareControllers, error) {
+func ResolveRoverHardwareControllers(cfg *Config, peripherals *PeripheralManager, logger *log.Logger) RoverHardwareControllers {
 	factories := nativeHardwareControllerFactories{
 		newCameraServo: func(config CameraServoConfig, logger *log.Logger) (CameraServoController, error) {
-			return NewCameraServo(config, logger)
+			return newPiCameraServo(config, logger)
 		},
 		newToggle: func(name string, config GPIOToggleConfig, logger *log.Logger) (ToggleController, error) {
-			return NewGPIOToggle(name, config, logger)
+			return newPiToggle(name, config, logger)
 		},
 	}
 	return resolveRoverHardwareControllers(cfg, peripherals, logger, factories)
 }
 
-func resolveRoverHardwareControllers(cfg *Config, peripherals *PeripheralManager, logger *log.Logger, factories nativeHardwareControllerFactories) (RoverHardwareControllers, error) {
+func resolveRoverHardwareControllers(cfg *Config, peripherals *PeripheralManager, logger *log.Logger, factories nativeHardwareControllerFactories) RoverHardwareControllers {
 	var controllers RoverHardwareControllers
 	if cfg.PiGPIO.Enabled {
 		peripherals.piGPIO = &piGPIOPeripheral{cfg: cfg.PiGPIO, factories: factories}
 	}
 	// Resolving each role separately leaves unrelated hardware usable when a
-	// declaration conflicts or an individual device cannot initialize.
-	var err error
+	// declaration conflicts or an individual device cannot initialize. Fields are
+	// only set on success: a failed constructor's nil pointer would otherwise
+	// make the interface look present.
 	report := func(role string, err error) {
-		if err != nil {
-			message := fmt.Sprintf("%s unavailable: %v", role, err)
-			controllers.issues = append(controllers.issues, message)
-			logger.Print(message)
-		}
+		message := fmt.Sprintf("%s unavailable: %v", role, err)
+		controllers.issues = append(controllers.issues, message)
+		logger.Print(message)
 	}
-	controllers.CameraServo, err = peripherals.NewCameraServo(logger)
-	if err != nil {
-		controllers.CameraServo = nil
+	if servo, err := peripherals.NewCameraServo(logger); err != nil {
+		report("camera servo", err)
+	} else {
+		controllers.CameraServo = servo
 	}
-	report("camera servo", err)
-	controllers.Headlight, err = peripherals.NewToggle("headlight", logger)
-	if err != nil {
-		controllers.Headlight = nil
+	if headlight, err := peripherals.NewToggle("headlight", logger); err != nil {
+		report("headlight", err)
+	} else {
+		controllers.Headlight = headlight
 	}
-	report("headlight", err)
-	controllers.Laser, err = peripherals.NewToggle("laser", logger)
-	if err != nil {
-		controllers.Laser = nil
+	if laser, err := peripherals.NewToggle("laser", logger); err != nil {
+		report("laser", err)
+	} else {
+		controllers.Laser = laser
 	}
-	report("laser", err)
-	return controllers, nil
+	return controllers
 }
 
 // Close releases selected controller resources in reverse dependency order.

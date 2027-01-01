@@ -2,26 +2,23 @@
 // Purpose: Assembles service-owned configuration fragments into the one ordered document used by storage, validation, and the admin UI.
 // Scope: Controls top-level order and composition only; each owning service defines the meaning, defaults, and schema of its own values.
 const { strictObject } = require('./schemaHelpers');
-const sessionConfiguration = require('../services/sessionService/configuration');
-const interInstance = require('../services/interInstanceService/configuration');
-const llmCommentary = require('../services/llmCommentaryService/configuration');
-const overseerControl = require('../services/overseerControlService/configuration');
-const barcodeGames = require('../services/barcodeGameService/configuration');
-const media = require('../services/mediaMtxService/configuration');
-const networkHealth = require('../services/networkHealth/configuration');
+const sessionConfiguration = require('../services/core/sessionService/configuration');
+const interInstance = require('../services/notices/interInstanceService/configuration');
+const overseerControl = require('../services/chat/overseerControlService/configuration');
+const media = require('../services/media/mediaMtxService/configuration');
+const networkHealth = require('../services/admin/networkHealth/configuration');
 const bandwidthSavings = require('../helpers/bandwidthSavings.configuration');
-const homeAssistant = require('../services/homeAssistantService/configuration');
-const homeAssistantActivities = require('../services/homeAssistantActivitiesService/configuration');
-const roomAudio = require('../services/roomAudioService/configuration');
-const roomCameras = require('../services/roomCameraService/configuration');
-const ptzCamera = require('../services/ptzCameraService/configuration');
-const kinect = require('../services/kinectService/configuration');
-const balanceBoard = require('../services/balanceBoardService/configuration');
-const buttonBox = require('../services/buttonBoxService/configuration');
-const barcodeScanner = require('../services/barcodeScannerService/configuration');
-const commands = require('../services/operatorCommandService/configuration');
-const discord = require('../services/discordBotService/configuration');
-const roverLearning = require('../services/roverLearningService/configuration');
+const homeAssistant = require('../services/home/homeAssistantService/configuration');
+const homeAssistantActivities = require('../services/home/homeAssistantActivitiesService/configuration');
+const roomAudio = require('../services/media/roomAudioService/configuration');
+const roomCameras = require('../services/media/roomCameraService/configuration');
+const ptzCamera = require('../services/media/ptzCameraService/configuration');
+const balanceBoard = require('../services/home/balanceBoardService/configuration');
+const buttonBox = require('../services/home/buttonBoxService/configuration');
+const barcodeScanner = require('../services/home/barcodeScannerService/configuration');
+const commands = require('../services/chat/operatorCommandService/configuration');
+const discord = require('../services/chat/discordBotService/configuration');
+const roverLearning = require('../services/rovers/roverLearningService/configuration');
 
 /*
   Object property order is preserved by JSON serialization and JSON Schema
@@ -34,9 +31,7 @@ const definitions = [
   sessionConfiguration.publicUrl,
   sessionConfiguration.timezone,
   interInstance,
-  llmCommentary,
   overseerControl,
-  barcodeGames,
   media,
   bandwidthSavings,
   networkHealth,
@@ -46,7 +41,6 @@ const definitions = [
   roomCameras,
   roomAudio,
   ptzCamera,
-  kinect,
   balanceBoard,
   buttonBox,
   barcodeScanner,

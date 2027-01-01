@@ -2,6 +2,7 @@
 // Purpose: Validates a deliberately uploaded legacy YAML file for first-run setup or an explicit administrative replacement.
 // Scope: Startup and installation never search for or consume configuration files; every import begins with a browser-selected file.
 const yaml = require('js-yaml');
+const { splitPath, getAtPath, setAtPath } = require('../helpers/objectPath');
 const {
   rootSchema,
   secretPaths,
@@ -11,20 +12,6 @@ const {
 
 const MAX_CONFIGURATION_FILE_BYTES = 1024 * 1024;
 
-function getAtPath(object, dottedPath) {
-  return String(dottedPath || '').split('.').filter(Boolean)
-    .reduce((value, key) => value?.[key], object);
-}
-
-function setAtPath(object, dottedPath, value) {
-  const parts = String(dottedPath || '').split('.').filter(Boolean);
-  let cursor = object;
-  parts.slice(0, -1).forEach((key) => {
-    cursor = cursor[key];
-  });
-  cursor[parts.at(-1)] = value;
-}
-
 function hasAtPath(object, dottedPath) {
   /*
     Presence, rather than truthiness, distinguishes an omitted legacy secret
@@ -33,7 +20,7 @@ function hasAtPath(object, dottedPath) {
     clears it through the same operation used by the schema form.
   */
   let cursor = object;
-  for (const key of String(dottedPath || '').split('.').filter(Boolean)) {
+  for (const key of splitPath(dottedPath)) {
     if (cursor === null || typeof cursor !== 'object' || !Object.hasOwn(cursor, key)) return false;
     cursor = cursor[key];
   }

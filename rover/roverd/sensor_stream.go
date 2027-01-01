@@ -1,5 +1,3 @@
-//go:build !dummy
-
 package roverd
 
 import (
@@ -13,10 +11,31 @@ import (
 )
 
 const (
-	sensorHeader          = 19
+	sensorHeader = 19
+	// Packet group 100 holds every sensor the Roomba has, read at one moment.
+	sensorPacketGroup     = 100
+	sensorPacketSize      = 80
 	sensorReadTimeout     = 150 * time.Millisecond
 	sensorThrottleMinimum = 50 * time.Millisecond
 )
+
+type SensorSample struct {
+	WheelDrop     bool
+	CliffPattern  byte
+	Timestamp     int64
+	ChargingState byte
+	ChargeSources byte
+	Mode          byte
+	Charge        uint16
+	Capacity      uint16
+	LeftEncoder   uint16
+	RightEncoder  uint16
+	// Used for self-docking.
+	Bump, WheelOvercurrent          bool
+	IROmni, IRLeft, IRRight         byte
+	CliffFrontLeft, CliffFrontRight uint16
+	LightBump                       [6]uint16 // left to right
+}
 
 type SensorStreamer struct {
 	r      io.Reader
@@ -96,58 +115,32 @@ func validateChecksum(buf []byte) bool {
 }
 
 func decodeSensorSample(frame []byte) (SensorSample, bool) {
-	if len(frame) < 3 {
+	// Header, length, packet id, the packet itself and the checksum.
+	if len(frame) != sensorPacketSize+4 || frame[2] != sensorPacketGroup {
 		return SensorSample{}, false
 	}
-	nBytes := int(frame[1])
-	if nBytes+3 != len(frame) {
-		return SensorSample{}, false
+	segment := frame[3 : 3+sensorPacketSize]
+	sample := SensorSample{Timestamp: time.Now().UnixMilli()}
+	sample.WheelDrop = segment[0]&0x0c != 0
+	for i, active := range segment[2:6] {
+		if active != 0 {
+			sample.CliffPattern |= 1 << i
+		}
 	}
-	payload := frame[2 : 2+nBytes]
-
-	idx := 0
-	var sample SensorSample
-	var seenGroup bool
-	for idx < len(payload) {
-		id := payload[idx]
-		idx++
-		size, ok := packetSizes[id]
-		if !ok {
-			return SensorSample{}, false
-		}
-		if idx+size > len(payload) {
-			return SensorSample{}, false
-		}
-		segment := payload[idx : idx+size]
-		switch id {
-		case 100:
-			// Match the original server decoder: use one coherent group-100
-			// snapshot, not later duplicate reads of charging/contact.
-			seenGroup = true
-			sample.WheelDrop = segment[0]&0x0c != 0
-			for i, active := range segment[2:6] {
-				if active != 0 {
-					sample.CliffPattern |= 1 << i
-				}
-			}
-			sample.ChargingState = segment[16]
-			sample.ChargeSources = segment[39]
-			sample.Mode = segment[40]
-			sample.Charge = binary.BigEndian.Uint16(segment[22:24])
-			sample.Capacity = binary.BigEndian.Uint16(segment[24:26])
-			sample.LeftEncoder = binary.BigEndian.Uint16(segment[52:54])
-			sample.RightEncoder = binary.BigEndian.Uint16(segment[54:56])
-			sample.Bump = segment[0]&0x03 != 0
-			sample.WheelOvercurrent = segment[7]&0x18 != 0
-			sample.IROmni, sample.IRLeft, sample.IRRight = segment[10], segment[69], segment[70]
-			sample.CliffFrontLeft = binary.BigEndian.Uint16(segment[30:32])
-			sample.CliffFrontRight = binary.BigEndian.Uint16(segment[32:34])
-			for i := range sample.LightBump {
-				sample.LightBump[i] = binary.BigEndian.Uint16(segment[57+2*i:])
-			}
-		}
-		idx += size
+	sample.ChargingState = segment[16]
+	sample.ChargeSources = segment[39]
+	sample.Mode = segment[40]
+	sample.Charge = binary.BigEndian.Uint16(segment[22:24])
+	sample.Capacity = binary.BigEndian.Uint16(segment[24:26])
+	sample.LeftEncoder = binary.BigEndian.Uint16(segment[52:54])
+	sample.RightEncoder = binary.BigEndian.Uint16(segment[54:56])
+	sample.Bump = segment[0]&0x03 != 0
+	sample.WheelOvercurrent = segment[7]&0x18 != 0
+	sample.IROmni, sample.IRLeft, sample.IRRight = segment[10], segment[69], segment[70]
+	sample.CliffFrontLeft = binary.BigEndian.Uint16(segment[30:32])
+	sample.CliffFrontRight = binary.BigEndian.Uint16(segment[32:34])
+	for i := range sample.LightBump {
+		sample.LightBump[i] = binary.BigEndian.Uint16(segment[57+2*i:])
 	}
-	sample.Timestamp = time.Now().UnixMilli()
-	return sample, seenGroup
+	return sample, true
 }

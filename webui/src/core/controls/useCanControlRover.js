@@ -1,0 +1,9 @@
+import { useSessionSelector } from '../session/SessionContext.jsx';
+
+function selectCanControlRover(state, roverId) {
+  return Boolean(state.session?.roster?.find((rover) => String(rover.id) === String(roverId))?.permissions?.canControl);
+}
+
+export default function useCanControlRover(roverId) {
+  return useSessionSelector((state) => selectCanControlRover(state, roverId));
+}

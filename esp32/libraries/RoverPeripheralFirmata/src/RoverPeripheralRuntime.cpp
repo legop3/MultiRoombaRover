@@ -41,6 +41,5 @@ void loop() {
     }
   }
 
-  peripheral.update();
   updateRoverPeripheral();
 }

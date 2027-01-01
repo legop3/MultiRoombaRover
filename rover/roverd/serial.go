@@ -1,10 +1,6 @@
-//go:build !dummy
-
 package roverd
 
 import (
-	"encoding/base64"
-	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -14,10 +10,9 @@ import (
 )
 
 type SerialAdapter struct {
-	port    io.ReadWriteCloser
-	encoder *base64.Encoding
-	mu      sync.Mutex
-	log     *log.Logger
+	port io.ReadWriteCloser
+	mu   sync.Mutex
+	log  *log.Logger
 }
 
 type roombaPort struct{ serial.Port }
@@ -45,9 +40,8 @@ func OpenSerial(cfg SerialConfig) (roombaPort, error) {
 
 func NewSerialAdapter(port io.ReadWriteCloser, logger *log.Logger) *SerialAdapter {
 	return &SerialAdapter{
-		port:    port,
-		encoder: base64.StdEncoding,
-		log:     logger,
+		port: port,
+		log:  logger,
 	}
 }
 
@@ -67,7 +61,7 @@ func (s *SerialAdapter) write(buf []byte) error {
 
 func (s *SerialAdapter) DriveDirect(left, right int) error {
 	payload := []byte{
-		145,
+		oiDriveDirect,
 		byte((right >> 8) & 0xFF),
 		byte(right & 0xFF),
 		byte((left >> 8) & 0xFF),
@@ -78,7 +72,7 @@ func (s *SerialAdapter) DriveDirect(left, right int) error {
 
 func (s *SerialAdapter) MotorPWM(main, side, vacuum int) error {
 	payload := []byte{
-		144,
+		oiMotorPWM,
 		byte(main & 0xFF),
 		byte(side & 0xFF),
 		byte(vacuum & 0xFF),
@@ -86,41 +80,20 @@ func (s *SerialAdapter) MotorPWM(main, side, vacuum int) error {
 	return s.write(payload)
 }
 
-func (s *SerialAdapter) StartSensorStream(packets []byte) error {
-	if len(packets) == 0 {
-		return errors.New("sensor stream requires packets")
-	}
-	payload := []byte{148, byte(len(packets))}
-	payload = append(payload, packets...)
-	return s.write(payload)
-}
-
-func (s *SerialAdapter) PauseSensorStream(pause bool) error {
-	state := byte(1)
-	if pause {
-		state = 0
-	}
-	return s.write([]byte{150, state})
+func (s *SerialAdapter) StartSensorStream() error {
+	return s.write([]byte{oiStream, 1, sensorPacketGroup})
 }
 
 func (s *SerialAdapter) SendRaw(raw []byte) error {
-	if len(raw) > 0 {
-		if raw[0] == 143 {
-			return s.SeekDock()
-		}
-	}
 	return s.write(raw)
 }
 
 func (s *SerialAdapter) StartOI() error {
-	return s.write([]byte{128})
+	return s.write([]byte{oiStart})
 }
 
 func (s *SerialAdapter) SeekDock() error {
-	if err := s.write([]byte{143}); err != nil {
-		return err
-	}
-	return nil
+	return s.write([]byte{oiSeekDock})
 }
 
 func (s *SerialAdapter) PlaySong(slot int, notes []songNote) error {
@@ -134,14 +107,14 @@ func (s *SerialAdapter) PlaySong(slot int, notes []songNote) error {
 		return fmt.Errorf("song slot must be 0-4")
 	}
 
-	payload := []byte{140, byte(slot), byte(len(notes))}
+	payload := []byte{oiSong, byte(slot), byte(len(notes))}
 	for _, n := range notes {
-		note := clampInt(n.Note, 31, 127)
-		duration := clampInt(n.Duration, 1, 255)
+		note := clamp(n.Note, 31, 127)
+		duration := clamp(n.Duration, 1, 255)
 		payload = append(payload, byte(note), byte(duration))
 	}
 	if err := s.write(payload); err != nil {
 		return err
 	}
-	return s.write([]byte{141, byte(slot)})
+	return s.write([]byte{oiPlaySong, byte(slot)})
 }

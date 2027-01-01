@@ -1,0 +1,24 @@
+// Help tab: a summary with a button for the full help.
+import { useControlSelector } from '../../core/controls/index.js';
+import CardFrame from '../../ui/CardFrame.jsx';
+import HelpContentView from './HelpContentView.jsx';
+
+export default function HelpPanel({ layout, onOpenOverlay }) {
+  const keymap = useControlSelector((control) => control.state.keymap);
+
+  const actions = (
+    <button
+      type="button"
+      onClick={onOpenOverlay}
+      className="button-dark px-1 py-0.25 text-[0.75rem]"
+    >
+      Open full help
+    </button>
+  );
+
+  return (
+    <CardFrame title="Help" actions={actions} bodyClassName="space-y-0.5 text-sm">
+      <HelpContentView layout={layout} keymap={keymap || {}} />
+    </CardFrame>
+  );
+}

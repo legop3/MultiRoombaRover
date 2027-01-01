@@ -120,6 +120,5 @@ function resolveSiteMetadata(config = loadConfig()) {
 }
 
 module.exports = {
-  DEFAULT_SITE_METADATA,
   resolveSiteMetadata,
 };

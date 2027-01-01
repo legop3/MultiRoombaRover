@@ -7,7 +7,7 @@ Wants=network-online.target
 Type=simple
 Environment=DEVICE=/dev/video0
 Environment=RESOLUTION=640x480
-Environment=QUALITY=5
+Environment=MJPEG_QUALITY=8
 Environment=PORT=8088
 Environment=WORKDIR=/run/roomcam
 Environment=INPUT_FORMAT=mjpeg

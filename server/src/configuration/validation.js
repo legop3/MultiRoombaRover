@@ -50,9 +50,12 @@ function formatValidationErrors(errors = []) {
 }
 
 function normalizeConfig(input = {}) {
-  // Fleet reporting was removed; discard its saved section before validation.
+  // These features were removed; discard their saved sections before validation.
   const current = { ...input };
   delete current.fleetReports;
+  delete current.kinect;
+  delete current.llmCommentary;
+  delete current.barcodeGames;
   delete current.audioLevels;
   delete current.audioForward;
   return mergeDefaults(defaultConfig, current);

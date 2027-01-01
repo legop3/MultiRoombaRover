@@ -38,11 +38,12 @@ void RoverPeripheralFirmata::setName(const String& name) {
   name_ = name;
 }
 
-void RoverPeripheralFirmata::validateControlName(const String& name) const {
+RoverPeripheralFirmata::ControlRegistration& RoverPeripheralFirmata::addControl(
+  const String& name, ControlType type, OutputType output) {
+  // Registration errors are programmer errors discovered during setup. A
+  // hard stop is preferable to advertising a partially usable device whose
+  // behavior depends on which malformed control the driver touches first.
   if (name.length() == 0) {
-    // Registration errors are programmer errors discovered during setup. A
-    // hard stop is preferable to advertising a partially usable device whose
-    // behavior depends on which malformed control the driver touches first.
     abort();
   }
   for (const ControlRegistration& existing : controls_) {
@@ -50,108 +51,62 @@ void RoverPeripheralFirmata::validateControlName(const String& name) const {
       abort();
     }
   }
+  ControlRegistration control;
+  control.id = name;
+  control.name = name;
+  control.type = type;
+  control.output = output;
+  controls_.push_back(control);
+  return controls_.back();
 }
 
-void RoverPeripheralFirmata::validateRange(const String& name, int minimum, int maximum) const {
-  if (name.length() == 0 || minimum > maximum) {
+RoverPeripheralFirmata::ControlRegistration& RoverPeripheralFirmata::addRangeControl(
+  const String& name, ControlType type, OutputType output, int minimum, int maximum) {
+  if (minimum > maximum) {
     abort();
   }
+  ControlRegistration& control = addControl(name, type, output);
+  control.minimum = minimum;
+  control.maximum = maximum;
+  return control;
 }
 
 void RoverPeripheralFirmata::addServoSlider(const SliderControlConfig& config, const ServoOutput& output) {
-  validateControlName(config.name);
-  validateRange(config.name, config.minimum, config.maximum);
-  ControlRegistration control;
-  control.id = config.name;
-  control.name = config.name;
-  control.type = ControlType::Slider;
-  control.output = OutputType::Servo;
-  control.minimum = config.minimum;
-  control.maximum = config.maximum;
-  control.pin = output.pin;
-  controls_.push_back(control);
+  addRangeControl(config.name, ControlType::Slider, OutputType::Servo, config.minimum, config.maximum).pin = output.pin;
 }
 
 void RoverPeripheralFirmata::addPwmSlider(const SliderControlConfig& config, const PwmOutput& output) {
-  validateControlName(config.name);
-  validateRange(config.name, config.minimum, config.maximum);
-  ControlRegistration control;
-  control.id = config.name;
-  control.name = config.name;
-  control.type = ControlType::Slider;
-  control.output = OutputType::Pwm;
-  control.minimum = config.minimum;
-  control.maximum = config.maximum;
-  control.pin = output.pin;
-  controls_.push_back(control);
+  addRangeControl(config.name, ControlType::Slider, OutputType::Pwm, config.minimum, config.maximum).pin = output.pin;
 }
 
 void RoverPeripheralFirmata::addDigitalButton(const ButtonControlConfig& config, const DigitalOutput& output) {
-  validateControlName(config.name);
-  ControlRegistration control;
-  control.id = config.name;
-  control.name = config.name;
-  control.type = ControlType::Button;
-  control.output = OutputType::Digital;
+  ControlRegistration& control = addControl(config.name, ControlType::Button, OutputType::Digital);
   control.buttonMode = config.mode;
   control.pin = output.pin;
   control.polarity = output.polarity;
-  controls_.push_back(control);
 }
 
 void RoverPeripheralFirmata::addSlider(const SliderControlConfig& config, SliderCallback callback) {
-  validateControlName(config.name);
-  validateRange(config.name, config.minimum, config.maximum);
-  ControlRegistration control;
-  control.id = config.name;
-  control.name = config.name;
-  control.type = ControlType::Slider;
-  control.output = OutputType::Custom;
-  control.minimum = config.minimum;
-  control.maximum = config.maximum;
-  control.sliderCallback = callback;
-  controls_.push_back(control);
+  addRangeControl(config.name, ControlType::Slider, OutputType::Custom, config.minimum, config.maximum).sliderCallback = callback;
 }
 
 void RoverPeripheralFirmata::addButton(const ButtonControlConfig& config, ButtonCallback callback) {
-  validateControlName(config.name);
-  ControlRegistration control;
-  control.id = config.name;
-  control.name = config.name;
-  control.type = ControlType::Button;
-  control.output = OutputType::Custom;
+  ControlRegistration& control = addControl(config.name, ControlType::Button, OutputType::Custom);
   control.buttonMode = config.mode;
   control.buttonCallback = callback;
-  controls_.push_back(control);
 }
 
 void RoverPeripheralFirmata::addNumber(const NumberControlConfig& config, NumberCallback callback) {
-  validateControlName(config.name);
-  validateRange(config.name, config.minimum, config.maximum);
-  ControlRegistration control;
-  control.id = config.name;
-  control.name = config.name;
-  control.type = ControlType::Number;
-  control.output = OutputType::Custom;
-  control.minimum = config.minimum;
-  control.maximum = config.maximum;
-  control.numberCallback = callback;
-  controls_.push_back(control);
+  addRangeControl(config.name, ControlType::Number, OutputType::Custom, config.minimum, config.maximum).numberCallback = callback;
 }
 
 void RoverPeripheralFirmata::addText(const TextControlConfig& config, TextCallback callback) {
-  validateControlName(config.name);
   if (config.maximumLength == 0) {
     abort();
   }
-  ControlRegistration control;
-  control.id = config.name;
-  control.name = config.name;
-  control.type = ControlType::Text;
-  control.output = OutputType::Custom;
+  ControlRegistration& control = addControl(config.name, ControlType::Text, OutputType::Custom);
   control.maximumLength = config.maximumLength;
   control.textCallback = callback;
-  controls_.push_back(control);
 }
 
 void RoverPeripheralFirmata::addRoverCameraServo(const RoverCameraServoConfig& config) {
@@ -186,12 +141,6 @@ void RoverPeripheralFirmata::begin(FirmataExt& extension) {
   // callback for it and this peripheral owns the standard output implementation.
   Firmata.attach(SET_DIGITAL_PIN_VALUE, digitalPinValueCallback);
   Firmata.attach(SYSTEM_RESET, systemResetCallback);
-}
-
-void RoverPeripheralFirmata::update() {
-  // Custom callbacks execute synchronously from Firmata's parser for now. This
-  // method intentionally remains available so future non-blocking peripheral
-  // work can be serviced without changing the sketch's main loop shape.
 }
 
 void RoverPeripheralFirmata::handleCapability(byte pin) {
@@ -308,15 +257,16 @@ void RoverPeripheralFirmata::reset() {
   // makes reconnecting a client deterministic without creating a second state
   // model on the ESP32.
   if (hasHeadlight_) {
-    pinMode(headlight_.pin, OUTPUT);
-    const bool physicalHigh = headlight_.initiallyOn != (headlight_.polarity == OutputPolarity::ActiveLow);
-    writeDigitalPin(headlight_.pin, physicalHigh);
+    applyInitialState(headlight_);
   }
   if (hasLaser_) {
-    pinMode(laser_.pin, OUTPUT);
-    const bool physicalHigh = laser_.initiallyOn != (laser_.polarity == OutputPolarity::ActiveLow);
-    writeDigitalPin(laser_.pin, physicalHigh);
+    applyInitialState(laser_);
   }
+}
+
+void RoverPeripheralFirmata::applyInitialState(const RoverDigitalOutputConfig& config) {
+  pinMode(config.pin, OUTPUT);
+  writeDigitalPin(config.pin, config.initiallyOn != (config.polarity == OutputPolarity::ActiveLow));
 }
 
 void RoverPeripheralFirmata::buildAndSendDescription() {
@@ -335,7 +285,6 @@ void RoverPeripheralFirmata::buildAndSendDescription() {
       servo["maxDegreesPerSecond"] = cameraServo_.maxDegreesPerSecond;
       servo["minimumPulseMicroseconds"] = cameraServo_.minimumPulseMicroseconds;
       servo["maximumPulseMicroseconds"] = cameraServo_.maximumPulseMicroseconds;
-      servo["allowRawPulse"] = cameraServo_.allowRawPulse;
       servo["inverted"] = cameraServo_.inverted;
     }
 

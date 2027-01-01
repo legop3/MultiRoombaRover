@@ -12,6 +12,5 @@ webui/.cache/mediamtx/
 /server/data
 /data
 server/public
-server/src/services/kinectService/native/kinect_worker
-server/src/services/balanceBoardService/native/balance_board_worker
+server/src/services/home/balanceBoardService/native/balance_board_worker
 **/*.log

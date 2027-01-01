@@ -5,7 +5,7 @@ const express = require('express');
 const morgan = require('morgan');
 const config = require('./config');
 const logger = require('./logger').child('mediaMtxProxy');
-const { PUBLIC_MEDIA_PREFIX, createMediaMtxProxy } = require('../services/mediaMtxService/proxy');
+const { PUBLIC_MEDIA_PREFIX, createMediaMtxProxy } = require('../services/media/mediaMtxService/proxy');
 
 const app = express();
 app.use(morgan('dev'));
@@ -23,7 +23,7 @@ app.use(express.json());
   remains safe to initialize before the service graph during bootstrap.
 */
 app.get('/health', async (_req, res) => {
-  const { getContainerHealth } = require('../services/healthService');
+  const { getContainerHealth } = require('../services/admin/healthService');
   const health = await getContainerHealth();
   res.status(health.healthy ? 200 : 503).json({
     status: health.healthy ? 'healthy' : 'unhealthy',
