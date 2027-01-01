@@ -10,6 +10,7 @@ import useCanControlRover from '../../../core/controls/useCanControlRover.js';
 import { useLayout } from '../../../core/LayoutContext.jsx';
 import KeyPill from '../../../ui/KeyPill.jsx';
 import ChatExpansion from './ChatExpansion.jsx';
+import FullscreenToggle from '../FullscreenToggle.jsx';
 import CornerPodToggle from './CornerPodToggle.jsx';
 import usePodVisibility from './usePodVisibility.js';
 
@@ -94,6 +95,7 @@ export default function BottomRightPod({ roverId }) {
     ) : showCameraControls && enabled ? (
       <CornerPodToggle corner="bottom-right" expanded={false} label="Show camera tilt" onClick={() => setOpen(true)} />
     ) : null}
+    {layout === 'desktop' ? <FullscreenToggle podOpen={cameraPodOpen} /> : null}
     {/* Chat is an independent expansion. It remains usable even when this rover
         has no camera-servo configuration or the camera pod is collapsed. */}
     <ChatExpansion roverId={roverId} podOpen={cameraPodOpen} />

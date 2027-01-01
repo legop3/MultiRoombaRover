@@ -13,6 +13,7 @@ import { useSessionSelector } from '../../../core/session/SessionContext.jsx';
 import { useControlSelector } from '../../../core/controls/index.js';
 import { useDriverVideoModePolicy } from './useDriverVideoModePolicy.js';
 import { useLayout } from '../../../core/LayoutContext.jsx';
+import { useVideoFullscreen } from '../../../ui/fullscreen/useVideoFullscreen.js';
 import EmptyDriverVideoNotice from './EmptyDriverVideoNotice.jsx';
 
 // Mobile keeps the same HUD composition and coordinate system as desktop, but its
@@ -24,6 +25,11 @@ const MOBILE_HUD_SCALE = 0.68;
 export default function DriverVideo() {
   const layout = useLayout();
   const mobileHud = layout !== 'desktop';
+  const fullscreen = useVideoFullscreen();
+  // Mobile fullscreens its whole control layout, so the video must not cover it there.
+  const fillScreen = !mobileHud && fullscreen.active;
+  // Cover the page columns while staying below popups and alerts, which start at z-200.
+  const desktopFrameClass = fillScreen ? 'fixed inset-0 z-120 bg-black' : 'h-screen';
   const roverId = useSessionSelector((state) => state.session?.assignment?.roverId ?? null);
   const videoMode = useDriverVideoModePolicy(roverId);
   const lastControlIntentAt = useControlSelector((control) => control.state.lastControlIntentAt);
@@ -31,7 +37,7 @@ export default function DriverVideo() {
   if (!roverId) {
     return (
       <div
-        className={`min-h-0 w-full overflow-hidden bg-black ${mobileHud ? 'aspect-4/3 shrink-0' : 'h-screen'}`}
+        className={`min-h-0 w-full overflow-hidden bg-black ${mobileHud ? 'aspect-4/3 shrink-0' : desktopFrameClass}`}
         aria-label="No rover assigned"
       >
         {/* Keep the unassigned state inside the same solid video-shaped stage
@@ -44,13 +50,13 @@ export default function DriverVideo() {
 
   return (
     <section
-      className={`flex min-h-0 w-full items-center overflow-hidden ${mobileHud ? 'shrink-0' : 'h-screen'}`}
+      className={`flex min-h-0 w-full items-center overflow-hidden ${mobileHud ? 'shrink-0' : desktopFrameClass}`}
       aria-label="Rover video and HUD"
     >
-      {/* Media and overlays must share this exact 4:3 containing block. When narrow columns
-          reduce the video width, the stage height shrinks with it and no HUD element can remain
-          positioned in the letterboxed space above or below the actual picture. */}
-      <div className="relative aspect-4/3 w-full overflow-hidden bg-black [&_img]:object-contain [&_video]:object-contain">
+      {/* Media and overlays share one containing block. In the page it is 4:3, so narrow columns
+          shrink its height too and the HUD stays on the picture. Fullscreen uses the whole
+          screen so 16:9 rovers fill it; object-contain still keeps every picture's own shape. */}
+      <div className={`relative w-full ${fillScreen ? 'h-full' : 'aspect-4/3'} overflow-hidden bg-black [&_img]:object-contain [&_video]:object-contain`}>
         <RoverMediaPlayer roverId={roverId} videoMode={videoMode} />
 
         <div
