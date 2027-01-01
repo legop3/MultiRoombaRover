@@ -1,6 +1,26 @@
 @import 'tailwindcss' source('./');
 @source '../index.html';
 
+/*
+  Page zoom also shrinks viewport units, so a zoomed 100vh no longer reaches the
+  bottom of the screen. Dividing by the scale keeps these utilities screen-sized.
+*/
+@utility h-screen {
+  height: calc(100vh / var(--ui-scale));
+}
+@utility min-h-screen {
+  min-height: calc(100vh / var(--ui-scale));
+}
+@utility w-screen {
+  width: calc(100vw / var(--ui-scale));
+}
+@utility h-dvh {
+  height: calc(100dvh / var(--ui-scale));
+}
+@utility min-h-dvh {
+  min-height: calc(100dvh / var(--ui-scale));
+}
+
 @layer base {
   /* Retain the existing form and border defaults across the v4 Preflight change. */
   *,
@@ -28,6 +48,8 @@
 }
 
 :root {
+  --ui-scale: 1;
+  zoom: var(--ui-scale);
   font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI',
     sans-serif;
   @apply bg-black text-slate-100;
@@ -35,7 +57,7 @@
 
 body {
   margin: 0;
-  min-height: 100vh;
+  min-height: calc(100vh / var(--ui-scale));
   @apply bg-black text-slate-100;
 }
 

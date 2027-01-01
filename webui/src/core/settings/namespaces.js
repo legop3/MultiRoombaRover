@@ -216,6 +216,7 @@ export const SETTINGS_DEFAULTS = {
     fullscreenPromptShown: false,
     interInstanceTransferSettings: true,
     swapMobileControlColumns: false,
+    uiScale: 100,
     undockSpeed: null,
   },
   profile: { nickname: '', profileImageUrl: '' },

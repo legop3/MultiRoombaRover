@@ -11,6 +11,8 @@ import AudioSettings from './AudioSettings.jsx';
 import { CheckboxSetting, RangeSetting, SettingHelp, SettingRow } from './SettingFields.jsx';
 import ThemeSettings from './ThemeSettings.jsx';
 
+const UI_SCALE_OPTIONS = [100, 90, 80, 70, 60];
+
 function reconnectSocketWithTransport(socket, transport) {
   if (!socket?.io?.opts) return;
   /*
@@ -42,6 +44,23 @@ export default function UserOptionsTab() {
           in the old driver pane and incorrectly made its fallback permanent. */}
       <div className="flex flex-col gap-1.5 @[28rem]:grid @[28rem]:grid-cols-2">
         <ThemeSettings />
+        <CardFrame title="Display" bodyClassName="space-y-1 p-1 text-sm">
+          {/* A dropdown avoids the control resizing under the pointer, as a live slider would. */}
+          <SettingRow>
+            <span className="font-semibold text-white">UI scale</span>
+            <select
+              value={pageSettings.uiScale}
+              onChange={(event) => savePageSettings({ uiScale: Number(event.target.value) })}
+              className="field-input min-w-28 px-1 py-0.5 text-sm"
+            >
+              {UI_SCALE_OPTIONS.map((scale) => (
+                <option key={scale} value={scale}>
+                  {scale}%
+                </option>
+              ))}
+            </select>
+          </SettingRow>
+        </CardFrame>
         <CardFrame title="Video" bodyClassName="space-y-1 p-1 text-sm">
           {/* The dropdown mirrors the other Page settings controls and writes through the
               existing cookie-backed settings provider, so the choice survives reloads without

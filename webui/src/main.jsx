@@ -17,6 +17,7 @@ import MiniSummaryApp from './pages/mini/MiniSummaryAppRoot.jsx'
 import ServerDisplayApp from './pages/display/ServerDisplayAppRoot.jsx'
 import ScannerApp from './pages/scanner/ScannerAppRoot.jsx'
 import { SettingsProvider } from './core/settings/index.js'
+import UiScale from './core/settings/UiScale.jsx'
 import DeterrenceChaos from './features/activities/DeterrenceChaos.jsx'
 import AnalyticsReporter from './core/analytics/AnalyticsReporter.jsx'
 import PtzAppRoot from './pages/ptz/PtzAppRoot.jsx'
@@ -85,6 +86,7 @@ createRoot(document.getElementById('root')).render(
         <InitialSessionOverlay />
         <TelemetryProvider>
           <SettingsProvider>
+            <UiScale />
             <ChatProvider>
               <DeterrenceChaos />
               <ConfirmProvider>
