@@ -20,6 +20,13 @@ import AccessTabButton from '../tabs/AccessTabButton.jsx';
 import HelpTab from '../tabs/HelpTab.jsx';
 import SettingsTab from '../tabs/SettingsTab.jsx';
 import { themeGapClass } from '../../../ui/themes/index.js';
+import { useVideoFullscreen } from '../../../ui/fullscreen/useVideoFullscreen.js';
+
+// In fullscreen each sidebar waits offscreen except for an invisible 2px strip. Bumping the
+// screen edge hovers that strip, which brings the sidebar in until the cursor leaves it.
+// The clip keeps the strip clear of the corner pods and their popout buttons until it opens.
+// z-130 is above the fullscreen video (z-120) and below popups and alerts (z-200 and up).
+const FULLSCREEN_SIDEBAR_CLASS = 'fixed inset-y-0 z-130 w-112 bg-neutral-950 opacity-0 [clip-path:inset(11rem_0)] hover:translate-x-0 hover:opacity-100 hover:[clip-path:none]';
 
 function LeftColumnTabs() {
   return (
@@ -85,6 +92,8 @@ function RightColumnTabs() {
 }
 
 export default function DesktopLayout() {
+  const { active: fullscreen } = useVideoFullscreen();
+
   return (
     /* Equal 17rem minimums keep reused site cards usable on a 1280px desktop.
        The center track deliberately retains a zero minimum so the 4:3 video,
@@ -93,7 +102,7 @@ export default function DesktopLayout() {
       className={`grid h-screen min-w-0 w-full grid-cols-[minmax(17rem,1fr)_minmax(0,133.333vh)_minmax(17rem,1fr)] overflow-hidden ${themeGapClass}`}
     >
       <aside
-        className="flex min-h-0 min-w-0 flex-col gap-y-2 overflow-x-hidden overflow-y-auto"
+        className={`flex min-h-0 min-w-0 flex-col gap-y-2 overflow-x-hidden overflow-y-auto ${fullscreen ? `${FULLSCREEN_SIDEBAR_CLASS} left-0 -translate-x-[calc(100%-2px)]` : ''}`}
         aria-label="Room, activities, and site information"
       >
         <LeftColumnTabs />
@@ -103,7 +112,7 @@ export default function DesktopLayout() {
       <DriverVideo />
 
       <aside
-        className="flex min-h-0 min-w-0 flex-col gap-y-2 overflow-x-hidden overflow-y-auto"
+        className={`flex min-h-0 min-w-0 flex-col gap-y-2 overflow-x-hidden overflow-y-auto ${fullscreen ? `${FULLSCREEN_SIDEBAR_CLASS} right-0 translate-x-[calc(100%-2px)]` : ''}`}
         aria-label="Chat, rovers, help, and settings"
       >
         <RightColumnTabs />
