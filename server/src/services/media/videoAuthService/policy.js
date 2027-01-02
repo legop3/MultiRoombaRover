@@ -74,7 +74,7 @@ function createVideoAuthPolicy(deps) {
 
     if (streamInfo.type === 'rover' && role !== 'spectator' && !isAdmin(socket)) {
       const roverId = streamInfo.baseId || streamInfo.id;
-      if (!roverManager.canDrive(roverId, socket)) {
+      if (!roverManager.isDriver(roverId, socket)) {
         return false;
       }
       if (
