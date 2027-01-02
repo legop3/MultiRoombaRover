@@ -2,6 +2,7 @@
 // Purpose: Tracks replay trigger cooldown state and emits updates for consumers.
 // Scope: Encapsulates replay cooldown timing and trigger bookkeeping.
 const EventEmitter = require('events');
+const { getReplayDurationMs } = require('./constants');
 
 const COOLDOWN_MS = 10 * 1000;
 const MAX_CONCURRENT_JOBS = 3;
@@ -14,6 +15,7 @@ let lastTriggeredBy = null;
 function getReplayState() {
   const remainingMs = lastTriggeredAt === null ? 0 : Math.max(0, COOLDOWN_MS - (Date.now() - lastTriggeredAt));
   return {
+    durationMs: getReplayDurationMs(),
     cooldownMs: COOLDOWN_MS,
     lastTriggeredAt,
     lastTriggeredBy,

@@ -66,6 +66,8 @@ async function buildSocketIdentity() {
 }
 
 export const socket = io(resolvedUrl, {
+  // The server draws replay sidebars with this page, which must not count as a visitor.
+  autoConnect: window.location.pathname !== '/replay-sidebar.html',
   transports,
   timeout: 15000,
   /*

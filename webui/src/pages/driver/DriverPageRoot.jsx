@@ -99,7 +99,7 @@ function DriverPageContent({ layout }) {
           </DriverHelpProvider>
         </LayoutProvider>
       </main>
-      <AlertFeed />
+      <AlertFeed showReplays />
       <DuplicateIdentityOverlay />
       <RewardRunOverlay />
       <TurnAlertListener />

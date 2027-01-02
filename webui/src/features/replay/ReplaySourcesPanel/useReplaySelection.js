@@ -75,11 +75,12 @@ export default function useReplaySelection({ assignmentRoverId, defaultSelectedK
     // child lists a stable value while the selected keys have not changed.
     return new Set(selected);
   }, [selected]);
+  const selectedSources = useMemo(() => sources.filter((source) => selectedSet.has(source.key)), [selectedSet, sources]);
   const toggleKey = useCallback((key) => {
     setSelected((prev) => {
       return prev.includes(key) ? prev.filter((value) => value !== key) : [...prev, key];
     });
   }, []);
 
-  return { grouped, selected, selectedSet, toggleKey };
+  return { grouped, selected, selectedSources, selectedSet, toggleKey };
 }

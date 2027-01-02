@@ -92,11 +92,7 @@ function createReplayCommand({
         await progressMessage.edit({ content: sanitizeMentions(buildStatusMessage(job, 'building')), allowedMentions: DEFAULT_ALLOWED_MENTIONS });
       }
 
-      builtReplay = await buildReplayVideo({
-        sources: job.sources,
-        title: job.title,
-        includeSidebar: job.includeSidebar,
-      });
+      builtReplay = await buildReplayVideo(job);
       const { buffer, usedSources = job.sources, missingSources = [] } = builtReplay;
 
       jobStatus.emit(job, 'uploading', { message: buildStatusMessage(job, 'uploading') });

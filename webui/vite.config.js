@@ -14,5 +14,9 @@ export default defineConfig({
     outDir: '../server/public',
     emptyOutDir: true,
     sourcemap: true,
+    rollupOptions: {
+      // Replay videos use their own small page so drawing one never starts the full app.
+      input: ['index.html', 'replay-sidebar.html'],
+    },
   },
 })

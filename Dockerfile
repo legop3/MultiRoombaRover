@@ -113,11 +113,14 @@ RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-runtime,target=/var/cache/libdnf
 # enabled services invoke them after startup. Weak dependencies are
 # deliberately disabled: Fedora otherwise installs desktop portals, graphical
 # themes, and GPU drivers that a headless server neither starts nor uses.
+# Headless Chromium and the emoji font draw replay sidebars from the web UI.
 RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-runtime,target=/var/cache/libdnf5,sharing=locked \
     dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True \
       bluez \
       bluez-libs \
+      chromium-headless \
       ffmpeg \
+      google-noto-color-emoji-fonts \
       gstreamer1 \
       gstreamer1-plugins-bad-free \
       gstreamer1-plugins-base \

@@ -427,6 +427,7 @@ module.exports = {
   countControllableUsers,
   speakText,
   canRequestLiveVideo,
+  getSnapshotState: () => (enabled ? runtime.getSnapshot() : null),
   disableEmittersForIdle: () => runtime.disableEmittersForIdle(),
   getReplaySource: () => enabled && isReplayEnabled()
     ? { type: 'ptz', id: PTZ_CAMERA_ID, label: cameraConfig.name || 'PTZ Camera' }

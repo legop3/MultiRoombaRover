@@ -2,6 +2,26 @@
 import CardFrame from '../../../ui/CardFrame.jsx';
 import RoverLabel from '../../rovers/RoverLabel.jsx';
 
+function formatGigabytes(bytes) {
+  return `${(bytes / 1e9).toFixed(1)} GB`;
+}
+
+function ReplayArchiveHealth({ archive }) {
+  if (!archive?.mounted) return null;
+  const { space, error } = archive;
+  return (
+    <>
+      <div className="flex items-center justify-between">
+        <span>Replay drive</span>
+        <span className={!space || space.low ? 'text-amber-300' : 'text-emerald-300'}>
+          {space ? `${formatGigabytes(space.freeBytes)} of ${formatGigabytes(space.totalBytes)} free` : 'space unknown'}
+        </span>
+      </div>
+      {error ? <p className="text-amber-300 wrap-anywhere">Last archive failed. {error}</p> : null}
+    </>
+  );
+}
+
 export default function ReplaySnapshotHealth({ health, roster = [] }) {
   if (!health) return <CardFrame title="Replay and snapshot health" bodyClassName="p-0.5 text-xs text-slate-400">Waiting for health data.</CardFrame>;
   const replay = health.replay || { sources: [], readyCount: 0, totalCount: 0 };
@@ -17,6 +37,7 @@ export default function ReplaySnapshotHealth({ health, roster = [] }) {
           <span>Replay segments</span>
           <span className="text-slate-400">{replaySummary}</span>
         </div>
+        <ReplayArchiveHealth archive={replay.archive} />
         <div className="flex items-center justify-between">
           <span>Rover snapshots</span>
           <span className={roverStale ? 'text-amber-300' : 'text-emerald-300'}>

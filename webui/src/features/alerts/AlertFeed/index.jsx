@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSessionSelector } from '../../../core/session/SessionContext.jsx';
+import { useSocket } from '../../../core/socket/SocketContext.jsx';
 import useLayoutMode from '../../../hooks/useLayoutMode.js';
 import AlertContent from './AlertContent.jsx';
+import ReplayReadyPopup from '../../replay/ReplaySourcesPanel/ReplayReadyPopup.jsx';
 import useAlertEvents from './useAlertEvents.js';
 
 const RECENT_ALERT_LOOKBACK = 12;
@@ -12,11 +14,14 @@ function getAlertKey(alert) {
     : `${alert.title || 'alert'}-${alert.message}`);
 }
 
-export default function AlertFeed({ scale = 1, opacity = 0.6 }) {
+// `showReplays` is for pages without the full-screen replay popup.
+export default function AlertFeed({ scale = 1, opacity = 0.6, showReplays = false }) {
   const layout = useLayoutMode();
   const maxVisibleToasts = layout === 'mobile-portrait' || layout === 'mobile-landscape' ? 4 : 10;
   const alerts = useSessionSelector((state) => state.alerts);
   const [toasts, setToasts] = useState([]);
+  const [replay, setReplay] = useState(null);
+  const socket = useSocket();
   const seenRef = useRef(new Set());
   useAlertEvents();
 
@@ -38,11 +43,26 @@ export default function AlertFeed({ scale = 1, opacity = 0.6 }) {
     });
   }, [alerts, maxVisibleToasts]);
 
+  useEffect(() => {
+    if (!showReplays) return undefined;
+    /*
+      Replays stay outside the stored alert history so a finished one cannot
+      reopen after changing pages, and outside the toast limit so a burst of
+      chat cannot push out a video someone is watching.
+    */
+    const handleReplayReady = (media) => {
+      if (media?.url) setReplay(media);
+    };
+    socket.on('replay:ready', handleReplayReady);
+    return () => socket.off('replay:ready', handleReplayReady);
+  }, [showReplays, socket]);
+
+  const closeReplay = useCallback(() => setReplay(null), []);
   const dismiss = useCallback((alert) => {
     setToasts((current) => current.filter((entry) => entry !== alert));
   }, []);
 
-  if (!toasts.length) return null;
+  if (!toasts.length && !replay) return null;
 
   return (
     <div
@@ -50,6 +70,11 @@ export default function AlertFeed({ scale = 1, opacity = 0.6 }) {
       style={{ transform: `translateX(-50%) scale(${scale})`, transformOrigin: 'top center' }}
       aria-live="polite"
     >
+      {replay ? (
+        <div className="pointer-events-auto w-64 max-w-full">
+          <ReplayReadyPopup replay={replay} variant="alert" onClose={closeReplay} />
+        </div>
+      ) : null}
       {toasts.map((alert) => (
         <AlertToast key={getAlertKey(alert)} alert={alert} opacity={opacity} onDismiss={dismiss} />
       ))}

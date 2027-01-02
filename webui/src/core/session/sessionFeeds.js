@@ -41,9 +41,9 @@ export function attachSessionFeeds(socket, store) {
       if (!payload?.jobId || !payload?.url) return;
       /*
         The client needs only the newest completed replay for immediate
-        presentation on spectator and server-display routes. Replay request
-        panels listen to the live socket event instead, because retaining media
-        for those panels would make an old popup return after a tab remount.
+        presentation on spectator and server-display routes. The alert feed
+        listens to the live socket event instead, because retaining media
+        there would make an old replay return after changing pages.
         Keeping one media slot here also avoids turning replays into a library.
       */
       store.setState({ latestReplay: { ...payload, receivedAt: Date.now() } });

@@ -12,12 +12,12 @@ const { getRoomCameras, roomCameraEvents } = require('../roomCameraService');
 const {
   SEGMENT_ROOT,
   CLEANUP_INTERVAL_MS,
-  BUILD_DURATION_MS,
+  BUILD_GUARD_MS,
 } = require('./constants');
 const { runtime } = require('./state');
 const { createWorkerManager } = require('./workerManager');
 const { createSegmentStore } = require('./segmentStore');
-const { createSidebarRenderer } = require('./sidebarRenderer');
+const { renderSidebarVideo } = require('./sidebarRenderer');
 const { createReplayBuilder } = require('./replayBuilder');
 const { tryTriggerReplay, getReplayState, replayEvents } = require('./cooldown');
 const {
@@ -27,6 +27,9 @@ const {
   getDefaultDiscordSources,
 } = require('./replaySources');
 const { registerReplaySocketHooks } = require('./socketHooks');
+const { startReplayPreview } = require('./preview');
+const replayArchive = require('../replayArchiveService');
+const { sleep } = require('../../../helpers/sleep');
 
 const execFileAsync = promisify(execFile);
 runtime.activeSegmentRoot = SEGMENT_ROOT;
@@ -37,25 +40,32 @@ function getActiveSegmentRoot() {
 
 const segmentStore = createSegmentStore({ getActiveSegmentRoot });
 const workerManager = createWorkerManager({ getActiveSegmentRoot, onWorkerClosed: segmentStore.refreshIndexForWorker });
-const sidebarRenderer = createSidebarRenderer({ execFileAsync });
 const replayBuilder = createReplayBuilder({
   execFileAsync,
   fsp,
-  renderSidebarVideo: sidebarRenderer.renderSidebarVideo,
+  renderSidebarVideo: (options) => renderSidebarVideo({ ...options, execFileAsync }),
   getVideoEntriesForSource: segmentStore.getVideoEntriesForSource,
   getAudioEntriesForSource: segmentStore.getAudioEntriesForSource,
   getRoomAudioEntries: segmentStore.getRoomAudioEntries,
   overlapping: segmentStore.overlapping,
 });
 registerReplaySocketHooks({ tryTriggerReplay, validateSources, getDefaultWebSources });
+startReplayPreview();
 
-async function buildReplayVideoFresh(options = {}) {
+// `job` comes from createReplayJob; its creation time is the moment the button was pressed.
+async function buildReplayVideoFresh(job) {
+  // The segment covering the button press is still being written when a fast
+  // request gets here, so wait for it before indexing.
+  await sleep(Math.max(0, job.createdAt + BUILD_GUARD_MS - Date.now()));
   await tick();
-  return replayBuilder.buildReplayVideo(options);
+  return replayBuilder.buildReplayVideo(job);
 }
 
 function getReplayHealthSnapshot() {
-  return segmentStore.getReplayHealthSnapshot({ BUILD_DURATION_MS, roverManager, getRoomCameras });
+  return {
+    ...segmentStore.getReplayHealthSnapshot({ roverManager, getRoomCameras }),
+    archive: replayArchive.getArchiveStatus(),
+  };
 }
 
 async function tick() {

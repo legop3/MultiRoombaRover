@@ -3,28 +3,30 @@
 // Scope: Runs the steps in order; clips.js cuts the sources and composition.js lays them out.
 const path = require('path');
 const { resolveRuntimePath } = require('../../../helpers/dataPaths');
-const { BUILD_DURATION_MS, BUILD_GUARD_MS } = require('./constants');
+const logger = require('../../../globals/logger').child('replayBuilder');
+const replayArchive = require('../replayArchiveService');
+const { getReplayDurationMs } = require('./constants');
 const { createClipBuilder } = require('./clips');
-const { planGrid, buildCompositionArgs } = require('./composition');
-const { buildDriverBatterySnapshot, buildChatEventsForWindow } = require('./sidebarData');
+const { ARCHIVE_LIMIT, planGrid, buildCompositionArgs } = require('./composition');
+const { getReplayDrivers, getReplayChat } = require('./sidebarData');
+
+const MAX_SOURCE_LAG_MS = 3000;
 
 function createReplayBuilder({ execFileAsync, fsp, renderSidebarVideo, getVideoEntriesForSource, getAudioEntriesForSource, getRoomAudioEntries, overlapping }) {
   const { runFfmpeg, buildVideoClip, buildAudioClip, buildRoomAudioClip } = createClipBuilder({ execFileAsync, fsp });
 
-  function resolveReplayWindow({ sources = [], nowMs, guardMs, durationMs }) {
-    const tentativeEnd = nowMs - guardMs;
-    const sourceEnds = [];
-    for (const source of sources) {
-      const sourceId = String(source.id);
-      const allEntries = getVideoEntriesForSource({ type: String(source.type), id: sourceId });
-      if (!Array.isArray(allEntries) || !allEntries.length) continue;
-      const bounded = allEntries.filter((entry) => Number.isFinite(entry?.endMs) && entry.endMs <= tentativeEnd);
-      if (!bounded.length) continue;
-      const latest = bounded.reduce((best, entry) => (entry.endMs > best.endMs ? entry : best), bounded[0]);
-      sourceEnds.push(latest.endMs);
-    }
-    const alignedEnd = sourceEnds.length ? Math.min(...sourceEnds) : tentativeEnd;
-    return { tEnd: alignedEnd, tStart: alignedEnd - durationMs };
+  /*
+    The window ends when the replay was requested, so it matches the preview the
+    user was looking at. A camera running slightly behind pulls the end back so
+    no tile freezes early, but one that stopped recording must not drag the
+    whole replay into the past.
+  */
+  function resolveReplayWindow({ sources, requestedAt, durationMs }) {
+    const sourceEnds = sources
+      .map((source) => Math.max(...getVideoEntriesForSource(source).map((entry) => entry.endMs)))
+      .filter((endMs) => endMs > requestedAt - MAX_SOURCE_LAG_MS);
+    const tEnd = Math.min(requestedAt, ...sourceEnds);
+    return { tEnd, tStart: tEnd - durationMs };
   }
 
   async function probeMaxFrameSize(paths) {
@@ -47,15 +49,14 @@ function createReplayBuilder({ execFileAsync, fsp, renderSidebarVideo, getVideoE
     const missingSources = [];
 
     for (const [i, source] of sources.entries()) {
-      const videoPath = await buildVideoClip({
+      const video = await buildVideoClip({
         entries: inWindow(getVideoEntriesForSource({ type: String(source.type), id: String(source.id) })),
         tmpDir, name: `video-${i}`, window,
       });
-      if (!videoPath) {
+      if (!video) {
         missingSources.push({ ...source, reason: 'no video coverage in replay window' });
         continue;
       }
-      videos.push({ path: videoPath, source });
 
       /*
         Audio workers are separate from selected video sources, even for PTZ
@@ -63,26 +64,36 @@ function createReplayBuilder({ execFileAsync, fsp, renderSidebarVideo, getVideoE
         source-owned audio window here and let the final graph mix every
         selected source's audio together.
       */
-      const audioPath = await buildAudioClip({
+      const audio = await buildAudioClip({
         entries: inWindow(getAudioEntriesForSource(source)), tmpDir, name: `audio-${i}`, window,
       });
-      if (audioPath) audioPaths.push(audioPath);
+      videos.push({ path: video.path, source, video, audio });
+      if (audio) audioPaths.push(audio.path);
     }
     if (!videos.length) throw new Error('No replay segments available for selected sources');
 
     const roomAudioPath = await buildRoomAudioClip({ entries: inWindow(getRoomAudioEntries()), tmpDir, window });
     if (roomAudioPath) audioPaths.push(roomAudioPath);
-    return { videos, audioPaths, missingSources };
+    return { videos, audioPaths, roomAudioPath, missingSources };
   }
 
-  async function buildReplayVideo({ sources = [], title = 'Replay', includeSidebar = true } = {}) {
-    if (!Array.isArray(sources) || !sources.length) throw new Error('No replay sources selected');
-    const window = resolveReplayWindow({
-      sources,
-      nowMs: Date.now(),
-      guardMs: BUILD_GUARD_MS,
-      durationMs: BUILD_DURATION_MS,
-    });
+  async function renderSidebar(options) {
+    try {
+      return await renderSidebarVideo(options);
+    } catch (err) {
+      // The sidebar is decoration. A browser problem must not cost anyone their replay.
+      logger.warn('Replay sidebar failed; continuing without it', { error: err.message });
+      return null;
+    }
+  }
+
+  async function buildReplayVideo(job) {
+    const { sources = [], title, includeSidebar = true } = job;
+    if (!sources.length) throw new Error('No replay sources selected');
+    const durationMs = getReplayDurationMs();
+    const window = resolveReplayWindow({ sources, requestedAt: job.createdAt, durationMs });
+    const drivers = getReplayDrivers(sources);
+    const chat = getReplayChat(window.tStart, window.tEnd);
     /*
       A replay build is disposable, but every intermediate concat list, pinned
       segment, and ffmpeg output is created on the server's behalf. Create a
@@ -92,32 +103,46 @@ function createReplayBuilder({ execFileAsync, fsp, renderSidebarVideo, getVideoE
     const buildRoot = resolveRuntimePath('replay-builds');
     await fsp.mkdir(buildRoot, { recursive: true });
     const tmpDir = await fsp.mkdtemp(path.join(buildRoot, 'build-'));
+    const removeWorkspace = () => fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
 
     try {
-      const { videos, audioPaths, missingSources } = await collectClips({ sources, tmpDir, window });
+      const { videos, audioPaths, roomAudioPath, missingSources } = await collectClips({ sources, tmpDir, window });
       const usedSources = videos.map((video) => video.source);
       const frameSize = await probeMaxFrameSize(videos.map((video) => video.path));
       const grid = planGrid({ count: videos.length, ...frameSize });
+      const archiveGrid = replayArchive.isMounted()
+        ? planGrid({ count: videos.length, ...frameSize, limit: ARCHIVE_LIMIT })
+        : null;
 
-      let sidebarPath = null;
-      if (includeSidebar) {
-        const roverIds = usedSources.filter((entry) => entry?.type === 'rover').map((entry) => String(entry.id));
-        sidebarPath = await renderSidebarVideo({
-          tmpDir,
-          title,
-          durationSec: BUILD_DURATION_MS / 1000,
-          height: grid.height,
-          windowStartMs: window.tStart,
-          driverBatteryLines: buildDriverBatterySnapshot(roverIds),
-          chatEvents: buildChatEventsForWindow(window.tStart, window.tEnd),
-        });
-      }
+      const sidebarPath = includeSidebar
+        ? await renderSidebar({ tmpDir, title, durationMs, height: grid.height, pixelRatio: archiveGrid ? archiveGrid.height / grid.height : 1, windowStartMs: window.tStart, drivers, chat })
+        : null;
 
+      const composition = { videos, audioPaths, sidebarPath, durationMs };
       const outPath = path.join(tmpDir, 'replay.mp4');
-      await runFfmpeg(buildCompositionArgs({ videos, audioPaths, sidebarPath, grid, outPath }));
-      return { buffer: await fsp.readFile(outPath), usedSources, missingSources };
-    } finally {
-      try { await fsp.rm(tmpDir, { recursive: true, force: true }); } catch {}
+      await runFfmpeg(buildCompositionArgs({ ...composition, grid, outPath }));
+      const buffer = await fsp.readFile(outPath);
+
+      if (archiveGrid) {
+        // Archiving continues after delivery and needs these clips, so it
+        // removes the workspace itself once it is finished.
+        replayArchive.archiveReplay({
+          job,
+          window,
+          drivers,
+          chat,
+          missingSources,
+          videos,
+          roomAudioPath,
+          getReplayArgs: (archivePath) => buildCompositionArgs({ ...composition, grid: archiveGrid, fullQuality: true, outPath: archivePath }),
+        }).finally(removeWorkspace);
+      } else {
+        await removeWorkspace();
+      }
+      return { buffer, usedSources, missingSources };
+    } catch (err) {
+      await removeWorkspace();
+      throw err;
     }
   }
 

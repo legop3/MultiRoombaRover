@@ -93,7 +93,7 @@ export default function ReplayReadyPopup({ replay, onClose, variant = 'modal' })
     </>
   );
 
-  if (variant === 'floating-panel') {
+  if (variant === 'alert') {
     return (
       <CardFrame
         title={title}
@@ -119,10 +119,9 @@ export default function ReplayReadyPopup({ replay, onClose, variant = 'modal' })
             playsInline
             muted
             {...videoLifecycleProps}
-            // The floating panel is intentionally compact because it appears for users who
-            // did not ask for the replay. It still loads the video immediately, but its
-            // bounded height prevents the floating card from covering too much of the UI.
-            className="aspect-video max-h-56 w-full bg-black"
+            // The alert is intentionally compact and muted because it appears over the
+            // driving view, including for users who did not ask for the replay.
+            className="aspect-video w-full bg-black"
           />
         </div>
       </CardFrame>

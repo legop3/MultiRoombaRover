@@ -12,6 +12,7 @@ const homeAssistant = require('../services/home/homeAssistantService/configurati
 const homeAssistantActivities = require('../services/home/homeAssistantActivitiesService/configuration');
 const roomAudio = require('../services/media/roomAudioService/configuration');
 const roomCameras = require('../services/media/roomCameraService/configuration');
+const replay = require('../services/media/replayEngineV2/configuration');
 const ptzCamera = require('../services/media/ptzCameraService/configuration');
 const balanceBoard = require('../services/home/balanceBoardService/configuration');
 const buttonBox = require('../services/home/buttonBoxService/configuration');
@@ -41,6 +42,7 @@ const definitions = [
   roomCameras,
   roomAudio,
   ptzCamera,
+  replay,
   balanceBoard,
   buttonBox,
   barcodeScanner,

@@ -32,7 +32,7 @@ function PtzRouteContent() {
       <LayoutProvider layout={layout}>
         <PtzControllerPage />
       </LayoutProvider>
-      <AlertFeed />
+      <AlertFeed showReplays />
       <SocketConnectionPill />
     </ControlSystemProvider>
   );

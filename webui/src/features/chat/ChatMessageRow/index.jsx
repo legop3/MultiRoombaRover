@@ -101,7 +101,7 @@ function chatRowClass(message, variant = 'message') {
   }`;
 }
 
-export default function ChatMessageRow({ message, variant = 'message' }) {
+export default function ChatMessageRow({ message, variant = 'message', showEmbeds = true }) {
   const isBot = isBotMessage(message);
   const isTyping = variant === 'typing';
   const role = useSessionSelector((state) => state.session?.role || null);
@@ -204,7 +204,7 @@ export default function ChatMessageRow({ message, variant = 'message' }) {
           <ChatMessageAction onClick={() => setExpanded(true)}>Show more</ChatMessageAction>
         ) : null}
       </ChatMessageActions>
-      {!isTyping && hasText ? <ChatEmbeds text={message.text} /> : null}
+      {showEmbeds && !isTyping && hasText ? <ChatEmbeds text={message.text} /> : null}
     </div>
   );
 }

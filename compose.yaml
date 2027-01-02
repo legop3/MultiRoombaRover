@@ -23,6 +23,11 @@ services:
       # Required for Bluetooth hardware such as the Balance Board.
       - /run/dbus/system_bus_socket:/run/dbus/system_bus_socket:ro
 
+      # To keep a full-size copy of every replay, uncomment this line and change
+      # the first path to a folder on a drive with plenty of space. Nothing in it
+      # is ever deleted. It must be writable by user 1000: sudo chown 1000:1000 <folder>
+      # - /mnt/my-drive/replays:/replays
+
     # For a server-local microphone, uncomment devices and group_add below.
     # devices:
     #   - /dev/snd:/dev/snd

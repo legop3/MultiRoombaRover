@@ -42,6 +42,7 @@ function createClipBuilder({ execFileAsync, fsp }) {
   }
 
   // Joins one source's segments and trims them to the window. Returns null when nothing was recorded.
+  // The untrimmed join is returned too because the archive keeps the recording as captured.
   async function buildTrimmedClip({ entries, tmpDir, name, extension, outputArgs, window }) {
     const pinned = await pinSegmentFiles(entries, tmpDir, `${name}-seg`);
     if (!pinned.length) return null;
@@ -52,7 +53,7 @@ function createClipBuilder({ execFileAsync, fsp }) {
     const to = Math.max(from + 0.1, (window.tEnd - firstStartMs) / 1000);
     const trimmedPath = path.join(tmpDir, `${name}.trim.${extension}`);
     await runFfmpeg(['-ss', from.toFixed(3), '-to', to.toFixed(3), '-i', joinedPath, ...outputArgs, trimmedPath]);
-    return trimmedPath;
+    return { path: trimmedPath, joinedPath, startMs: firstStartMs };
   }
 
   const buildVideoClip = (options) => buildTrimmedClip({

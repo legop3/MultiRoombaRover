@@ -46,11 +46,7 @@ async function deliverReplay(payload = {}) {
     if (providerContext?.progressMessage?.edit) {
       await providerContext.progressMessage.edit({ content: buildStatusMessage(job, 'building'), allowedMentions: { parse: [], repliedUser: false } }).catch(() => {});
     }
-    const built = await buildReplayVideo({
-      sources: job.sources,
-      title: job.title,
-      includeSidebar: job.includeSidebar,
-    });
+    const built = await buildReplayVideo(job);
 
     let media = null;
     if (preferredDeliveryProvider && !providerError) {

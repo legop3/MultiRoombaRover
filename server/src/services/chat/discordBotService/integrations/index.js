@@ -28,6 +28,7 @@ function createIntegrations(deps) {
     let stopped = false;
     const stopNetworkDelivery = require("./networkHealth")(deps);
     const stopPermissionReviews = require("./permissionRequests")(deps);
+    const stopReplayArchiveWarnings = require('./replayArchive')(deps);
     client.on('typingStart', (typing) => {
       chat.handleDiscordTypingStart(typing).catch((err) => logger.warn('Error handling Discord typing', err.message));
     });
@@ -60,6 +61,7 @@ function createIntegrations(deps) {
         stopped = true;
         stopNetworkDelivery();
         stopPermissionReviews();
+        stopReplayArchiveWarnings();
         unsubscribe.forEach((remove) => remove());
       },
       handleBridgeInbound: chat.handleBridgeInbound,
