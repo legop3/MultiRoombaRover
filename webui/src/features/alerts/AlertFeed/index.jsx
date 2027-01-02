@@ -4,6 +4,8 @@ import { useSocket } from '../../../core/socket/SocketContext.jsx';
 import useLayoutMode from '../../../hooks/useLayoutMode.js';
 import AlertContent from './AlertContent.jsx';
 import ReplayReadyPopup from '../../replay/ReplaySourcesPanel/ReplayReadyPopup.jsx';
+import SstvPictureCard from '../../audio/sstv/SstvPictureCard.jsx';
+import useSstvPictures from '../../audio/sstv/useSstvPictures.js';
 import useAlertEvents from './useAlertEvents.js';
 
 const RECENT_ALERT_LOOKBACK = 12;
@@ -24,6 +26,8 @@ export default function AlertFeed({ scale = 1, opacity = 0.6, showReplays = fals
   const socket = useSocket();
   const seenRef = useRef(new Set());
   useAlertEvents();
+  // Like replays, pictures stay outside the toast limit so chat cannot push them out.
+  const { pictures, closePicture } = useSstvPictures();
 
   useEffect(() => {
     // Session history preserves object identity, including distinct arrivals
@@ -62,7 +66,7 @@ export default function AlertFeed({ scale = 1, opacity = 0.6, showReplays = fals
     setToasts((current) => current.filter((entry) => entry !== alert));
   }, []);
 
-  if (!toasts.length && !replay) return null;
+  if (!toasts.length && !replay && !pictures.length) return null;
 
   return (
     <div
@@ -75,6 +79,11 @@ export default function AlertFeed({ scale = 1, opacity = 0.6, showReplays = fals
           <ReplayReadyPopup replay={replay} variant="alert" onClose={closeReplay} />
         </div>
       ) : null}
+      {pictures.map((picture) => (
+        <div key={picture.roverId} className="pointer-events-auto w-64 max-w-full">
+          <SstvPictureCard picture={picture} onClose={closePicture} />
+        </div>
+      ))}
       {toasts.map((alert) => (
         <AlertToast key={getAlertKey(alert)} alert={alert} opacity={opacity} onDismiss={dismiss} />
       ))}

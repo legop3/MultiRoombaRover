@@ -6,6 +6,7 @@ import { useSettingsNamespace } from '../../../core/settings/index.js';
 import { getVideoFilterStyle } from '../../../lib/videoFilters.js';
 import { useRoverSnapshots } from '../useSnapshotFeeds.js';
 import { useVideoRequests } from '../useVideoRequests.js';
+import useSstvListener from '../../audio/sstv/useSstvListener.js';
 import useAudioDebugLog from './useAudioDebugLog.js';
 import useDedicatedAudio from './useDedicatedAudio.js';
 import useRoverAudioGain from './useRoverAudioGain.js';
@@ -137,6 +138,7 @@ export default function RoverMediaPlayer({
     networkSource: effectiveRoverId,
     source: resolvedAudioSessionInfo,
   });
+  useSstvListener({ audioRef, active: hasDedicatedAudio, roverId: effectiveRoverId });
 
   const { value: videoSettings } = useSettingsNamespace('video');
   const videoFilterStyle = getVideoFilterStyle(videoSettings.colorFilter);
