@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { FaComment, FaMusic } from 'react-icons/fa';
 import RoverMic from '../../audio/RoverMic/index.jsx';
 import RoverAudioFile from '../../audio/RoverAudioFile.jsx';
+import RoverSstv from '../../audio/RoverSstv.jsx';
 import VipMidiBeeperCard from '../../vip/VipMidiBeeperCard/index.jsx';
 import { useChatActions } from '../../../core/chat/chatContexts.js';
 import { useSessionSelector } from '../../../core/session/SessionContext.jsx';
@@ -45,10 +46,11 @@ export default function ChatExpansion({ podOpen, roverId }) {
   return (
     <>
       <div className={`absolute z-20 flex flex-col bg-black/60 ${podOpen ? 'bottom-34 right-0 rounded-tl-lg' : 'bottom-0 right-10 rounded-t-lg'}`}>
-        {(permissions?.['rover.play-midi'] || (permissions?.['rover.play-audio-file'] && speaker)) && <>
+        {(permissions?.['rover.play-midi'] || (speaker && (permissions?.['rover.play-audio-file'] || permissions?.['rover.send-sstv']))) && <>
           <button type="button" className="pointer-events-auto flex h-8 items-center justify-center border-b border-white/20 text-white hover:bg-black/80" aria-label="Music" aria-expanded={music} onClick={() => setMusic(!music)}><FaMusic /></button>
           <div hidden={!music} className="pointer-events-auto absolute bottom-0 right-full max-h-[55vh] w-72 max-w-[70vw] overflow-y-auto rounded-l-lg space-y-1 bg-black/60 p-1">
             {permissions['rover.play-audio-file'] && speaker && <RoverAudioFile roverId={roverId} />}
+            {permissions['rover.send-sstv'] && speaker && <RoverSstv roverId={roverId} />}
             {permissions['rover.play-midi'] && <VipMidiBeeperCard roverId={roverId} />}
           </div></>}
         {permissions?.['rover.transmit-microphone'] && speaker && <RoverMic key={roverId} roverId={roverId} />}

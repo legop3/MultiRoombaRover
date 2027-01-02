@@ -6,6 +6,7 @@ const { playCue } = require('./sources/chargeComplete');
 const tts = require('./sources/tts');
 const mic = require('./sources/mic/playback');
 const files = require('./sources/files/playback');
+const sstv = require('./sources/sstv/playback');
 
 const commands = {
   ensure: playback.ensure,
@@ -22,6 +23,8 @@ const commands = {
   micStop: mic.stop,
   filesPlay: files.play,
   filesStop: files.stop,
+  sstvPlay: sstv.play,
+  sstvStop: sstv.stop,
 };
 
 parentPort.postMessage({ event: 'channels', channels: getSourceChannels() });

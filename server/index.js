@@ -59,6 +59,7 @@ require('./src/services/home/liftService');
 require('./src/services/rovers/roverSpeakerService/admin');
 require('./src/services/rovers/roverSpeakerService/sources/mic');
 require('./src/services/rovers/roverSpeakerService/sources/files');
+require('./src/services/rovers/roverSpeakerService/sources/sstv');
 require('./src/services/home/buttonBoxService');
 require('./src/services/home/barcodeScannerService');
 require('./src/services/home/balanceBoardService');

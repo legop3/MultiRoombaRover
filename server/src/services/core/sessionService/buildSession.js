@@ -41,6 +41,7 @@ const { getSocketAccess, canUse } = require('../../access/identityService');
 const { getSourceChannels } = require('../../rovers/roverSpeakerService/sourceMixer');
 const { getMicState } = require('../../rovers/roverSpeakerService/sources/mic');
 const { getFilePlaybackState } = require('../../rovers/roverSpeakerService/sources/files');
+const { getSstvState } = require('../../rovers/roverSpeakerService/sources/sstv');
 const { getButtonBoxState } = require('../../home/buttonBoxService');
 const { getState: getInterInstanceState } = require('../../notices/interInstanceService');
 const {
@@ -199,6 +200,7 @@ function buildSession(socket) {
     privateRoverAccess: getPrivateRoverAccessStateForSocket(socket),
     roverMics: getMicState(),
     roverFiles: getFilePlaybackState(),
+    roverSstv: getSstvState(),
     speakerSourceChannels: isAdmin(socket) ? getSourceChannels() : null,
     buttonBox: getButtonBoxState(),
     /*

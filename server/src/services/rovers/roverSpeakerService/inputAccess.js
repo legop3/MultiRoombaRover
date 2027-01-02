@@ -5,6 +5,12 @@ const { isAdmin } = require('../../access/roleService');
 const turnService = require('../turnService');
 const { verificationEvents } = require('../../access/verificationService');
 
+const EVENT_PERMISSIONS = {
+  roverMic: 'rover.transmit-microphone',
+  roverFile: 'rover.play-audio-file',
+  roverSstv: 'rover.send-sstv',
+};
+
 function check(socket, id, key) {
   if (!roverManager.rovers.get(id)?.meta?.media?.audioPlayback?.enabled) throw new Error('Rover speaker unavailable');
   if (isAdmin(socket)) return;
@@ -45,7 +51,7 @@ function onInputRequest(socket, event, handler, { requireAccess = true } = {}) {
   socket.on(event, async (payload = {}, reply = () => {}) => {
     try {
       const id = String(payload.roverId || '').trim();
-      if (requireAccess) check(socket, id, event.startsWith('roverMic:') ? 'rover.transmit-microphone' : 'rover.play-audio-file');
+      if (requireAccess) check(socket, id, EVENT_PERMISSIONS[event.split(':')[0]]);
       reply({ success: true, ...await handler(id, payload) });
     } catch (error) {
       reply({ error: error.message });

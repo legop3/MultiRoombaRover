@@ -65,6 +65,8 @@ export function createSessionActions(socket, store) {
     playRoverFile: ({ roverId, name, mime, audio }) =>
       emitWithAck('roverFile:play', { roverId, name, mime, audio }),
     stopRoverFile: (roverId) => emitWithAck('roverFile:stop', { roverId }),
+    sendRoverSstv: (roverId) => emitWithAck('roverSstv:send', { roverId }),
+    stopRoverSstv: (roverId) => emitWithAck('roverSstv:stop', { roverId }),
     startRoverMic: (roverId) => emitWithAck('roverMic:start', { roverId }),
     readyRoverMic: (roverId, token) => emitWithAck('roverMic:ready', { roverId, token }),
     stopRoverMic: (roverId, token) => emitWithAck('roverMic:stop', { roverId, token }),

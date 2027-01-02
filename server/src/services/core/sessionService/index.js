@@ -28,6 +28,7 @@ const { subscribe } = require('../eventBus');
 const { sourceGainEvents } = require('../../rovers/roverSpeakerService/sourceMixer');
 const { micEvents } = require('../../rovers/roverSpeakerService/sources/mic');
 const { filePlaybackEvents } = require('../../rovers/roverSpeakerService/sources/files');
+const { sstvEvents } = require('../../rovers/roverSpeakerService/sources/sstv');
 const { interInstanceEvents } = require('../../notices/interInstanceService');
 const { ACTIVITY_SYNC_COOLDOWN_MS, GPIO_TOGGLE_SYNC_COOLDOWN_MS } = require('./constants');
 const { syncSocket, syncAll, forgetSocket, getPublishedSnapshot } = require('./publisher');
@@ -80,6 +81,7 @@ const SYNC_EVERYONE = [
   [replayEvents, 'update', 'Replay state change'],
   [micEvents, 'change', 'Rover mic change'],
   [filePlaybackEvents, 'change', 'Rover file playback change'],
+  [sstvEvents, 'change', 'Rover SSTV change'],
   [interInstanceEvents, 'change', 'Inter-instance directory change'],
   // Feature switches and passive presentation values share the session payload.
   // 'applied' fires only after all affected service reloads finish, so clients
