@@ -1,13 +1,12 @@
 // Home Assistant Administration Service
-// Purpose: Supplies the Home Assistant settings page with live status, device and entity choices, and button detection.
+// Purpose: Supplies the Home Assistant settings page with live status, entity choices, and button detection.
 // Scope: Read-only helpers; saving stays with the ordinary administrative configuration service.
 const io = require('../../../globals/io');
 const logger = require('../../../globals/logger').child('homeAssistantAdminService');
 const { requireLockdownAdministrator } = require('../../admin/adminConfigurationService');
 const ha = require('../homeAssistantService');
 const publisher = require('../homeAssistantPublisherService');
-const { sleep } = require('../../../helpers/sleep');
-const { REPLAY_WINDOW_MS, parseKey, subscribeToPresses } = require('../homeAssistantService/deviceTriggers');
+const { startButtonFinder } = require('./buttonFinder');
 
 const LISTEN_DURATION_MS = 60000;
 const connection = ha.homeAssistantConnection;
@@ -17,75 +16,55 @@ function getStatus() {
     enabled: ha.enabled,
     connected: ha.isConnected(),
     error: ha.getConnectionError(),
-    buttonErrors: ha.getButtonErrors(),
+    buttons: ha.getButtonStatus(),
     published: publisher.getStatus(),
   };
 }
 
 async function getCatalog() {
-  const [states, devices] = await Promise.all([
-    connection.request({ type: 'get_states' }),
-    ha.listButtonDevices(),
-  ]);
+  const states = await connection.request({ type: 'get_states' });
   return {
-    devices,
     entities: states
       .map(({ entity_id: id, attributes }) => ({ id, name: attributes.friendly_name || id }))
       .sort((a, b) => a.name.localeCompare(b.name)),
   };
 }
 
-// Reports every device button and event entity pressed until the returned
-// function is called, so an administrator can identify a real button.
-async function listenForPresses(onPress) {
-  const { devices, entities } = await getCatalog();
-  const eventIds = entities.map(({ id }) => id).filter((id) => id.startsWith('event.'));
-  const names = new Map(entities.map(({ id, name }) => [id, name]));
-  const buttons = devices.flatMap((device) => device.triggers.map(({ key, label }) => ({ key, label: `${device.name}: ${label}` })));
-  const triggers = buttons.map(({ key }, index) => ({ ...parseKey(key), id: String(index) }));
-  if (eventIds.length) triggers.push({ platform: 'state', entity_id: eventIds, id: 'event' });
-  if (!triggers.length) throw new Error('Home Assistant has no devices with buttons');
-  return subscribeToPresses(connection, triggers, ({ variables: { trigger } }) => {
-    if (trigger.id !== 'event') {
-      const { key, label } = buttons[Number(trigger.id)];
-      onPress({ deviceTrigger: key, label });
-      return;
-    }
-    const from = trigger.from_state?.state;
-    const to = trigger.to_state;
-    if (!to || !from || from === 'unavailable' || from === to.state || to.state === 'unavailable') return;
-    const value = to.attributes.event_type;
-    onPress({ entityId: trigger.entity_id, stateEquals: value, label: `${names.get(trigger.entity_id)}: ${value}` });
-  });
-}
-
 io.on('connection', (socket) => {
-  let stopListening = null;
+  let finder = null;
 
   function endListening() {
-    stopListening?.();
-    stopListening = null;
+    clearTimeout(finder?.timer);
+    finder?.connection?.close();
+    finder = null;
   }
 
   async function startListening() {
     endListening();
-    let stopped = false;
-    let unsubscribe = null;
-    const stop = () => {
-      stopped = true;
-      clearTimeout(timer);
-      unsubscribe?.();
-    };
-    const timer = setTimeout(stop, LISTEN_DURATION_MS);
-    stopListening = stop;
-    unsubscribe = await listenForPresses((press) => {
-      if (!stopped) socket.emit('homeAssistantAdmin:press', press);
-    });
-    // The page may have closed while Home Assistant was still answering.
-    if (stopped) unsubscribe();
-    // Only tell the administrator to press once presses will be reported.
-    await sleep(REPLAY_WINDOW_MS);
-    return { durationMs: LISTEN_DURATION_MS };
+    const own = { connection: null, timer: null };
+    finder = own;
+    try {
+      own.connection = await connection.openSeparate();
+      // The page may have closed while Home Assistant was still answering.
+      if (finder !== own) {
+        own.connection.close();
+        throw new Error('Listening stopped');
+      }
+      own.connection.addEventListener('disconnected', () => {
+        if (finder !== own) return;
+        endListening();
+        socket.emit('homeAssistantAdmin:listeningFailed', { error: 'Home Assistant closed the connection. Try listening again.' });
+      });
+      await startButtonFinder(own.connection, (press) => {
+        if (finder === own) socket.emit('homeAssistantAdmin:press', press);
+      });
+      if (finder !== own) throw new Error('Listening stopped');
+      own.timer = setTimeout(endListening, LISTEN_DURATION_MS);
+      return { durationMs: LISTEN_DURATION_MS };
+    } catch (err) {
+      if (finder === own) endListening();
+      throw err;
+    }
   }
 
   const handlers = {

@@ -1,5 +1,5 @@
 // Home Assistant Pickers
-// Purpose: Lets administrators choose real Home Assistant entities and device buttons inside the configuration form.
+// Purpose: Shows real Home Assistant entities and learned buttons inside the configuration form.
 // Scope: Choices arrive through the form's liveData; the saved value is always the plain ID.
 
 export function EntityPicker({ id, value, onChange, disabled, readonly, placeholder, registry, options }) {
@@ -25,20 +25,29 @@ export function EntityPicker({ id, value, onChange, disabled, readonly, placehol
   );
 }
 
-export function DeviceButtonPicker({ id, value, onChange, disabled, readonly, registry }) {
-  const devices = registry.formContext.liveData?.devices || [];
-  const known = devices.some((device) => device.triggers.some((trigger) => trigger.key === value));
+function describeSignal(signal) {
+  try {
+    const [type, ...parts] = JSON.parse(signal);
+    if (type === 'mqtt') return `MQTT ${parts[0]}: ${[parts[1], parts[2]].filter(Boolean).join(' = ')}`;
+    if (type === 'entity') return `${parts[0]}: ${parts[1] || 'any change'}`;
+    return `Device button: ${parts.slice(1).filter(Boolean).join(' ')}`;
+  } catch {
+    return 'No button yet. Remove this item and use Find a button above.';
+  }
+}
+
+// A learned signal is only shown; a different button is added by pressing it.
+export function ButtonSignal({ id, value, registry }) {
+  const status = registry.formContext.liveData?.buttons?.[value];
   return (
-    <select id={id} value={value || ''} disabled={disabled || readonly} onChange={(event) => onChange(event.target.value)}>
-      <option value="">None</option>
-      {/* Zigbee2MQTT only lists a button after its first press, and nothing is
-          listed while offline, so a saved choice must always stay selectable. */}
-      {value && !known ? <option value={value}>{value.split('/').at(-1)} (not currently listed)</option> : null}
-      {devices.map((device) => (
-        <optgroup key={device.id} label={device.name}>
-          {device.triggers.map((trigger) => <option key={trigger.key} value={trigger.key}>{device.name}: {trigger.label}</option>)}
-        </optgroup>
-      ))}
-    </select>
+    <div id={id}>
+      <span className="block break-all">{describeSignal(value)}</span>
+      {status ? (
+        <span className={`block text-xs ${status.error ? 'text-amber-200' : 'text-slate-400'}`}>
+          {status.error ? `Not working: ${status.error}`
+            : status.lastPressedAt ? `Last pressed at ${new Date(status.lastPressedAt).toLocaleTimeString()}` : 'Not pressed since the server started'}
+        </span>
+      ) : value ? <span className="block text-xs text-slate-400">Save to start using this button.</span> : null}
+    </div>
   );
 }

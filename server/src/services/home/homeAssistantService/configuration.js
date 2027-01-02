@@ -41,7 +41,6 @@ module.exports = {
       items: strictObject({
         id: string({ title: 'Entity', description: 'Light or switch to control.', examples: ['light.lab_main'], minLength: 1, maxLength: 255 }),
         name: string({ description: 'Human-readable name shown for this entity in the rover UI.', examples: ['Lab Lights'], minLength: 1, maxLength: 120 }),
-        type: string({ description: 'Control behavior to expose: lights receive brightness-aware commands, while switches receive simple on and off commands.', enum: ['light', 'switch'] }),
       }, {
         description: 'One Home Assistant entity that the rover server can display and control.',
         required: ['id', 'name'],
@@ -50,16 +49,15 @@ module.exports = {
     buttons: {
       type: 'array',
       title: 'Physical buttons',
-      description: 'Runs a server action when a real button is pressed. Choose either a device button or an entity.',
+      description: 'Runs a server action when a real button is pressed. Use Find a button above to add one.',
       items: strictObject({
-        deviceTrigger: string({ title: 'Device button', description: 'Button on a Home Assistant device, such as a remote.', maxLength: 500 }),
-        entityId: string({ title: 'Or entity', description: 'Entity to watch instead, such as an event or a helper button.', examples: ['event.desk_button'], maxLength: 255 }),
-        stateEquals: string({ title: 'Entity value', description: 'Only for an entity: the event type or state that counts as a press. Leave empty to accept any change.', examples: ['single'], maxLength: 255 }),
+        name: string({ title: 'Name', description: 'Label for this button, used only here and in the server log.', maxLength: 200 }),
+        signal: string({ title: 'Button', description: 'What the server watches for, as learned by Find a button.', minLength: 1, maxLength: 1000 }),
         action: string({ description: 'Raise a human alert, switch to turns mode, switch to admin mode, or toggle the room-light lock.', enum: ['humanAlert', 'modeTurns', 'modeAdmin', 'lightsLockToggle'] }),
         cooldownMs: integer({ title: 'Cooldown in milliseconds', description: 'Minimum time between accepted presses.', default: 1000, minimum: 0, maximum: 86400000 }),
       }, {
         description: 'One physical button and the server action it runs.',
-        required: ['cooldownMs', 'action'],
+        required: ['action', 'cooldownMs'],
       }),
     },
     [neato.key]: neato.schema,

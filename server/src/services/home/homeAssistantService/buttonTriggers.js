@@ -1,115 +1,144 @@
 // Home Assistant Button Triggers
-// Purpose: Watches the configured device buttons and entities and publishes an event when one is pressed.
+// Purpose: Follows the source of each mapped button and publishes an event when it is pressed.
 const { publishEvent } = require('../../core/eventBus');
 const { HA_BUTTON_EVENT_TYPE } = require('./state');
-const { resolveDeviceTrigger, subscribeToPresses } = require('./deviceTriggers');
+const { encodeSignal, decodeSignal, readEntityChange, readMqttFields, listDeviceTriggers } = require('./signals');
 
 const RETRY_DELAY_MS = 30000;
-// The state of these entities is the time of their last press, and "unknown"
-// only means they have never been pressed.
-const PRESS_TIME_DOMAINS = new Set(['event', 'button', 'input_button']);
 
 function createButtonTriggers({ logger, connection }) {
   let mappings = [];
+  // One subscription per source: several buttons often share an MQTT topic.
   const subscriptions = new Map();
   const errors = new Map();
+  const lastPressed = new Map();
   const lastFired = new Map();
-  // Last real state per entity. An entity without one has not been observed
-  // yet, and its first state is never a press.
+  // Last state per entity. An entity without one has not been observed yet,
+  // and its first state is never a press.
   const baselines = new Map();
   let retryTimer = null;
 
-  function fire(mapping, details) {
+  function getSource(signal) {
+    const [type, ...parts] = decodeSignal(signal);
+    if (type === 'mqtt') return { type, key: `mqtt ${parts[0]}`, topic: parts[0] };
+    if (type === 'device') return { type, key: signal, deviceId: parts[0], signal };
+    return { type, entityId: parts[0] };
+  }
+
+  const getSources = (type) => mappings.flatMap(({ signal }) => {
+    try {
+      const source = getSource(signal);
+      return source.type === type ? [source] : [];
+    } catch {
+      return [];
+    }
+  });
+
+  function handlePress(signal) {
     const now = Date.now();
-    const cooldownKey = [mapping.deviceTrigger, mapping.entityId, mapping.stateEquals, mapping.action].join('|');
-    if (now - (lastFired.get(cooldownKey) || 0) < (mapping.cooldownMs || 0)) return;
-    lastFired.set(cooldownKey, now);
-    logger.info('Home Assistant button action fired', { action: mapping.action, ...details });
-    publishEvent({
-      source: 'homeAssistant',
-      type: HA_BUTTON_EVENT_TYPE,
-      payload: { buttonId: mapping.action, action: mapping.action, firedAt: now, ...details },
+    for (const mapping of mappings) {
+      if (mapping.signal !== signal) continue;
+      lastPressed.set(signal, now);
+      const key = `${signal} ${mapping.action}`;
+      if (now - (lastFired.get(key) || 0) < mapping.cooldownMs) continue;
+      lastFired.set(key, now);
+      logger.info('Home Assistant button action fired', { action: mapping.action, button: mapping.name });
+      publishEvent({
+        source: 'homeAssistant',
+        type: HA_BUTTON_EVENT_TYPE,
+        payload: { buttonId: mapping.action, action: mapping.action, firedAt: now, button: mapping.name },
+      });
+    }
+  }
+
+  async function openSource(source) {
+    if (source.type === 'mqtt') {
+      return connection.subscribe({ type: 'mqtt/subscribe', topic: source.topic }, ({ payload, retain }) => {
+        // A stored message is an old press being replayed.
+        if (retain || !subscriptions.has(source.key)) return;
+        for (const [field, value] of readMqttFields(payload)) {
+          handlePress(encodeSignal('mqtt', source.topic, field, value));
+        }
+      });
+    }
+    const match = (await listDeviceTriggers(connection.request, source.deviceId))
+      .find(({ signal }) => signal === source.signal);
+    if (!match) throw new Error('The device no longer offers this button');
+    return connection.subscribe({ type: 'subscribe_trigger', trigger: match.trigger }, () => {
+      if (subscriptions.has(source.key)) handlePress(source.signal);
     });
   }
 
-  async function subscribeDevice(key) {
+  async function follow(source) {
     const subscription = { unsubscribe: null };
-    subscriptions.set(key, subscription);
+    subscriptions.set(source.key, subscription);
     try {
-      const trigger = await resolveDeviceTrigger(connection, key);
-      const unsubscribe = await subscribeToPresses(connection, trigger, () => {
-        if (subscriptions.get(key) !== subscription) return;
-        mappings.filter((mapping) => mapping.deviceTrigger === key)
-          .forEach((mapping) => fire(mapping, { deviceTrigger: key }));
-      });
-      if (subscriptions.get(key) === subscription) {
+      const unsubscribe = await openSource(source);
+      if (subscriptions.get(source.key) === subscription) {
         subscription.unsubscribe = unsubscribe;
-        errors.delete(key);
+        errors.delete(source.key);
       } else {
         unsubscribe();
       }
     } catch (err) {
-      if (subscriptions.get(key) !== subscription) return;
+      if (subscriptions.get(source.key) !== subscription) return;
       // Integrations can still be loading right after Home Assistant starts.
-      subscriptions.delete(key);
-      errors.set(key, err.message);
-      logger.warn('Failed to watch Home Assistant button', { deviceTrigger: key, error: err.message });
+      subscriptions.delete(source.key);
+      errors.set(source.key, err.message);
+      logger.warn('Failed to follow Home Assistant button', { source: source.key, error: err.message });
       clearTimeout(retryTimer);
-      retryTimer = setTimeout(syncDevices, RETRY_DELAY_MS);
+      retryTimer = setTimeout(syncSources, RETRY_DELAY_MS);
     }
   }
 
-  function syncDevices() {
+  function syncSources() {
     if (!connection.isConnected()) return;
-    const wanted = new Set(mappings.map((mapping) => mapping.deviceTrigger).filter(Boolean));
+    const wanted = new Map([...getSources('mqtt'), ...getSources('device')].map((source) => [source.key, source]));
     for (const [key, subscription] of subscriptions) {
       if (wanted.has(key)) continue;
       subscriptions.delete(key);
       subscription.unsubscribe?.();
     }
-    for (const key of wanted) {
-      if (!subscriptions.has(key)) subscribeDevice(key);
+    for (const [key, source] of wanted) {
+      if (!subscriptions.has(key)) follow(source);
     }
   }
 
   function configure(buttons = []) {
     mappings = buttons;
     errors.clear();
-    syncDevices();
+    syncSources();
   }
 
-  function isPress(entityId, previous, state) {
-    if (previous === undefined || previous === state) return false;
-    return previous !== 'unknown' || PRESS_TIME_DOMAINS.has(entityId.split('.')[0]);
-  }
+  const getEntityIds = () => Array.from(new Set(getSources('entity').map(({ entityId }) => entityId)));
 
   function handleSnapshot(snapshot) {
-    const pressed = new Set();
-    for (const entityId of new Set(mappings.map((mapping) => mapping.entityId).filter(Boolean))) {
-      const state = snapshot[entityId]?.state;
-      // Coming back from unavailable restores an old state instead of a press.
-      if (state === undefined || state === 'unavailable') {
-        baselines.delete(entityId);
-        continue;
-      }
-      if (isPress(entityId, baselines.get(entityId), state)) pressed.add(entityId);
+    for (const entityId of getEntityIds()) {
+      const { state, attributes } = snapshot[entityId] || {};
+      const signal = readEntityChange(entityId, baselines.get(entityId), state, attributes);
       baselines.set(entityId, state);
+      if (signal) handlePress(signal);
     }
-    for (const mapping of mappings) {
-      if (!pressed.has(mapping.entityId)) continue;
-      const { state, attributes } = snapshot[mapping.entityId];
-      const value = mapping.entityId.startsWith('event.') ? attributes.event_type : state;
-      if (mapping.stateEquals && mapping.stateEquals !== String(value)) continue;
-      fire(mapping, { entityId: mapping.entityId, state: value });
-    }
+  }
+
+  function getStatus() {
+    return Object.fromEntries(mappings.map(({ signal }) => {
+      let error = null;
+      try {
+        error = errors.get(getSource(signal).key) || null;
+      } catch (err) {
+        error = err.message;
+      }
+      return [signal, { error, lastPressedAt: lastPressed.get(signal) || null }];
+    }));
   }
 
   return {
     configure,
     handleSnapshot,
-    getEntityIds: () => mappings.map((mapping) => mapping.entityId).filter(Boolean),
-    getErrors: () => Object.fromEntries(errors),
-    start: syncDevices,
+    getEntityIds,
+    getStatus,
+    start: syncSources,
     stop() {
       // A press missed while offline must not fire after reconnecting.
       clearTimeout(retryTimer);

@@ -129,6 +129,29 @@ const migrations = [
       '$.roverLearning.training', '$.roverLearning.driving',
       '$.bandwidthSavings.multiTabProtection', '$.bandwidthSavings.externalSpectatorAccess')`,
   },
+  {
+    version: 7,
+    run(db) {
+      const rows = db.prepare('SELECT id, config_json FROM configuration_revisions').all();
+      const update = db.prepare('UPDATE configuration_revisions SET config_json = ? WHERE id = ?');
+      // Room lights take their type from the entity ID. History is changed too,
+      // so a rollback cannot restore a field the schema now rejects.
+      for (const row of rows) {
+        const config = JSON.parse(row.config_json);
+        const typed = (config.homeAssistant?.entities || []).filter((entity) => Object.hasOwn(entity, 'type'));
+        if (!typed.length) continue;
+        typed.forEach((entity) => { delete entity.type; });
+        update.run(JSON.stringify(config), row.id);
+      }
+    },
+  },
+  {
+    version: 8,
+    // Buttons are now learned from a real press. The old entity and device
+    // mappings cannot be converted, so they must be picked again.
+    sql: `UPDATE configuration_revisions SET config_json = json_set(config_json, '$.homeAssistant.buttons', json('[]'))
+      WHERE json_type(config_json, '$.homeAssistant.buttons') IS NOT NULL`,
+  },
 ];
 
 function applySchemaMigrations(db) {

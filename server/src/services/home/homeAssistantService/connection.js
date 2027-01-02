@@ -48,19 +48,33 @@ function createHomeAssistantConnection({ logger, onConnected, onDisconnected }) 
   // the settings changed is discarded.
   let attempt = 0;
 
+  async function open() {
+    if (!settings.url || !settings.token) throw new Error('Home Assistant url/token missing');
+    const auth = new Auth({
+      hassUrl: settings.url,
+      access_token: settings.token,
+      expires: Date.now() + 1000 * 60 * 60 * 24 * 365 * 10,
+      refresh_token: null,
+      clientId: 'multiroomba-rover',
+    }, null);
+    const opened = await createConnection({ auth, setupRetry: 0 });
+    /*
+      The library opens its own replacement socket after a drop and replays
+      every subscription on it. This server reconnects by itself, so that
+      second socket would deliver every button press twice. Rejecting with
+      ERR_INVALID_AUTH is the one result that makes the library give up.
+    */
+    opened.addEventListener('disconnected', () => {
+      opened.options.createSocket = () => Promise.reject(ERR_INVALID_AUTH);
+    });
+    return opened;
+  }
+
   async function connect() {
     const ownAttempt = ++attempt;
     let delayMs = RECONNECT_DELAY_MS;
     try {
-      if (!settings.url || !settings.token) throw new Error('Home Assistant url/token missing');
-      const auth = new Auth({
-        hassUrl: settings.url,
-        access_token: settings.token,
-        expires: Date.now() + 1000 * 60 * 60 * 24 * 365 * 10,
-        refresh_token: null,
-        clientId: 'multiroomba-rover',
-      }, null);
-      const next = await createConnection({ auth, setupRetry: 0 });
+      const next = await open();
       if (ownAttempt !== attempt) {
         next.close();
         return;
@@ -68,13 +82,6 @@ function createHomeAssistantConnection({ logger, onConnected, onDisconnected }) 
       connection = next;
       lastError = null;
       next.addEventListener('disconnected', () => {
-        /*
-          The library opens its own replacement socket after a drop and replays
-          every subscription on it. This module reconnects by itself, so that
-          second socket would deliver every button press twice. Rejecting with
-          ERR_INVALID_AUTH is the one result that makes the library give up.
-        */
-        next.options.createSocket = () => Promise.reject(ERR_INVALID_AUTH);
         if (connection !== next) return;
         logger.warn('Home Assistant connection lost');
         connection = null;
@@ -151,6 +158,9 @@ function createHomeAssistantConnection({ logger, onConnected, onDisconnected }) 
 
   return {
     configure,
+    // For short heavy listening. Home Assistant drops clients that fall behind,
+    // and that must never interrupt the main connection. The caller closes it.
+    openSeparate: () => open().catch((err) => { throw toError(err); }),
     request,
     subscribe,
     callService,

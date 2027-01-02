@@ -8,7 +8,7 @@ import ConfigurationProblems from '../ConfigurationProblems.jsx';
 import SchemaConfigurationForm from '../SchemaConfigurationForm.jsx';
 import useStickyToolbar from '../useStickyToolbar.js';
 import ButtonFinder from './ButtonFinder.jsx';
-import { DeviceButtonPicker, EntityPicker } from './pickers.jsx';
+import { ButtonSignal, EntityPicker } from './pickers.jsx';
 import { HOME_ASSISTANT_SECTIONS } from './sections.js';
 
 const STATUS_INTERVAL_MS = 5000;
@@ -18,8 +18,7 @@ const SwitchPicker = (props) => <EntityPicker {...props} options={{ ...props.opt
 
 const WIDGETS_BY_PATH = {
   'homeAssistant.entities[].id': LightPicker,
-  'homeAssistant.buttons[].deviceTrigger': DeviceButtonPicker,
-  'homeAssistant.buttons[].entityId': EntityPicker,
+  'homeAssistant.buttons[].signal': ButtonSignal,
   'homeAssistant.lift.upSwitch': SwitchPicker,
   'homeAssistant.lift.downSwitch': SwitchPicker,
   'homeAssistantActivities.items[].id': EntityPicker,
@@ -79,12 +78,12 @@ export default function HomeAssistantSettings({ snapshot, socket, runSensitive, 
     if (connected) loadCatalog();
   }, [connected, loadCatalog]);
 
-  function addButton(source) {
+  function addButton(button) {
     setDraft((current) => ({
       ...current,
       homeAssistant: {
         ...current.homeAssistant,
-        buttons: [...current.homeAssistant.buttons, { ...source, action: 'humanAlert', cooldownMs: 1000 }],
+        buttons: [...current.homeAssistant.buttons, { ...button, action: 'humanAlert', cooldownMs: 1000 }],
       },
     }));
   }
@@ -104,7 +103,7 @@ export default function HomeAssistantSettings({ snapshot, socket, runSensitive, 
     }
   }
 
-  const buttonErrors = Object.entries(status?.buttonErrors || {});
+  const liveData = useMemo(() => ({ ...catalog, buttons: status?.buttons }), [catalog, status]);
 
   return (
     <div ref={editorRef} className="configuration-editor">
@@ -123,12 +122,10 @@ export default function HomeAssistantSettings({ snapshot, socket, runSensitive, 
         <ConfigurationProblems application={snapshot.configurationApplication}
           error={problem?.message || (catalogError && `Could not load choices: ${catalogError}`)}
           validationErrors={problem?.validationErrors || []} />
-        {buttonErrors.map(([key, message]) => (
-          <p key={key} className="text-xs text-amber-200">Button {key.split('/').at(-1)} is not working: {message}</p>
-        ))}
-        <ButtonFinder socket={socket} connected={connected} onAdd={addButton} />
+        <ButtonFinder socket={socket} connected={connected} onAdd={addButton}
+          mappedSignals={draft.homeAssistant.buttons.map(({ signal }) => signal)} />
         <SchemaConfigurationForm schema={schema} value={draft} onChange={setDraft} disabled={saving}
-          liveData={catalog} widgetsByPath={WIDGETS_BY_PATH} configuredSecrets={configuredSecrets}
+          liveData={liveData} widgetsByPath={WIDGETS_BY_PATH} configuredSecrets={configuredSecrets}
           secretOperations={secretOperations} setSecretOperation={(path, operation) => setSecretOperations((current) => {
             const next = { ...current };
             if (operation) next[path] = operation;

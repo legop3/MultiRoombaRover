@@ -8,7 +8,6 @@ const { createHomeAssistantConnection } = require('./connection');
 const { createEntityFeed } = require('./entityFeed');
 const { createButtonTriggers } = require('./buttonTriggers');
 const { createRuntimeEngine } = require('./runtimeEngine');
-const { listButtonDevices } = require('./deviceTriggers');
 const { registerHomeAssistantHooks } = require('./hooks');
 
 const connection = createHomeAssistantConnection({
@@ -64,8 +63,7 @@ module.exports = {
   },
   isConnected: connection.isConnected,
   getConnectionError: connection.getError,
-  getButtonErrors: buttons.getErrors,
-  listButtonDevices: () => listButtonDevices(connection),
+  getButtonStatus: buttons.getStatus,
   callHomeAssistantService,
   // For the administration page and entity publisher, which speak to Home
   // Assistant directly instead of controlling a configured device.

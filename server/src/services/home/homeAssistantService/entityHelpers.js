@@ -1,22 +1,11 @@
 // Home Assistant Entity Helpers
 // Purpose: Normalizes Home Assistant entity config and converts raw snapshots into stable UI state records.
 // Scope: Provides pure helper logic for config loading, entity typing, and state-shape generation.
-function inferType(entityId, explicitType) {
-  if (explicitType === 'light' || explicitType === 'switch') {
-    return explicitType;
-  }
-  const domain = String(entityId || '').split('.')[0];
-  if (domain === 'light') return 'light';
-  return 'switch';
-}
-
-function inferDomain(entityId) {
-  const domain = String(entityId || '').split('.')[0].trim().toLowerCase();
-  return domain || 'switch';
-}
-
-function normalizeConfigEntry({ id, name, type }) {
-  return { id, name: name || null, type: inferType(id, type), domain: inferDomain(id) };
+function normalizeConfigEntry({ id, name }) {
+  // The entity ID already says what the entity is. Anything that is not a
+  // light only gets plain on and off commands.
+  const domain = id.split('.')[0].trim().toLowerCase();
+  return { id, name: name || null, type: domain === 'light' ? 'light' : 'switch', domain };
 }
 
 function clampByte(value) {
