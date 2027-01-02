@@ -113,14 +113,11 @@ RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-runtime,target=/var/cache/libdnf
 # enabled services invoke them after startup. Weak dependencies are
 # deliberately disabled: Fedora otherwise installs desktop portals, graphical
 # themes, and GPU drivers that a headless server neither starts nor uses.
-# Headless Chromium and the emoji font draw replay sidebars from the web UI.
 RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-runtime,target=/var/cache/libdnf5,sharing=locked \
     dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True \
       bluez \
       bluez-libs \
-      chromium-headless \
       ffmpeg \
-      google-noto-color-emoji-fonts \
       gstreamer1 \
       gstreamer1-plugins-bad-free \
       gstreamer1-plugins-base \
@@ -141,7 +138,15 @@ WORKDIR /opt/multirover/server
 # docker-bake.hcl supplies `tts`: runtime-base above plus every speech engine
 # from server/src/services/chat/ttsService/providers/Dockerfile.
 FROM tts AS runtime
+ARG FEDORA_VERSION
 WORKDIR /opt/multirover/server
+# Headless Chromium and the emoji font draw replay sidebars from the web UI.
+# They are installed after TTS because every speech engine builds on
+# runtime-base, so a package change there rebuilds all of them.
+RUN --mount=type=cache,id=dnf-${FEDORA_VERSION}-runtime,target=/var/cache/libdnf5,sharing=locked \
+    dnf install -y --setopt=install_weak_deps=False --setopt=keepcache=True \
+      chromium-headless \
+      google-noto-color-emoji-fonts
 COPY --from=server-dependencies /build/server/node_modules ./node_modules
 COPY --from=native-workers /build/balance-board/balance_board_worker ./src/services/home/balanceBoardService/native/balance_board_worker
 COPY --from=packaged-tools /output/ /
