@@ -1,11 +1,14 @@
 // Complete Configuration Editor
 // Purpose: Connects the one hierarchical configuration form to revision, secret, validation, and save behavior.
 // Scope: Edits and saves one complete configuration document as one immutable revision.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import CardFrame from '../../../ui/CardFrame.jsx';
 import { useConfirm } from '../../../ui/Popup/useConfirm.js';
 import { importAdminConfigurationFile, updateConfiguration } from '../api.js';
 import SchemaConfigurationForm from './SchemaConfigurationForm.jsx';
+import ConfigurationProblems from './ConfigurationProblems.jsx';
+import { HOME_ASSISTANT_SECTIONS } from './homeAssistant/sections.js';
+import useStickyToolbar from './useStickyToolbar.js';
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
@@ -14,7 +17,14 @@ function clone(value) {
 export default function ConfigurationEditor({ snapshot, socket, runSensitive, onSnapshot, onReload }) {
   const confirm = useConfirm();
   const serverValue = snapshot?.configuration?.config;
-  const schema = snapshot?.configuration?.schema;
+  const completeSchema = snapshot?.configuration?.schema;
+  // Home Assistant has its own page. Its values stay in this draft, so saving
+  // here still writes the one complete document.
+  const schema = useMemo(() => completeSchema && {
+    ...completeSchema,
+    properties: Object.fromEntries(Object.entries(completeSchema.properties)
+      .filter(([key]) => !HOME_ASSISTANT_SECTIONS.includes(key))),
+  }, [completeSchema]);
   const revision = snapshot?.configuration?.revision;
   const [draft, setDraft] = useState(() => clone(serverValue));
   const [secretOperations, setSecretOperations] = useState({});
@@ -24,8 +34,7 @@ export default function ConfigurationEditor({ snapshot, socket, runSensitive, on
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [validationErrors, setValidationErrors] = useState([]);
-  const editorRef = useRef(null);
-  const toolbarRef = useRef(null);
+  const { editorRef, toolbarRef } = useStickyToolbar();
 
   useEffect(() => {
     setDraft(clone(serverValue));
@@ -34,35 +43,6 @@ export default function ConfigurationEditor({ snapshot, socket, runSensitive, on
     setConfigurationFile(null);
     setValidationErrors([]);
   }, [revision, serverValue]);
-
-  useEffect(() => {
-    const editor = editorRef.current;
-    const toolbar = toolbarRef.current;
-    if (!editor || !toolbar) return undefined;
-
-    /*
-      The action toolbar can wrap differently at each viewport width, so a
-      fixed CSS offset would eventually let section headings overlap it. Feed
-      its real rendered height into one local CSS variable instead; every
-      sticky configuration CardFrame can then meet the toolbar exactly.
-    */
-    const updateStickyOffset = () => {
-      editor.style.setProperty('--configuration-sticky-top', `${toolbar.offsetHeight}px`);
-    };
-    updateStickyOffset();
-
-    const observer = typeof ResizeObserver === 'function'
-      ? new ResizeObserver(updateStickyOffset)
-      : null;
-    observer?.observe(toolbar);
-    window.addEventListener('resize', updateStickyOffset);
-
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', updateStickyOffset);
-      editor.style.removeProperty('--configuration-sticky-top');
-    };
-  }, [serverValue, schema]);
 
   const dirty = useMemo(
     () => JSON.stringify(draft) !== JSON.stringify(serverValue) || Object.keys(secretOperations).length > 0,
@@ -173,32 +153,12 @@ export default function ConfigurationEditor({ snapshot, socket, runSensitive, on
           </button>
         </div>
       </CardFrame>
-      {snapshot.configurationApplication?.services?.some((service) => service.status === 'failed') ? (
-        <div className="mb-0.5 border border-amber-500/60 bg-amber-950/40 p-1 text-xs text-amber-100">
-          <p className="font-semibold">Configuration was saved, but some services could not reload</p>
-          <ul className="mt-0.5 list-disc space-y-0.25 pl-4">
-            {snapshot.configurationApplication.services
-              .filter((service) => service.status === 'failed')
-              .map((service, index) => <li key={`${service.section}-${index}`}>{service.section}: {service.error}</li>)}
-          </ul>
-        </div>
-      ) : null}
-      {error ? <p className="border border-red-500/60 bg-red-950/40 p-1 text-xs text-red-100">{error}</p> : null}
+      <ConfigurationProblems application={snapshot.configurationApplication} error={error} validationErrors={validationErrors} />
       {notice ? <p className="border border-emerald-500/60 bg-emerald-950/40 p-1 text-sm text-emerald-100">{notice}</p> : null}
-      {validationErrors.length ? (
-        <div className="border border-red-500/60 bg-red-950/40 p-1 text-xs text-red-100">
-          <p className="font-semibold">Configuration could not be saved</p>
-          <ul className="mt-0.5 list-disc space-y-0.25 pl-4">
-            {validationErrors.map((validationError, index) => (
-              <li key={`${validationError.path}-${index}`}>{validationError.path}: {validationError.message}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
       <SchemaConfigurationForm
         schema={schema}
         value={draft}
-        onChange={setDraft}
+        onChange={(next) => setDraft((current) => ({ ...current, ...next }))}
         configuredSecrets={snapshot.configuration.configuredSecrets}
         secretOperations={secretOperations}
         setSecretOperation={setSecretOperation}

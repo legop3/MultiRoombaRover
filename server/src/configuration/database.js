@@ -191,7 +191,8 @@ function createConfigurationDatabase({ databasePath = DEFAULT_DATABASE_PATH } = 
   function restoreConfigurationRevision({ revision, expectedRevision, actor }) {
     const row = db.prepare('SELECT config_json FROM configuration_revisions WHERE id = ?').get(Number(revision));
     if (!row) throw new Error('Configuration revision not found.');
-    const restoredConfig = JSON.parse(row.config_json);
+    // Older revisions predate newer fields; give those their declared defaults.
+    const restoredConfig = normalizeConfig(JSON.parse(row.config_json));
     return commitRevisionTransaction(restoredConfig, {
       expectedRevision,
       actor,

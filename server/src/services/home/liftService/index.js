@@ -23,6 +23,7 @@ function applyLiftConfig(liftConfig = {}) {
   downSwitchId = String(liftConfig.downSwitch || '').trim();
   interlockMs = Math.max(250, Number(liftConfig.interlockMs) || 9000);
   commandCooldownMs = Math.max(interlockMs, Number(liftConfig.commandCooldownMs) || 25000);
+  homeAssistantService.watchEntities('lift', featureEnabled ? [upSwitchId, downSwitchId] : []);
 }
 
 applyLiftConfig(loadConfig().homeAssistant?.lift || {});
@@ -180,8 +181,6 @@ if (!featureEnabled) {
 }
 
 registerConfigurationHandler('homeAssistant', (haConfig = {}) => {
-  // Lift is nested under the Home Assistant section, so it participates in the
-  // same section reload and immediately sees the replacement HA transport.
   applyLiftConfig(haConfig.lift || {});
   emitUpdate();
 });

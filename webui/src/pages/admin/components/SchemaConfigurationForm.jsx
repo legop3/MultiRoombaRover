@@ -13,7 +13,7 @@ import {
 } from './configurationForm/templates.jsx';
 import '../styles.css';
 
-function buildUiSchema(schema, path = '') {
+function buildUiSchema(schema, path = '', widgetsByPath = {}) {
   /*
     `writeOnly` is standard JSON Schema metadata and is the sole reason a field
     needs a special widget. The walk records its dotted path for the existing
@@ -52,21 +52,23 @@ function buildUiSchema(schema, path = '') {
       schema-owned placeholders even though the backend described them.
     */
     return {
-      items: buildUiSchema(schema.items, path ? `${path}[]` : '[]'),
+      items: buildUiSchema(schema.items, path ? `${path}[]` : '[]', widgetsByPath),
     };
   }
 
+  // A page can supply a richer input for particular fields, such as a picker.
+  if (widgetsByPath[path]) placeholder['ui:widget'] = widgetsByPath[path];
   if (schema.type === 'string') placeholder['ui:emptyValue'] = '';
   if (schema.oneOf?.every((option) => Object.hasOwn(option, 'const'))) placeholder['ui:widget'] = 'select';
   if (schema.type !== 'object' || !schema.properties) return placeholder;
   return Object.fromEntries(Object.entries(schema.properties).map(([key, childSchema]) => [
     key,
-    buildUiSchema(childSchema, path ? `${path}.${key}` : key),
+    buildUiSchema(childSchema, path ? `${path}.${key}` : key, widgetsByPath),
   ]));
 }
 
-export default function SchemaConfigurationForm({ schema, value, onChange, configuredSecrets, secretOperations, setSecretOperation, disabled = false, renderFieldAction, renderObjectFooter, liveData }) {
-  const uiSchema = useMemo(() => buildUiSchema(schema), [schema]);
+export default function SchemaConfigurationForm({ schema, value, onChange, configuredSecrets, secretOperations, setSecretOperation, disabled = false, renderFieldAction, renderObjectFooter, liveData, widgetsByPath }) {
+  const uiSchema = useMemo(() => buildUiSchema(schema, '', widgetsByPath), [schema, widgetsByPath]);
   const widgets = useMemo(() => ({ SecretWidget }), []);
   const templates = useMemo(() => ({
     ArrayFieldItemTemplate: ConfigurationArrayItemTemplate,

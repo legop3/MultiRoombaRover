@@ -98,6 +98,18 @@ function speakToRover(roverId, payload, options) {
   send('tts', roverId, payload, options);
 }
 
+// Server announcements stay off private rovers, which may be in someone's room.
+function speakToPublicRovers(text) {
+  for (const record of rovers.values()) {
+    if (record.private?.enabled || !record.meta?.media?.audioPlayback?.enabled) continue;
+    try {
+      speakToRover(String(record.id), { text });
+    } catch (error) {
+      logger.warn('Failed to announce on rover', { roverId: record.id, error: error.message });
+    }
+  }
+}
+
 start();
 
-module.exports = { send, request, events, speakToRover };
+module.exports = { send, request, events, speakToRover, speakToPublicRovers };

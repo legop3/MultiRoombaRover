@@ -102,5 +102,6 @@ setOperatorsOnline(false);
 scheduleIdleTimer();
 
 module.exports = {
+  isServerIdle,
   noteOperatorActivity,
 };

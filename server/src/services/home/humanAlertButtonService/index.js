@@ -4,8 +4,7 @@ const io = require('../../../globals/io');
 const logger = require('../../../globals/logger').child('humanAlertButton');
 const { subscribe, publishEvent } = require('../../core/eventBus');
 const { getMode, MODES, setMode } = require('../../access/modeManager');
-const { speakToRover } = require('../../rovers/roverSpeakerService');
-const roverManager = require('../../rovers/roverManager');
+const { speakToPublicRovers } = require('../../rovers/roverSpeakerService');
 const { toggleLightsLockedOn } = require('../homeAssistantService');
 const { getRoomCameras } = require('../../media/roomCameraService');
 const { getRoomCameraState } = require('../../media/roomCameraService');
@@ -31,18 +30,6 @@ logger.info('HA button actions enabled', {
 function isModeAllowed() {
   const mode = getMode();
   return mode !== MODES.ADMIN && mode !== MODES.LOCKDOWN;
-}
-
-function sendTtsToNonPrivateRovers(text) {
-  const roster = roverManager.getRoster();
-  roster.forEach((entry) => {
-    if (entry?.private?.enabled || !entry?.media?.audioPlayback?.enabled) return;
-    try {
-      speakToRover(String(entry.id), { text });
-    } catch (err) {
-      logger.warn('Failed to send mode TTS', { roverId: entry?.id, error: err.message });
-    }
-  });
 }
 
 function emitDisplayNotice(text) {
@@ -126,7 +113,7 @@ async function handleTrigger(event = {}) {
       { data: { user: { username: 'ha-button:modeTurns' } } },
       { force: true },
     );
-    sendTtsToNonPrivateRovers(MODE_TURNS_TTS);
+    speakToPublicRovers(MODE_TURNS_TTS);
     emitDisplayNotice(MODE_TURNS_TTS);
     return;
   }
@@ -136,7 +123,7 @@ async function handleTrigger(event = {}) {
       { data: { user: { username: 'ha-button:modeAdmin' } } },
       { force: true },
     );
-    sendTtsToNonPrivateRovers(MODE_ADMIN_TTS);
+    speakToPublicRovers(MODE_ADMIN_TTS);
     emitDisplayNotice(MODE_ADMIN_TTS);
     return;
   }
@@ -145,7 +132,7 @@ async function handleTrigger(event = {}) {
       source: 'ha-button:lightsLockToggle',
     });
     const message = lockedOn ? LIGHTS_LOCKED_TTS : LIGHTS_UNLOCKED_TTS;
-    sendTtsToNonPrivateRovers(message);
+    speakToPublicRovers(message);
     emitDisplayNotice(message);
     return;
   }

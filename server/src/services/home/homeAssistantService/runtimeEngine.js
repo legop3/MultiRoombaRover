@@ -8,7 +8,6 @@ const {
   runtime,
 } = require('./state');
 const { normalizeConfigEntry, buildState } = require('./entityHelpers');
-const { loadTriggerConfig, evaluateTriggers } = require('./buttonTriggers');
 const { splitResults } = require('./bulkResults');
 const { createDisco } = require('./disco');
 const { normalizeRgbColor, createBrightRandomRgbColor } = require('./lightColors');
@@ -42,7 +41,7 @@ function entityStateChanged(prev, next) {
 }
 
 function createRuntimeEngine(deps) {
-  const { logger, enabled, haConfig, callHomeAssistantService } = deps;
+  const { logger, callHomeAssistantService } = deps;
   const { startDisco, stopDisco, setDiscoEnding } = createDisco({
     logger,
     assertReady,
@@ -74,33 +73,32 @@ function createRuntimeEngine(deps) {
   }
 
   function assertReady() {
-    if (!enabled) throw new Error('Home Assistant not configured');
-    if (!runtime.connection) throw new Error('Home Assistant not connected');
+    if (!runtime.enabled) throw new Error('Home Assistant not configured');
+    if (!runtime.connected) throw new Error('Home Assistant not connected');
   }
 
   function assertLight(entityId) {
     if (entityConfig.get(entityId)?.type !== 'light') throw new Error('Home Assistant light required');
   }
 
-  function emitUpdate(getState) {
+  function emitUpdate() {
     events.emit('update', getState());
   }
 
-  function emitStatus(getState) {
+  function emitStatus() {
     events.emit('status', getState());
   }
 
-  function loadEntityConfig() {
+  function loadEntityConfig(entities = []) {
     entityConfig.clear();
-    const list = Array.isArray(haConfig?.entities) ? haConfig.entities : [];
-    list.forEach((entry) => {
+    entities.forEach((entry) => {
       const normalized = normalizeConfigEntry(entry);
-      if (normalized) {
-        entityConfig.set(normalized.id, normalized);
-        if (!entityState.has(normalized.id)) {
-          entityState.set(normalized.id, buildState(normalized, null));
-        }
-      }
+      entityConfig.set(normalized.id, normalized);
+      // Rebuild from the last snapshot so a renamed light keeps its state.
+      entityState.set(normalized.id, buildState(normalized, runtime.latestEntitySnapshot[normalized.id]));
+    });
+    entityState.forEach((_, id) => {
+      if (!entityConfig.has(id)) entityState.delete(id);
     });
     logger.info('Loaded Home Assistant entities', {
       count: entityConfig.size,
@@ -220,7 +218,7 @@ function createRuntimeEngine(deps) {
       // Color-capable lights should be forced to white during the lock so the
       // privacy/safety state is visually predictable instead of preserving the
       // previous red/blue/etc. color. The white command also turns the light on.
-      await setLightWhite(entityId, haConfig?.whiteKelvin);
+      await setLightWhite(entityId);
       return { entityId, mode: 'white' };
     } catch (err) {
       // Some Home Assistant light integrations report themselves as lights but
@@ -253,15 +251,15 @@ function createRuntimeEngine(deps) {
   function getState() {
     const entities = Array.from(entityConfig.values()).map((meta) => entityState.get(meta.id) || buildState(meta, null));
     return {
-      enabled,
+      enabled: runtime.enabled,
       connected: runtime.connected,
       entities,
       lightPolicy: getLightPolicyState(),
     };
   }
 
-  function handleEntitySnapshot(snapshot = {}) {
-    runtime.latestEntitySnapshot = snapshot || {};
+  function handleEntitySnapshot(snapshot) {
+    runtime.latestEntitySnapshot = snapshot;
     events.emit('snapshot', runtime.latestEntitySnapshot);
     let changed = false;
     entityConfig.forEach((meta, id) => {
@@ -273,8 +271,7 @@ function createRuntimeEngine(deps) {
         changed = true;
       }
     });
-    if (changed) emitUpdate(getState);
-    evaluateTriggers(snapshot, logger);
+    if (changed) emitUpdate();
   }
 
   async function toggleEntity(entityId, options = {}) {
@@ -318,7 +315,7 @@ function createRuntimeEngine(deps) {
     if (nextLockState != null) stopDisco();
 
     if (runtime.lightsLockState != null) {
-      if (changed && enabled) {
+      if (changed && runtime.enabled) {
         const source = String(options?.source || 'homeAssistant:setLightsLockedOn');
         /*
           A room-light lock is a policy boundary, not an ongoing reconciliation
@@ -350,7 +347,7 @@ function createRuntimeEngine(deps) {
         source: options.source || 'unknown',
       });
     }
-    emitUpdate(getState);
+    emitUpdate();
     return runtime.lightsLockState === 'on';
   }
 
@@ -365,7 +362,6 @@ function createRuntimeEngine(deps) {
 
   return {
     loadEntityConfig,
-    loadTriggerConfig: () => loadTriggerConfig(haConfig, logger),
     handleEntitySnapshot,
     emitStatus,
     getState,

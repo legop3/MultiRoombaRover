@@ -9,7 +9,6 @@ const { onFeatureRequest } = require('../../access/featureAccess');
 function registerHomeAssistantHooks(deps) {
   const {
     logger,
-    getHaConfig,
     isLightControlLocked,
     setLightsLockedOn,
     toggleEntity,
@@ -55,9 +54,7 @@ function registerHomeAssistantHooks(deps) {
     onLightRequest('homeAssistant:toggle', ({ entityId }, options) => toggleEntity(entityId, options));
     onLightRequest('homeAssistant:setState', ({ entityId, state }, options) => setEntityState(entityId, state, options));
     onLightRequest('homeAssistant:lightColor', ({ entityId, colorHex }) => setLightColor(entityId, colorHex));
-    // The white temperature is read per request because this handler is
-    // registered once and survives service reloads.
-    onLightRequest('homeAssistant:lightWhite', ({ entityId }) => setLightWhite(entityId, getHaConfig()?.whiteKelvin));
+    onLightRequest('homeAssistant:lightWhite', ({ entityId }) => setLightWhite(entityId));
   });
 }
 

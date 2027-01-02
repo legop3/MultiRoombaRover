@@ -20,6 +20,7 @@ import NetworkRouterSettings from './components/NetworkRouterSettings.jsx';
 import NetworkHealth from '../network/NetworkHealth.jsx';
 import AdminOverview from './components/AdminOverview.jsx';
 import BackupRestorePanel from './components/BackupRestorePanel.jsx';
+import HomeAssistantSettings from './components/homeAssistant/HomeAssistantSettings.jsx';
 import ConfigurationEditor from './components/ConfigurationEditor.jsx';
 import PasswordConfirmationDialog from './components/PasswordConfirmationDialog.jsx';
 import AlertFeed from '../../features/alerts/AlertFeed/index.jsx';
@@ -31,6 +32,7 @@ const TOP_LEVEL_SECTIONS = [
   { key: 'fleet', label: 'Fleet operations' },
   { key: 'users', label: 'Users' },
   { key: 'configuration', label: 'Configuration', lockdownOnly: true },
+  { key: 'home-assistant', label: 'Home Assistant', lockdownOnly: true },
   { key: 'backup-restore', label: 'Backup and restore', lockdownOnly: true },
 ];
 
@@ -150,6 +152,9 @@ export default function AdminApp() {
     content = <CardFrame title="Loading administration" bodyClassName="p-1 text-sm text-slate-300"><p>{loadingError || 'Loading configuration and audit state…'}</p></CardFrame>;
   } else if (activeSection === 'configuration') {
     content = <ConfigurationEditor snapshot={snapshot} socket={socket} runSensitive={runSensitive} onSnapshot={setSnapshot} onReload={loadSnapshot} />;
+  } else if (activeSection === 'home-assistant') {
+    content = <HomeAssistantSettings key={snapshot.configuration.revision} snapshot={snapshot}
+      socket={socket} runSensitive={runSensitive} onSnapshot={setSnapshot} />;
   } else if (activeSection === 'backup-restore') {
     content = <BackupRestorePanel socket={socket} runSensitive={runSensitive} />;
   } else {

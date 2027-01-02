@@ -15,16 +15,12 @@ require('./src/helpers/sensorDecoder');
 
 require('./src/services/notices/alertService');
 require('./src/services/access/authService');
-// Setup remains available only until the first lockdown administrator exists;
-// the administrative configuration gateway then owns all subsequent changes.
 require('./src/services/admin/setupService');
 require('./src/services/admin/adminConfigurationService');
 require('./src/services/core/eventBus');
 require('./src/services/access/modeManager');
 require('./src/services/access/lockdownGuard');
 require('./src/services/rovers/roverManager');
-// Help monitoring subscribes to roverManager telemetry before assignment and
-// session services begin consuming the resulting roster state.
 require('./src/services/rovers/roverHelpService');
 require('./src/services/rovers/commandService');
 require('./src/services/rovers/roverConnectionService');
@@ -56,6 +52,8 @@ require('./src/services/home/homeAssistantService');
 require('./src/services/home/idleService');
 require('./src/services/home/neatoService');
 require('./src/services/home/liftService');
+require('./src/services/home/homeAssistantPublisherService');
+require('./src/services/home/homeAssistantAdminService');
 require('./src/services/rovers/roverSpeakerService/admin');
 require('./src/services/rovers/roverSpeakerService/sources/mic');
 require('./src/services/rovers/roverSpeakerService/sources/files');
@@ -67,8 +65,6 @@ require('./src/services/core/sessionService');
 require('./src/services/rovers/batteryManager');
 require('./src/services/rovers/roverLearningService');
 require('./src/services/media/replayEngineV2');
-// Replay delivery is a core service. It must subscribe before the optional
-// Discord feature so web requests always have a local delivery path.
 require('./src/services/media/replayDeliveryService');
 require('./src/services/chat/discordBotService');
 backupRestoreService.register();

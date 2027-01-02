@@ -1,92 +1,76 @@
 // Home Assistant Service
-// Purpose: Composes Home Assistant transport, runtime automation engine, and event/socket hooks.
-// Scope: Exposes stable room-control APIs while delegating internals to focused modules.
+// Purpose: Composes the shared connection, entity feed, room lights, and button triggers.
+// Scope: Applies configuration changes in place; only connection settings cause a reconnect.
 const logger = require('../../../globals/logger').child('homeAssistantService');
 const { loadConfig, registerConfigurationHandler } = require('../../../configuration');
-const { events } = require('./state');
+const { events, runtime } = require('./state');
+const { createHomeAssistantConnection } = require('./connection');
+const { createEntityFeed } = require('./entityFeed');
+const { createButtonTriggers } = require('./buttonTriggers');
 const { createRuntimeEngine } = require('./runtimeEngine');
-const { createTransport } = require('./transport');
+const { listButtonDevices } = require('./deviceTriggers');
 const { registerHomeAssistantHooks } = require('./hooks');
 
-let current;
-
-function createHomeAssistantRuntime(haConfig = {}) {
-  const enabled = Boolean(haConfig.enabled);
-  let callHomeAssistantServiceImpl = async () => {
-    throw new Error('Home Assistant not connected');
-  };
-  const runtimeEngine = createRuntimeEngine({
-    logger,
-    enabled,
-    haConfig,
-    callHomeAssistantService: (...args) => callHomeAssistantServiceImpl(...args),
-  });
-  const transport = createTransport({
-    logger,
-    enabled,
-    haConfig,
-    onSnapshot: runtimeEngine.handleEntitySnapshot,
-    onStatus: () => runtimeEngine.emitStatus(runtimeEngine.getState),
-  });
-  callHomeAssistantServiceImpl = transport.callHomeAssistantService;
-  runtimeEngine.loadEntityConfig();
-  runtimeEngine.loadTriggerConfig();
-  if (enabled) {
-    // A service reload creates one fresh transport with the new credentials and
-    // entity schema. Disabled installations perform no network work.
-    transport.connect();
-  }
-  return { enabled, haConfig, runtimeEngine, transport };
-}
-
-function replaceHomeAssistantRuntime(haConfig) {
-  current?.runtimeEngine.stopDisco();
-  current?.transport.disconnect();
-  current = createHomeAssistantRuntime(haConfig);
-}
-
-replaceHomeAssistantRuntime(loadConfig().homeAssistant || {});
-
-/*
-  Browser and mode hooks are registered exactly once. Their delegates resolve
-  `current` for every call, so a configuration save does not duplicate socket
-  listeners while still routing existing connections into the new runtime.
-*/
-registerHomeAssistantHooks({
+const connection = createHomeAssistantConnection({
   logger,
-  getHaConfig: () => current.haConfig,
-  isLightControlLocked: (...args) => current.runtimeEngine.isLightControlLocked(...args),
-  setLightsLockedOn: (...args) => current.runtimeEngine.setLightsLockedOn(...args),
-  toggleEntity: (...args) => current.runtimeEngine.toggleEntity(...args),
-  setEntityState: (...args) => current.runtimeEngine.setEntityState(...args),
-  setLightColor: (...args) => current.runtimeEngine.setLightColor(...args),
-  setLightWhite: (...args) => current.runtimeEngine.setLightWhite(...args),
+  onConnected() {
+    runtime.connected = true;
+    engine.emitStatus();
+    feed.start();
+    buttons.start();
+  },
+  onDisconnected() {
+    runtime.connected = false;
+    feed.stop();
+    buttons.stop();
+    engine.stopDisco();
+    engine.emitStatus();
+  },
 });
 
-registerConfigurationHandler('homeAssistant', (haConfig) => {
-  replaceHomeAssistantRuntime(haConfig || {});
+async function callHomeAssistantService(domain, service, serviceData = {}) {
+  logger.info('Home Assistant outbound service call', { domain, service, serviceData });
+  await connection.callService(domain, service, serviceData);
+}
+
+const engine = createRuntimeEngine({ logger, callHomeAssistantService });
+const buttons = createButtonTriggers({ logger, connection });
+const feed = createEntityFeed({
+  logger,
+  connection,
+  onSnapshot(snapshot) {
+    engine.handleEntitySnapshot(snapshot);
+    buttons.handleSnapshot(snapshot);
+  },
 });
+
+function applyConfig(haConfig = {}) {
+  runtime.enabled = Boolean(haConfig.enabled);
+  engine.loadEntityConfig(haConfig.entities);
+  buttons.configure(haConfig.buttons);
+  feed.watch('roomLights', engine.getControllableEntityIds());
+  feed.watch('buttons', buttons.getEntityIds());
+  connection.configure(haConfig);
+}
+
+applyConfig(loadConfig().homeAssistant);
+registerConfigurationHandler('homeAssistant', applyConfig);
+registerHomeAssistantHooks({ logger, ...engine });
 
 module.exports = {
-  getState: (...args) => current.runtimeEngine.getState(...args),
-  isConnected: (...args) => current.transport.isConnected(...args),
+  ...engine,
   get enabled() {
-    return current.enabled;
+    return runtime.enabled;
   },
-  getLightPolicyState: (...args) => current.runtimeEngine.getLightPolicyState(...args),
-  isLightControlLocked: (...args) => current.runtimeEngine.isLightControlLocked(...args),
-  getRawEntitySnapshot: (...args) => current.runtimeEngine.getRawEntitySnapshot(...args),
-  getControllableEntityIds: (...args) => current.runtimeEngine.getControllableEntityIds(...args),
-  callHomeAssistantService: (...args) => current.transport.callHomeAssistantService(...args),
-  toggleEntity: (...args) => current.runtimeEngine.toggleEntity(...args),
-  setEntityState: (...args) => current.runtimeEngine.setEntityState(...args),
-  setLightColor: (...args) => current.runtimeEngine.setLightColor(...args),
-  setLightWhite: (...args) => current.runtimeEngine.setLightWhite(...args),
-  setAllControllableEntitiesState: (...args) => current.runtimeEngine.setAllControllableEntitiesState(...args),
-  setRandomColorScene: (...args) => current.runtimeEngine.setRandomColorScene(...args),
-  startDisco: (...args) => current.runtimeEngine.startDisco(...args),
-  stopDisco: (...args) => current.runtimeEngine.stopDisco(...args),
-  setLightsLockedOn: (...args) => current.runtimeEngine.setLightsLockedOn(...args),
-  toggleLightsLockedOn: (...args) => current.runtimeEngine.toggleLightsLockedOn(...args),
+  isConnected: connection.isConnected,
+  getConnectionError: connection.getError,
+  getButtonErrors: buttons.getErrors,
+  listButtonDevices: () => listButtonDevices(connection),
+  callHomeAssistantService,
+  // For the administration page and entity publisher, which speak to Home
+  // Assistant directly instead of controlling a configured device.
+  homeAssistantConnection: connection,
+  // Features must name the entities they read; nothing else is delivered.
+  watchEntities: feed.watch,
   homeAssistantEvents: events,
 };

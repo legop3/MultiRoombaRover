@@ -1,68 +1,122 @@
 // Home Assistant Button Triggers
-// Purpose: Watches the configured entities and publishes a button event when one of them changes.
-const { getMode } = require('../../access/modeManager');
+// Purpose: Watches the configured device buttons and entities and publishes an event when one is pressed.
 const { publishEvent } = require('../../core/eventBus');
-const { triggerConfig, triggerRuntime, HA_BUTTON_EVENT_TYPE } = require('./state');
-const { normalizeTriggerEntry } = require('./entityHelpers');
+const { HA_BUTTON_EVENT_TYPE } = require('./state');
+const { resolveDeviceTrigger, subscribeToPresses } = require('./deviceTriggers');
 
-function newTriggerState() {
-  return { lastFiredAt: 0, lastState: null, lastChanged: null };
-}
+const RETRY_DELAY_MS = 30000;
+// The state of these entities is the time of their last press, and "unknown"
+// only means they have never been pressed.
+const PRESS_TIME_DOMAINS = new Set(['event', 'button', 'input_button']);
 
-function loadTriggerConfig(haConfig, logger) {
-  triggerConfig.length = 0;
-  const list = Array.isArray(haConfig?.buttons) ? haConfig.buttons : [];
-  list.forEach((entry, index) => {
-    const normalized = normalizeTriggerEntry(entry, index);
-    if (!normalized) return;
-    triggerConfig.push(normalized);
-    if (!triggerRuntime.has(normalized.runtimeKey)) {
-      triggerRuntime.set(normalized.runtimeKey, newTriggerState());
+function createButtonTriggers({ logger, connection }) {
+  let mappings = [];
+  const subscriptions = new Map();
+  const errors = new Map();
+  const lastFired = new Map();
+  // Last real state per entity. An entity without one has not been observed
+  // yet, and its first state is never a press.
+  const baselines = new Map();
+  let retryTimer = null;
+
+  function fire(mapping, details) {
+    const now = Date.now();
+    const cooldownKey = [mapping.deviceTrigger, mapping.entityId, mapping.stateEquals, mapping.action].join('|');
+    if (now - (lastFired.get(cooldownKey) || 0) < (mapping.cooldownMs || 0)) return;
+    lastFired.set(cooldownKey, now);
+    logger.info('Home Assistant button action fired', { action: mapping.action, ...details });
+    publishEvent({
+      source: 'homeAssistant',
+      type: HA_BUTTON_EVENT_TYPE,
+      payload: { buttonId: mapping.action, action: mapping.action, firedAt: now, ...details },
+    });
+  }
+
+  async function subscribeDevice(key) {
+    const subscription = { unsubscribe: null };
+    subscriptions.set(key, subscription);
+    try {
+      const trigger = await resolveDeviceTrigger(connection, key);
+      const unsubscribe = await subscribeToPresses(connection, trigger, () => {
+        if (subscriptions.get(key) !== subscription) return;
+        mappings.filter((mapping) => mapping.deviceTrigger === key)
+          .forEach((mapping) => fire(mapping, { deviceTrigger: key }));
+      });
+      if (subscriptions.get(key) === subscription) {
+        subscription.unsubscribe = unsubscribe;
+        errors.delete(key);
+      } else {
+        unsubscribe();
+      }
+    } catch (err) {
+      if (subscriptions.get(key) !== subscription) return;
+      // Integrations can still be loading right after Home Assistant starts.
+      subscriptions.delete(key);
+      errors.set(key, err.message);
+      logger.warn('Failed to watch Home Assistant button', { deviceTrigger: key, error: err.message });
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(syncDevices, RETRY_DELAY_MS);
     }
-  });
-  logger.info('Loaded Home Assistant buttons', { count: triggerConfig.length });
-}
+  }
 
-function dispatchButtonAction(trigger, runtimeState, payload, logger) {
-  const now = Date.now();
-  const mode = String(getMode() || '').toLowerCase();
-  if (trigger.allowedModes?.length && !trigger.allowedModes.includes(mode)) return;
-  if (trigger.cooldownMs > 0 && now - runtimeState.lastFiredAt < trigger.cooldownMs) return;
-  runtimeState.lastFiredAt = now;
-  const basePayload = {
-    buttonId: trigger.action,
-    action: trigger.action,
-    firedAt: now,
-    ...payload,
-    ...(trigger.payload || {}),
+  function syncDevices() {
+    if (!connection.isConnected()) return;
+    const wanted = new Set(mappings.map((mapping) => mapping.deviceTrigger).filter(Boolean));
+    for (const [key, subscription] of subscriptions) {
+      if (wanted.has(key)) continue;
+      subscriptions.delete(key);
+      subscription.unsubscribe?.();
+    }
+    for (const key of wanted) {
+      if (!subscriptions.has(key)) subscribeDevice(key);
+    }
+  }
+
+  function configure(buttons = []) {
+    mappings = buttons;
+    errors.clear();
+    syncDevices();
+  }
+
+  function isPress(entityId, previous, state) {
+    if (previous === undefined || previous === state) return false;
+    return previous !== 'unknown' || PRESS_TIME_DOMAINS.has(entityId.split('.')[0]);
+  }
+
+  function handleSnapshot(snapshot) {
+    const pressed = new Set();
+    for (const entityId of new Set(mappings.map((mapping) => mapping.entityId).filter(Boolean))) {
+      const state = snapshot[entityId]?.state;
+      // Coming back from unavailable restores an old state instead of a press.
+      if (state === undefined || state === 'unavailable') {
+        baselines.delete(entityId);
+        continue;
+      }
+      if (isPress(entityId, baselines.get(entityId), state)) pressed.add(entityId);
+      baselines.set(entityId, state);
+    }
+    for (const mapping of mappings) {
+      if (!pressed.has(mapping.entityId)) continue;
+      const { state, attributes } = snapshot[mapping.entityId];
+      const value = mapping.entityId.startsWith('event.') ? attributes.event_type : state;
+      if (mapping.stateEquals && mapping.stateEquals !== String(value)) continue;
+      fire(mapping, { entityId: mapping.entityId, state: value });
+    }
+  }
+
+  return {
+    configure,
+    handleSnapshot,
+    getEntityIds: () => mappings.map((mapping) => mapping.entityId).filter(Boolean),
+    getErrors: () => Object.fromEntries(errors),
+    start: syncDevices,
+    stop() {
+      // A press missed while offline must not fire after reconnecting.
+      clearTimeout(retryTimer);
+      subscriptions.clear();
+      baselines.clear();
+    },
   };
-  logger.info('Home Assistant button action fired', {
-    action: trigger.action,
-    source: 'entity',
-    entityId: payload.entityId,
-  });
-  publishEvent({ source: 'homeAssistant', type: HA_BUTTON_EVENT_TYPE, payload: basePayload });
 }
 
-function evaluateTriggers(snapshot, logger) {
-  triggerConfig.forEach((trigger) => {
-    const runtimeState = triggerRuntime.get(trigger.runtimeKey);
-    const raw = snapshot?.[trigger.entityId] || null;
-    const state = raw?.state ?? null;
-    const lastChanged = raw?.last_changed ?? null;
-    const changed = runtimeState.lastState !== state || runtimeState.lastChanged !== lastChanged;
-    runtimeState.lastState = state;
-    runtimeState.lastChanged = lastChanged;
-    if (!raw || !changed) return;
-    if (trigger.stateEquals != null && String(trigger.stateEquals) !== String(state)) return;
-    dispatchButtonAction(trigger, runtimeState, {
-      entityId: trigger.entityId,
-      state,
-      attributes: raw.attributes || {},
-      lastChanged,
-      lastUpdated: raw.last_updated || null,
-    }, logger);
-  });
-}
-
-module.exports = { loadTriggerConfig, evaluateTriggers };
+module.exports = { createButtonTriggers };

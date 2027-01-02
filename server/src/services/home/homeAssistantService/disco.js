@@ -37,7 +37,7 @@ function createDisco({
       }
       return;
     }
-    if (!runtime.connection) return;
+    if (!runtime.connected) return;
 
     getColorLightIds().forEach((id) => {
       if (run.pending.has(id)) return;

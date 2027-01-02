@@ -34,6 +34,11 @@ export const createFullBackup = (socket) => emitAdminRequest(socket, 'backupRest
 export const createRestoreUpload = (socket) => emitAdminRequest(socket, 'backupRestore:createRestoreUpload');
 export const confirmFullRestore = (socket, restoreId) => emitAdminRequest(socket, 'backupRestore:confirmRestore', { restoreId });
 
+export const getHomeAssistantStatus = (socket) => emitAdminRequest(socket, 'homeAssistantAdmin:status');
+export const getHomeAssistantCatalog = (socket) => emitAdminRequest(socket, 'homeAssistantAdmin:catalog');
+export const listenForHomeAssistantButtons = (socket) => emitAdminRequest(socket, 'homeAssistantAdmin:listen');
+export const stopListeningForHomeAssistantButtons = (socket) => emitAdminRequest(socket, 'homeAssistantAdmin:stopListening');
+
 export const getSetupStatus = (socket) => emitAdminRequest(socket, 'setup:status');
 export const createFirstAdministrator = (socket, payload) => emitAdminRequest(socket, 'setup:createAdministrator', payload);
 export const importConfigurationFile = (socket, payload) => emitAdminRequest(socket, 'setup:importConfigurationFile', payload);

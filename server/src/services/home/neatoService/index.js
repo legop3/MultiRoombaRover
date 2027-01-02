@@ -79,6 +79,8 @@ function applyNeatoConfig(neatoConfig = {}) {
     { title: 'Neato robot error', entityId: ENTITY_IDS.textSensors.robotError },
     { title: 'Neato external power', entityId: ENTITY_IDS.binarySensors.extPowerPresent },
   ];
+  homeAssistantService.watchEntities('neato', featureEnabled
+    ? Object.values(ENTITY_IDS).flatMap((group) => Object.values(group)) : []);
 }
 
 applyNeatoConfig(loadConfig().homeAssistant?.neato || {});
@@ -166,8 +168,6 @@ function requiredEntityIds() {
 
 function buildState() {
   const configured = Boolean(device);
-  // Home Assistant may have replaced its transport since this service module
-  // loaded, so readiness must be resolved from the live service object.
   const haConnected = homeAssistantService.isConnected();
   const requiredIds = requiredEntityIds();
   const entitiesAvailable = requiredIds.length > 0 && requiredIds.every((id) => isEntityAvailable(id));
@@ -355,8 +355,11 @@ if (!featureEnabled) {
 }
 
 registerConfigurationHandler('homeAssistant', (haConfig = {}) => {
+  const previousDevice = device;
   applyNeatoConfig(haConfig.neato || {});
-  alertBaselines.clear();
+  // Keep the baselines when other Home Assistant settings change, or the next
+  // real Neato transition would be mistaken for startup state.
+  if (device !== previousDevice) alertBaselines.clear();
   emitUpdate();
 });
 

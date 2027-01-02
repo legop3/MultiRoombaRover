@@ -1,5 +1,5 @@
 // Home Assistant Entity Helpers
-// Purpose: Normalizes Home Assistant entity/button config and converts raw snapshots into stable UI state records.
+// Purpose: Normalizes Home Assistant entity config and converts raw snapshots into stable UI state records.
 // Scope: Provides pure helper logic for config loading, entity typing, and state-shape generation.
 function inferType(entityId, explicitType) {
   if (explicitType === 'light' || explicitType === 'switch') {
@@ -15,39 +15,8 @@ function inferDomain(entityId) {
   return domain || 'switch';
 }
 
-function normalizeConfigEntry(entry) {
-  if (!entry) return null;
-  const id = entry.id || entry.entityId || entry.entity_id;
-  if (!id) return null;
-  const type = inferType(id, entry.type);
-  const domain = inferDomain(id);
-  const name = entry.name || null;
-  return { id: String(id), name, type, domain };
-}
-
-function normalizeTriggerEntry(entry, index) {
-  if (!entry || typeof entry !== 'object') return null;
-  const action = String(entry.action || '').trim();
-  if (!action) return null;
-  const entityId = String(entry.entityId || entry.entity_id || '').trim();
-  if (!entityId) return null;
-  const stateEqualsRaw = entry.stateEquals ?? entry.state_equals;
-  const stateEquals =
-    stateEqualsRaw === null || stateEqualsRaw === undefined ? null : String(stateEqualsRaw).trim();
-  const runtimeKey = `${action}::entity::${entityId}::${stateEquals || '*'}::${index}`;
-  const cooldownMs = Number.isFinite(Number(entry.cooldownMs)) ? Math.max(0, Number(entry.cooldownMs)) : 0;
-  const allowedModes = Array.isArray(entry.allowedModes)
-    ? entry.allowedModes.map((mode) => String(mode || '').trim().toLowerCase()).filter(Boolean)
-    : null;
-  return {
-    runtimeKey,
-    entityId,
-    action,
-    stateEquals,
-    payload: entry.payload && typeof entry.payload === 'object' ? entry.payload : {},
-    cooldownMs,
-    allowedModes,
-  };
+function normalizeConfigEntry({ id, name, type }) {
+  return { id, name: name || null, type: inferType(id, type), domain: inferDomain(id) };
 }
 
 function clampByte(value) {
@@ -178,6 +147,5 @@ function buildState(meta, raw) {
 
 module.exports = {
   normalizeConfigEntry,
-  normalizeTriggerEntry,
   buildState,
 };

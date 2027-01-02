@@ -13,7 +13,14 @@ const { getMode, modeEvents } = require('../../access/modeManager');
 const logger = require('../../../globals/logger').child('homeAssistantActivitiesService');
 
 const events = new EventEmitter();
-let config = loadConfig().homeAssistantActivities;
+let config;
+
+function applyConfig(next) {
+  config = next;
+  ha.watchEntities('activities', config.enabled ? config.items.map((item) => item.id) : []);
+}
+
+applyConfig(loadConfig().homeAssistantActivities);
 const locks = createLocks();
 // A replacement connection must deliver its own snapshot before accepting
 // writes; cached metadata may belong to the previously configured HA server.
@@ -32,10 +39,12 @@ let automationRevision = 0;
 function refreshAutomation() {
   const mode = getMode();
   const locked = mode === 'admin' || mode === 'lockdown';
+  // Keep the last state while HA is away, so a reconnect only runs automations
+  // when the mode or activity really changed in the meantime.
+  if (!config.enabled || !snapshotReady || !ha.isConnected()) return;
   // Remember transitions, not entity values: HA updates and extra connections
   // must not repeatedly press buttons or undo a manual admin adjustment.
-  const state = config.enabled && snapshotReady && ha.isConnected()
-    ? (locked ? mode : operatorsOnline ? 'online' : null) : null;
+  const state = locked ? mode : operatorsOnline ? 'online' : null;
   if (state === lastAutomationState) return;
   lastAutomationState = state;
   const revision = ++automationRevision;
@@ -91,7 +100,7 @@ ha.homeAssistantEvents.on('status', () => {
   refreshAutomation();
 });
 registerConfigurationHandler('homeAssistantActivities', (next) => {
-  config = next;
+  applyConfig(next);
   emitUpdate();
   refreshAutomation();
 });
