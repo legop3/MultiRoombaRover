@@ -7,7 +7,6 @@ import { PTZ_CAMERA_ID } from '../../lib/ptzCamera.js';
 import { useSessionActions, useSessionSelector } from '../../core/session/SessionContext.jsx';
 import { useSharedClock } from '../../hooks/useSharedClock.js';
 import { isFeatureEnabled } from '../../lib/features.js';
-const PTZ_DEFAULT_COLOR = '#387bf8';
 
 function formatRemaining(deadline, now) {
   const remaining = Math.max(0, Math.ceil((Number(deadline || 0) - now) / 1000));
@@ -73,7 +72,7 @@ export default function PtzQueueCard() {
             target={{
               id: ptz?.id || PTZ_CAMERA_ID,
               name: ptz?.name || 'PTZ Camera',
-              color: ptz?.color || PTZ_DEFAULT_COLOR,
+              colors: ptz?.colors,
             }}
             turn={ptz?.turn}
             selfId={selfId}

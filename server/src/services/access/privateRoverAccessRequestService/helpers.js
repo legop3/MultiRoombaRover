@@ -35,7 +35,7 @@ function listClosedPrivateRovers() {
     .map((record) => ({
       id: String(record.id),
       name: record.meta?.name || record.id,
-      color: record.meta?.color || null,
+      colors: record.meta?.colors || null,
     }))
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
 }

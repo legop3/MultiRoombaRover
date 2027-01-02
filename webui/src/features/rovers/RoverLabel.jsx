@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useSessionSelector } from '../../core/session/SessionContext.jsx';
-import { roverNameChromeStyle } from './roverColor.js';
+import { roverNameChromeStyle, roverTextColor } from './roverColor.js';
 import { classNames } from '../../lib/classNames.js';
 
 function resolveText({ rover, name, fallback, roverId, rosterEntry }) {
@@ -25,7 +25,7 @@ export default function RoverLabel({
   rover = null,
   roverId = null,
   name = null,
-  color = null,
+  colors = null,
   fallback = null,
   className = '',
   as: Component = 'span',
@@ -37,7 +37,7 @@ export default function RoverLabel({
     const roster = Array.isArray(state.session?.roster) ? state.session.roster : [];
     return roster.find((entry) => String(entry?.id) === String(resolvedRoverId)) || null;
   });
-  const resolvedColor = color ?? rover?.color ?? rosterEntry?.color ?? null;
+  const resolvedColors = colors ?? rover?.colors ?? rosterEntry?.colors ?? null;
   const label = useMemo(
     () => resolveText({ rover, name, fallback, roverId: resolvedRoverId, rosterEntry }),
     [fallback, name, resolvedRoverId, rosterEntry, rover],
@@ -46,10 +46,10 @@ export default function RoverLabel({
   return (
     <Component
       className={classNames(
-        'inline-block rounded-sm border border-transparent px-1 py-px font-semibold text-white',
+        'inline-block rounded-sm border border-transparent px-1 py-px font-semibold',
         className,
       )}
-      style={roverNameChromeStyle(resolvedColor, 0.5) || undefined}
+      style={{ ...roverNameChromeStyle(resolvedColors, 0.5), color: roverTextColor(resolvedColors) }}
       {...props}
     >
       {label}

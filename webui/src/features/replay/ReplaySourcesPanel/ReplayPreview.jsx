@@ -1,11 +1,12 @@
 // Replay Preview
 // Purpose: A tiny rolling film strip of what a replay would contain if it were requested now.
+import RoverLabel from '../../rovers/RoverLabel.jsx';
 import { useSharedClock } from '../../../hooks/useSharedClock.js';
 import useReplayPreview from './useReplayPreview.js';
 
 const MAX_ROWS = 3;
 
-function PreviewRow({ label, frames, durationMs, now }) {
+function PreviewRow({ source, showLabel, frames, durationMs, now }) {
   return (
     <div className="relative h-7 overflow-hidden rounded-sm bg-black">
       {frames.map((frame) => (
@@ -20,7 +21,13 @@ function PreviewRow({ label, frames, durationMs, now }) {
           style={{ transform: `translateX(${Math.min(0, ((frame.at - now) / durationMs) * 600)}%)` }}
         />
       ))}
-      {label ? <span className="absolute top-0 left-0 max-w-1/2 truncate rounded-br-sm bg-black/70 px-0.5 text-[0.6rem] leading-tight">{label}</span> : null}
+      {showLabel ? (
+        <span className={`absolute top-0 left-0 flex max-w-1/2 rounded-br-sm bg-black/70 text-[0.6rem] leading-tight ${source.type === 'rover' ? '' : 'px-0.5'}`}>
+          {source.type === 'rover'
+            ? <RoverLabel name={source.label} colors={source.colors} fallback={source.id} className="min-w-0 truncate" />
+            : <span className="truncate">{source.label}</span>}
+        </span>
+      ) : null}
       {!frames.length ? <span className="absolute inset-0 flex items-center justify-center text-[0.65rem] text-slate-400">No preview</span> : null}
     </div>
   );
@@ -37,7 +44,8 @@ export default function ReplayPreview({ sources, durationMs }) {
       {rows.map((source) => (
         <PreviewRow
           key={source.key}
-          label={sources.length > 1 ? source.label : ''}
+          source={source}
+          showLabel={sources.length > 1}
           frames={frames.filter((frame) => frame.key === source.key)}
           durationMs={durationMs}
           now={now}

@@ -156,7 +156,7 @@ export function TurnPod({ turns, compact = false, spectator = false, lastControl
         openLabel={labels.showName}
         closeLabel={labels.hideName}
       >
-          <RoverLabel name={target.name} color={target.color} fallback={target.fallback} className="px-2 py-1 text-base" />
+          <RoverLabel name={target.name} colors={target.colors} fallback={target.fallback} className="px-2 py-1 text-base" />
           {children}
       </ExpansionPanel>
     </div>

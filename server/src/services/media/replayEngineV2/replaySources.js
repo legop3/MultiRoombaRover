@@ -13,7 +13,7 @@ function getReplaySources(socket = null) {
       type: 'rover',
       id: String(rover.id),
       label: rover.name || rover.id,
-      color: rover.color || null,
+      colors: rover.colors || null,
     }));
 
   const roomSources = getRoomCameras().map((camera) => ({

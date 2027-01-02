@@ -69,7 +69,7 @@ function ChatIdentity({ message }) {
         <RoverLabel
           roverId={message.roverId}
           name={message.operatingModeDisplay?.name || message.roverName}
-          color={message.operatingModeDisplay?.color || message.roverColor}
+          colors={message.operatingModeDisplay?.colors || message.roverColors}
           fallback={message.roverId}
           className="shrink-0 text-[0.7rem]"
         />

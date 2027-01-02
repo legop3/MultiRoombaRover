@@ -66,7 +66,7 @@ To install roverd on your pi:
 3. run this: `wget -O bootstrap.sh https://raw.githubusercontent.com/legop3/MultiRoombaRover/HEAD/rover/bootstrap.sh
 sudo bash bootstrap.sh`
 
-Edit the `/etc/roverd.yaml` config file to change settings like your rover's name, color, and set the server IP.
+Edit the `/etc/roverd.yaml` config file to change settings like your rover's name, colors, and set the server IP.
 
 
 ## Setting up the server

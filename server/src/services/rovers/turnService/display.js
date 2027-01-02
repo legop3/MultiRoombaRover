@@ -20,7 +20,7 @@ function buildRoverTurn({ rover, mode, socketId, turnInfo, activeDriverId, users
   const turnsAhead = enabled ? (userIndex - currentIndex + queue.length) % queue.length : null;
   const display = describeQueue(queue, currentDriverId, users);
   return {
-    target: { id: rover.id, name: rover.name, color: rover.color, fallback: rover.id },
+    target: { id: rover.id, name: rover.name, colors: rover.colors, fallback: rover.id },
     ...display,
     // Null distinguishes a rover that has never had a queue from an empty queue.
     queue: turnInfo ? display.queue : null,

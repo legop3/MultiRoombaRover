@@ -12,7 +12,7 @@ function DriverRow({ driver }) {
     <div className="surface relative flex items-center gap-0.5 overflow-hidden text-sm">
       <BatteryBar visual={battery} />
       <span className="relative min-w-0 flex-1 truncate font-semibold">{driver.nickname}</span>
-      <RoverLabel name={driver.roverName} color={driver.roverColor} className="relative shrink-0 text-xs" />
+      <RoverLabel name={driver.roverName} colors={driver.roverColors} className="relative shrink-0 text-xs" />
       <span className="relative shrink-0 text-xs">{battery.available ? `${battery.percentDisplay}%` : '--'}</span>
     </div>
   );

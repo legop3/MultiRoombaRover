@@ -157,11 +157,18 @@ type PiGPIOConfig struct {
 	Laser       GPIOToggleConfig  `json:"laser"`
 }
 
+// RoverColors is how the rover's name is shown everywhere. Both are optional
+// #RRGGBB values chosen by the rover's builder.
+type RoverColors struct {
+	Background string `json:"background" jsonschema:"title=Background color,description=Hex color such as #AA2233. Leave empty for none."`
+	Text       string `json:"text" jsonschema:"title=Text color,description=Hex color such as #FFFFFF. Leave empty for white."`
+}
+
 type Config struct {
 	PiGPIO        PiGPIOConfig        `json:"piGpio"`
 	Name          string              `json:"name" jsonschema:"minLength=1"`
 	Description   string              `json:"description"`
-	Color         string              `json:"color"`
+	Colors        RoverColors         `json:"colors"`
 	ServerURL     string              `json:"serverUrl" jsonschema:"minLength=1"`
 	Serial        SerialConfig        `json:"serial"`
 	Battery       BatteryConfig       `json:"battery"`

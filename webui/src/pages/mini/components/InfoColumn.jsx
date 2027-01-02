@@ -14,7 +14,7 @@ export default function InfoColumn({
   return (
     <div
       className="relative flex min-w-0 flex-1 flex-col overflow-hidden bg-black"
-      style={roverNameChromeStyle(rover.color, 0.4)}
+      style={roverNameChromeStyle(rover.colors, 0.4)}
     >
       <div className="relative z-10 flex min-w-0 flex-1 flex-col justify-between text-center">
         <div className="min-w-0 bg-transparent px-0 py-0 leading-none">

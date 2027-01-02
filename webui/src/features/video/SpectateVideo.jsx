@@ -47,7 +47,7 @@ export default function SpectateVideo({ rover }) {
   const driver = rover.turn?.queue?.find(entry => entry.socketId === rover.turn.currentId);
   return (
     <article className="relative isolate aspect-4/3 w-full min-w-0 self-start overflow-hidden rounded-sm border-2 bg-black"
-      style={{ borderColor: normalizeRoverColor(rover.color) || '#404040' }}>
+      style={{ borderColor: normalizeRoverColor(rover.colors?.background) || '#404040' }}>
       <div className="absolute inset-0">
         <RoverMediaPlayer roverId={rover.id} label={rover.name} videoMode={snapshotOnly ? 'snapshot' : null} />
       </div>

@@ -118,7 +118,7 @@ function describeParticipation(socket) {
       target: {
         id: PTZ_CAMERA_ID,
         name: cameraConfig.name || 'PTZ Camera',
-        color: cameraConfig.color || DEFAULT_PTZ_COLOR,
+        colors: getDisplayColors(),
         fallback: null,
       },
       enabled: entered && (isOperator || position > 0) && participation.state.queue.length > 0,
@@ -134,12 +134,17 @@ function describeParticipation(socket) {
   };
 }
 
+// The camera is labeled by the same component as rovers, so it uses the same shape.
+function getDisplayColors() {
+  return { background: cameraConfig.color || DEFAULT_PTZ_COLOR, text: '#FFFFFF' };
+}
+
 function getPublicState(socket = null) {
   return {
     enabled,
     id: PTZ_CAMERA_ID,
     name: cameraConfig.name || 'PTZ Camera',
-    color: cameraConfig.color || DEFAULT_PTZ_COLOR,
+    colors: getDisplayColors(),
     initialized: runtime.state.initialized,
     initializing: runtime.state.initializing,
     error: runtime.state.error,
@@ -161,7 +166,7 @@ function getOperatingModeDisplay(socketId) {
   if (!socket || !socket.data?.ptzEntered || getOperatingMode(socket) !== 'ptz') return null;
   return {
     name: cameraConfig.name || 'PTZ Camera',
-    color: cameraConfig.color || DEFAULT_PTZ_COLOR,
+    colors: getDisplayColors(),
   };
 }
 

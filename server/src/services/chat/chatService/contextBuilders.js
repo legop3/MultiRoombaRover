@@ -16,10 +16,10 @@ function resolveRoverId(socketId) {
   return assignment?.roverId || null;
 }
 
-function resolveRoverColor(roverId) {
+function resolveRoverColors(roverId) {
   if (!roverId) return null;
   const record = roverManager.rovers.get(String(roverId));
-  return record?.meta?.color || null;
+  return record?.meta?.colors || null;
 }
 
 function resolveRoverName(roverId) {
@@ -58,7 +58,7 @@ function normalizeColors(colors) {
 
 function buildMessage(socket, text, meta = {}) {
   const roverId = meta.roverId || resolveRoverId(socket?.id);
-  const roverColor = meta.roverColor ?? resolveRoverColor(roverId);
+  const roverColors = meta.roverColors ?? resolveRoverColors(roverId);
   const roverName = meta.roverName ?? resolveRoverName(roverId);
   const toolCalls = Array.isArray(meta.toolCalls)
     ? meta.toolCalls
@@ -85,7 +85,7 @@ function buildMessage(socket, text, meta = {}) {
     operatingModeDisplay: socket ? ptzCameraService.getOperatingModeDisplay(socket.id) : null,
     roverId,
     roverName,
-    roverColor,
+    roverColors,
     fromDiscord: Boolean(meta.fromDiscord),
     discordGuildId: meta.discordGuildId || null,
     discordGuildName: meta.discordGuildName || null,
@@ -106,7 +106,7 @@ function buildMessage(socket, text, meta = {}) {
 
 function buildTypingPayload(socket, meta = {}) {
   const roverId = meta.roverId || resolveRoverId(socket?.id);
-  const roverColor = meta.roverColor ?? resolveRoverColor(roverId);
+  const roverColors = meta.roverColors ?? resolveRoverColors(roverId);
   const roverName = meta.roverName ?? resolveRoverName(roverId);
   const socketId = socket?.id || null;
   const fromDiscord = Boolean(meta.fromDiscord);
@@ -133,7 +133,7 @@ function buildTypingPayload(socket, meta = {}) {
     operatingModeDisplay: socket ? ptzCameraService.getOperatingModeDisplay(socket.id) : null,
     roverId,
     roverName,
-    roverColor,
+    roverColors,
     fromDiscord,
     discordGuildId: meta.discordGuildId || null,
     discordGuildName: meta.discordGuildName || null,

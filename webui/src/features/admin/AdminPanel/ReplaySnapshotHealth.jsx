@@ -26,7 +26,7 @@ export default function ReplaySnapshotHealth({ health, roster = [] }) {
   if (!health) return <CardFrame title="Replay and snapshot health" bodyClassName="p-0.5 text-xs text-slate-400">Waiting for health data.</CardFrame>;
   const replay = health.replay || { sources: [], readyCount: 0, totalCount: 0 };
   const snapshots = health.snapshots || { rovers: [], rooms: [] };
-  const roverColorFor = (id) => roster.find((entry) => String(entry.id) === String(id))?.color || null;
+  const roverColorsFor = (id) => roster.find((entry) => String(entry.id) === String(id))?.colors || null;
   const replaySummary = `${replay.readyCount}/${replay.totalCount} sources ready`;
   const roverStale = snapshots.rovers.filter((entry) => entry.stale).length;
   const roomStale = snapshots.rooms.filter((entry) => entry.stale).length;
@@ -55,7 +55,7 @@ export default function ReplaySnapshotHealth({ health, roster = [] }) {
         {replay.sources.map((source) => (
           <div key={`${source.type}:${source.id}`} className="flex items-center justify-between">
             {source.type === 'rover' ? (
-              <RoverLabel name={source.label} color={roverColorFor(source.id)} fallback={source.id} />
+              <RoverLabel name={source.label} colors={roverColorsFor(source.id)} fallback={source.id} />
             ) : (
               <span>{source.label}</span>
             )}
@@ -68,7 +68,7 @@ export default function ReplaySnapshotHealth({ health, roster = [] }) {
       <details className="text-xs text-slate-300"><summary className="cursor-pointer">Rover snapshots ({snapshots.rovers.length})</summary>
         {snapshots.rovers.map((entry) => (
           <div key={`rover:${entry.id}`} className="flex items-center justify-between">
-            <RoverLabel name={entry.name} color={roverColorFor(entry.id)} fallback={entry.id} />
+            <RoverLabel name={entry.name} colors={roverColorsFor(entry.id)} fallback={entry.id} />
             <span className={entry.stale ? 'text-amber-300' : 'text-emerald-300'}>{entry.stale ? 'stale' : 'ok'}</span>
           </div>
         ))}

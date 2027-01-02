@@ -60,7 +60,7 @@ export default function OnlinePeopleStrip({ users = [], roster = [] }) {
 
   const colors = new Map();
   for (const rover of roster) {
-    if (rover.turn?.currentId) colors.set(rover.turn.currentId, rover.color);
+    if (rover.turn?.currentId) colors.set(rover.turn.currentId, rover.colors);
   }
   const itemNodes = names.length ? names.map(({ name, socketId }) => (
     <span key={socketId} className="shrink-0 px-[1.6vw] font-black tracking-normal text-slate-100">

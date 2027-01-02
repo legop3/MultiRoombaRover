@@ -108,7 +108,7 @@ export default function QueueTargetRow({
                 rover={target?.rover || null}
                 roverId={target?.roverId ?? targetId}
                 name={targetLabel}
-                color={target?.color || null}
+                colors={target?.colors || null}
                 fallback={targetId}
               />
               {target?.description ? (

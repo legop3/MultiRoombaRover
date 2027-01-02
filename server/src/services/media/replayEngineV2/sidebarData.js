@@ -18,7 +18,7 @@ function getReplayDrivers(sources = []) {
       nickname: getNickname(socket) || socket?.data?.user?.username || String(socketId),
       roverId,
       roverName: rover?.name || roverId,
-      roverColor: rover?.color || null,
+      roverColors: rover?.colors || null,
       batteryState: rover?.batteryState || null,
     }];
   });

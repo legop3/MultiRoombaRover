@@ -5,5 +5,5 @@ export function selectOwnRoverColor(state) {
   if (!roverId) return null;
   const roster = Array.isArray(state.session?.roster) ? state.session.roster : [];
   const rover = roster.find((entry) => String(entry?.id) === roverId);
-  return rover?.color || null;
+  return rover?.colors?.background || null;
 }

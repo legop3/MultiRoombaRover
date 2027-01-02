@@ -116,7 +116,7 @@ function createRosterLifecycle(deps) {
       name: record.meta?.name || record.id,
       description: record.meta?.description,
       ipAddress: record.ws?.peerAddress || null,
-      color: record.meta?.color || null,
+      colors: record.meta?.colors || null,
       battery: record.meta?.battery,
       batteryState: record.batteryState,
       maxWheelSpeed: record.meta?.maxWheelSpeed,

@@ -1,6 +1,6 @@
 // Rover Color Utility
 // Purpose: Maps rover identity/state to deterministic UI color choices. Scope: Supplies shared color resolution helpers for lists, badges, and overlays.
-import { hexToRgb } from '../../lib/colors.js';
+import { hexToRgb, rgba } from '../../lib/colors.js';
 
 const HEX_RE = /^#[0-9A-Fa-f]{6}$/;
 
@@ -10,38 +10,32 @@ export function normalizeRoverColor(value) {
   return raw.toUpperCase();
 }
 
-export function roverNameChromeStyle(color, alpha = 0.2) {
-  const normalized = normalizeRoverColor(color);
-  if (!normalized) return undefined;
-  const safeAlpha = Number.isFinite(alpha) ? Math.max(0, Math.min(1, alpha)) : 0.2;
-  const rgb = hexToRgb(normalized);
+// Tint for a rover's label or a panel about it. Text color is left to the name
+// itself, since panels also hold text that is not the rover's name.
+export function roverNameChromeStyle(colors, alpha = 0.2) {
+  const rgb = hexToRgb(normalizeRoverColor(colors?.background));
   if (!rgb) return undefined;
   return {
-    borderColor: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.65)`,
-    backgroundColor: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${safeAlpha})`,
+    borderColor: rgba(rgb, 0.65),
+    backgroundColor: rgba(rgb, alpha),
   };
 }
 
-export function displayDriverNameStyle(color) {
-  const rgb = hexToRgb(color);
-  if (!rgb) return undefined;
-  const alpha = 0.9;
-  // Compute relative luminance after the tint is composited over the black strip.
-  const linear = channel => {
-    const value = channel * alpha / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  };
-  const luminance = 0.2126 * linear(rgb.r) + 0.7152 * linear(rgb.g) + 0.0722 * linear(rgb.b);
-  const blackContrast = (luminance + 0.05) / 0.05;
-  const whiteContrast = 1.05 / (luminance + 0.05);
+export function roverTextColor(colors) {
+  return normalizeRoverColor(colors?.text) || '#FFFFFF';
+}
+
+export function displayDriverNameStyle(colors) {
+  // Driving nothing: keep the surrounding text style.
+  if (!colors) return undefined;
+  const rgb = hexToRgb(normalizeRoverColor(colors.background));
   return {
-    backgroundColor: `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, ${alpha})`,
-    color: blackContrast >= whiteContrast ? '#000' : '#fff',
+    backgroundColor: rgb ? rgba(rgb, 0.9) : undefined,
+    color: roverTextColor(colors),
   };
 }
 
-export function roverSwatchStyle(color) {
-  const normalized = normalizeRoverColor(color);
-  if (!normalized) return undefined;
-  return { backgroundColor: normalized };
+export function roverSwatchStyle(colors) {
+  const background = normalizeRoverColor(colors?.background);
+  return background ? { backgroundColor: background } : undefined;
 }

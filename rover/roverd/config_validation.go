@@ -14,11 +14,15 @@ func validateConfig(cfg *Config) error {
 	if cfg.Name == "" {
 		return errors.New("missing name")
 	}
-	normalizedColor, err := normalizeHexColor(cfg.Color)
+	background, err := normalizeHexColor(cfg.Colors.Background)
 	if err != nil {
-		return err
+		return fmt.Errorf("colors.background: %w", err)
 	}
-	cfg.Color = normalizedColor
+	text, err := normalizeHexColor(cfg.Colors.Text)
+	if err != nil {
+		return fmt.Errorf("colors.text: %w", err)
+	}
+	cfg.Colors = RoverColors{Background: background, Text: text}
 	server, err := url.Parse(cfg.ServerURL)
 	if err != nil || server.Hostname() == "" || (server.Scheme != "ws" && server.Scheme != "wss") || server.Path != "/rover" || server.RawQuery != "" || server.Fragment != "" {
 		return errors.New("serverUrl must be ws://host[:port]/rover or wss://host[:port]/rover")

@@ -140,7 +140,7 @@ func (c *WSClient) sendHello(ctx context.Context, conn *websocket.Conn) error {
 		Type:          "hello",
 		Name:          c.cfg.Name,
 		Description:   c.cfg.Description,
-		Color:         c.cfg.Color,
+		Colors:        c.cfg.Colors,
 		Battery:       c.cfg.Battery,
 		MaxWheelSpeed: c.cfg.MaxWheelMMs,
 		Media:         c.cfg.MediaMetadata(),

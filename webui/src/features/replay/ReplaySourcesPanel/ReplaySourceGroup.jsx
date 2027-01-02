@@ -17,7 +17,7 @@ function ReplaySourceGroup({ title, items, selectedSet, activeSourceKeys, onTogg
               className="accent-emerald-400"
             />
             {item.type === 'rover' ? (
-              <RoverLabel name={item.label} color={item.color} fallback={item.id} className="truncate" />
+              <RoverLabel name={item.label} colors={item.colors} fallback={item.id} className="truncate" />
             ) : (
               <span className="truncate">{item.label}</span>
             )}

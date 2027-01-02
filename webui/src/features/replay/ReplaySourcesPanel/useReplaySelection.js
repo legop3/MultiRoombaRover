@@ -12,7 +12,7 @@ function normalizeSources(list = []) {
         type: entry.type,
         id: String(entry.id),
         label: entry.label || String(entry.id),
-        color: entry.color || null,
+        colors: entry.colors || null,
         key: `${entry.type}:${entry.id}`,
       };
     })

@@ -37,7 +37,8 @@ The core connection needs `type` and `name`. Optional presentation/control metad
 
 | Field | Meaning |
 | --- | --- |
-| `description`, `color` | Roster presentation. |
+| `description` | Roster presentation. |
+| `colors` | Rover name colors: optional `background` and `text` strings in `#RRGGBB` form. |
 | `maxWheelSpeed` | Maximum wheel speed in mm/s. |
 | `cameraServo` | Camera role configuration: enabled, angle limits, center and hardware details reported by roverd. |
 | `audio`, `headlight`, `laser` | Existing role configuration; enabled roles expose their controls. |
@@ -451,7 +452,7 @@ The server holds these in memory. Management can connect independently of contro
 
 A profile has five string fields: `id`, `name`, `description`, `setup`, `run`. Setup and run are full command strings, including newlines where needed, not paths to scripts provided by this protocol. The catalog includes built-in profiles and each category's optional custom profile. Name and run must be nonempty; setup and description may be empty.
 
-Config's root fields are `name`, `description`, `color`, `serverUrl`, `serial`, `battery`, `maxWheelSpeed`, `media`, `audio`, `autoSideBrush`, `private`, `smartDocking`, and `piGpio`. The overlapping hello objects are described above. Additional configuration shapes:
+Config's root fields are `name`, `description`, `colors`, `serverUrl`, `serial`, `battery`, `maxWheelSpeed`, `media`, `audio`, `autoSideBrush`, `private`, `smartDocking`, and `piGpio`. The overlapping hello objects are described above. Additional configuration shapes:
 
 - `serial`: string device and positive integer baud.
 - `autoSideBrush`: boolean enabled, integer speed.

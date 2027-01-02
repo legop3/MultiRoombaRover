@@ -37,7 +37,7 @@ export default function DisplayRoverCell({ rover, driver }) {
   const locked = Boolean(rover?.locked);
 
   return (
-    <article style={roverNameChromeStyle(rover.color, 0.32)} className="relative isolate grid min-w-0 grid-cols-[fit-content(55%)_minmax(0,1fr)] items-center gap-x-2 bg-black px-2 py-1 text-center leading-tight [container-type:inline-size]">
+    <article style={roverNameChromeStyle(rover.colors, 0.32)} className="relative isolate grid min-w-0 grid-cols-[fit-content(55%)_minmax(0,1fr)] items-center gap-x-2 bg-black px-2 py-1 text-center leading-tight [container-type:inline-size]">
       {docked != null && (
         <span
           role="img"
@@ -49,7 +49,7 @@ export default function DisplayRoverCell({ rover, driver }) {
             <span
               key={side}
               className={classNames('w-[16px]', docked ? 'bg-slate-400' : 'border-2 border-slate-300')}
-              style={docked ? roverSwatchStyle(rover.color) : undefined}
+              style={docked ? roverSwatchStyle(rover.colors) : undefined}
             />
           ))}
         </span>
